@@ -18,7 +18,8 @@ const OPCIONES: [keyof Opciones, string, string][] = [
   ['partidaCorta', 'Partida corta', `Termina en ${CONFIG.rondasPartidaCorta} rondas: gana quien sume más países y continentes.`],
 ]
 type Lugar = Mesa['jugadores'][number]
-const inicial = (): Mesa => mesaGuardada() ?? { jugadores: [0, 1].map((i) => ({ nombre: NOMBRES[i]!, casa: ORDEN[i]!, control: 'humano' })), opciones: { ...CONFIG.opciones } }
+/** Se recuerda quiénes jugaron, no las opciones: una partida nueva arranca siempre con viento, tácticas y comandante apagados. */
+const inicial = (): Mesa => ({ jugadores: mesaGuardada()?.jugadores ?? [0, 1].map((i) => ({ nombre: NOMBRES[i]!, casa: ORDEN[i]!, control: 'humano' })), opciones: { ...CONFIG.opciones } })
 
 export function Inicio(): ReactNode {
   const [guardada] = useState(partidaGuardada)

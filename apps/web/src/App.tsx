@@ -14,7 +14,6 @@ import { Inicio } from './ui/Inicio.tsx'
 import { Secretos } from './ui/Mano.tsx'
 import { Opciones } from './ui/Opciones.tsx'
 import { Traspaso } from './ui/Traspaso.tsx'
-import { PanelViento } from './ui/Viento.tsx'
 
 export function App({ barra }: { barra?: ReactNode }): ReactNode {
   const pantalla = usarJuego((j) => j.pantalla)
@@ -50,7 +49,6 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
       <h1 className="solo-lector">Vendaval</h1>
       <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} />
       <Franja vista={vista} registro={contado} alAbrirOpciones={() => setVentana('opciones')} />
-      {vista.opciones.viento && <PanelViento viento={vista.viento} pronostico={vista.pronostico} ronda={vista.ronda} />}
       {barra ?? <div className="pie">
         {!pasar && !fin && mira === null && <Secretos vista={vista} alUsarCartas={() => { setPropuesta([]); setVentana('cartas') }} />}
         {!pasar && !fin && mira === null && <PanelAccion vista={vista} desde={desde} hacia={hacia} modo={modo} alCanjear={(trio) => { setPropuesta(trio); setVentana('cartas') }} />}

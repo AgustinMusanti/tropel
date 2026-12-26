@@ -193,7 +193,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .tirada .dado b { display: none; }
 [data-tirada='true'] .aviso { bottom: calc(100% + 46px); }
 /* Mientras se ve un combate, el panel entero sirve para saltearlo. */
-.tapa { position: absolute; inset: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--papel) 82%, transparent); font-weight: 800; font-size: 18px; animation: aparece 160ms var(--sale); }
+.tapa { position: absolute; inset: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--papel) 93%, transparent); font-weight: 800; font-size: 18px; animation: aparece 160ms var(--sale); }
 
 .secretos { position: relative; flex: none; display: flex; gap: 8px; align-items: flex-end; }
 .usar { min-height: 72px; box-shadow: var(--sombra); background: var(--grano), var(--papel); border-width: 1.5px; }
@@ -233,8 +233,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .aclaracion { color: var(--tinta-2); font-size: 15px; line-height: 1.25; }
 
 /* ---------- Viento (solo si se prende) ---------- */
-.panel-viento { position: absolute; left: var(--borde); top: calc(var(--libre-arriba) + 8px); display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; }
-.rosa { width: 46px; height: 46px; }
+.panel-viento { flex: none; display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.panel-viento + .ajustes { margin-left: 0; }
+.rosa { width: 46px; height: 46px; flex: none; }
 .rosa.chica { width: 28px; height: 28px; flex: none; }
 .panel-viento h2 { font: 700 18px/1.05 var(--atlas); }
 .viento-hoy p { font-size: 14px; line-height: 1.15; color: var(--tinta-2); }
@@ -351,15 +352,40 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .es-demo { --libre-abajo: 186px; }
 
 /* ---------- Anchos ---------- */
+/* Pantalla ancha: el alto es lo que falta. La jugada pasa a una columna y el mapa usa todo el resto. */
+@media (min-aspect-ratio: 15/8) and (min-width: 1100px) and (min-height: 521px) {
+  .mesa:not(.es-demo) { --libre-izquierda: 262px; --libre-abajo: 4px; }
+  .lupa { left: var(--borde); right: auto; grid-auto-flow: column; }
+  .lupa button + button { border-top: 0; border-left: 1px solid var(--papel-3); }
+  .pie { right: auto; width: 246px; flex-direction: column; align-items: stretch; }
+  .secretos { flex-direction: column; align-items: stretch; }
+  .espiar, .usar { min-height: 56px; }
+  .a-la-vista { position: fixed; left: 270px; bottom: var(--borde); max-width: calc(100vw - 290px); max-height: calc(100dvh - 76px); overflow: auto; }
+  .panel-accion { display: block; min-height: 190px; padding: 12px 14px 14px; }
+  .fases { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; border: 0; padding: 0 0 9px; }
+  .jugada { display: grid; gap: 12px; }
+  .duelo { display: none; }
+  .cual { display: inline; }
+  .chance { white-space: normal; }
+  .cantidad { justify-content: start; }
+  .cantidad > span { text-align: left; min-width: 3.4em; }
+  .botones { display: grid; }
+  .boton { white-space: normal; line-height: 1.1; padding-inline: 10px; }
+  .mazo { justify-self: center; margin: 6px 0 8px; }
+  .tirada { position: static; transform: none; height: auto; flex-wrap: wrap; gap: 5px 7px; margin-bottom: 10px; padding: 0 0 9px; border: 0; border-bottom: 1px solid var(--papel-3); border-radius: 0; background: none; }
+  .tirada strong { flex: 1 0 100%; white-space: normal; line-height: 1.15; }
+  [data-tirada='true'] .aviso { bottom: calc(100% + 8px); }
+}
 @media (max-width: 1240px) {
   .fases li:not(.actual) { display: none; }
   .duelo { display: none; }
   .cual { display: inline; }
   .panel-accion { gap: 14px; }
   .jugada { gap: 14px; }
+  .viento-luego p, [data-jugadores='5'] .viento-hoy p, [data-jugadores='6'] .viento-hoy p { display: none; }
 }
 @media (max-width: 1020px) {
-  .franja .dato { display: none; }
+  .franja .dato, [data-viento='true'][data-jugadores='5'] .quien, [data-viento='true'][data-jugadores='6'] .quien { display: none; }
   .jugadores li { padding-right: 9px; }
   .espiar small, .fases { display: none; }
   .espiar span { font-size: 15px; max-width: 5em; white-space: normal; }
@@ -368,7 +394,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* Vertical: la jugada pasa a ser una hoja abajo y el registro baja a su propio renglón. */
 @media (max-width: 860px) and (orientation: portrait) {
   .mesa { --borde: 8px; --libre-arriba: 86px; --libre-abajo: 176px; }
-  .es-demo { --libre-abajo: 268px; }
+  .es-demo { --libre-abajo: 362px; }
   .franja { flex-wrap: wrap; gap: 0 6px; padding-inline: 6px; min-height: calc(82px + env(safe-area-inset-top)); align-content: flex-start; }
   .jugadores { flex: 1; min-width: 0; padding-top: 6px; }
   .jugadores li { flex: 1; min-width: 0; gap: 6px; padding-inline: 5px; }
@@ -417,7 +443,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .mano { display: grid; grid-template-columns: repeat(3, 1fr); }
   .mano.con-tacticas { grid-template-columns: repeat(3, 1fr); }
   .naipe, .naipe.simple { width: 100%; min-width: 0; padding: 6px; }
-  .panel-viento { right: 60px; padding: 4px 8px 4px 5px; gap: 7px; }
+  /* El viento baja a un tercer renglón de la franja. */
+  .mesa[data-viento='true'] { --libre-arriba: 128px; }
+  [data-viento='true'] .registro { padding-bottom: 2px; }
+  .panel-viento { order: 4; flex: 1 0 100%; justify-content: center; padding: 0 4px 5px; gap: 8px; }
+  .rosa { width: 38px; height: 38px; }
+  .viento-luego p { display: block; }
+  .panel-viento .viento-hoy p { display: block; }
   .barra-demo { max-width: 100vw; width: 100vw; bottom: 0; border-radius: 12px 12px 0 0; padding: 8px 8px 10px; gap: 6px; }
   .barra-demo .botones { gap: 5px; }
   .barra-demo .boton { min-height: 44px; font-size: 15px; padding-inline: 9px; border-width: 1.500px; }
@@ -428,7 +460,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* Apaisado y bajo: todo en una sola línea abajo. */
 @media (max-height: 520px) and (orientation: landscape) {
   .mesa { --borde: 6px; --franja: 46px; --libre-arriba: 48px; --libre-abajo: 66px; }
-  .es-demo { --libre-abajo: 58px; }
+  .es-demo { --libre-abajo: 68px; }
   .jugadores li { height: 40px; }
   [data-jugadores='5'] .meta, [data-jugadores='6'] .meta { display: none; }
   [data-jugadores='5'] .quien, [data-jugadores='6'] .quien { max-width: 62px; }
@@ -455,14 +487,15 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .naipe.simple { min-height: 0; width: 96px; }
   .silueta { height: 32px; margin: 2px 0; }
   .mazo { width: 44px; height: 48px; }
-  .panel-viento { padding: 3px 8px 3px 5px; }
+  .rosa { width: 38px; height: 38px; }
+  [data-jugadores='4'] .viento-hoy p { display: none; }
   .barra-demo { padding: 5px 8px; max-width: calc(100vw - 12px); }
   .barra-demo .botones { flex-wrap: nowrap; }
   .barra-demo .otros { display: none; }
   .barra-demo p { display: none; }
 }
 @media (max-height: 520px) and (orientation: landscape) and (max-width: 760px) {
-  .quien, .espiar span, .cantidad > span { display: none; }
+  .quien, .espiar span, .cantidad > span, .viento-hoy p { display: none; }
   .boton { padding-inline: 8px; font-size: 15px; }
   .boton.callado { padding-inline: 4px; }
   .panel-accion, .jugada { gap: 8px; }

@@ -1,16 +1,17 @@
 /** Se ejecuta en la página: busca paneles fuera de pantalla, encimados, con texto cortado o botones chicos. */
 export function revisar(): string[] {
   const fallas: string[] = []
-  const paneles = [...document.querySelectorAll<HTMLElement>('.franja,.panel-viento,.panel-accion,.barra-demo,.lupa,.espiar,.usar')]
+  const paneles = [...document.querySelectorAll<HTMLElement>('.franja,.jugadores,.panel-viento,.ajustes,.panel-accion,.barra-demo,.lupa,.espiar,.usar')]
     .filter((e) => e.getClientRects().length > 0)
-  const cajas = paneles.map((e) => [e.className, e.getBoundingClientRect()] as const)
+  const cajas = paneles.map((e) => [e.className, e.getBoundingClientRect(), e] as const)
   for (const e of document.querySelectorAll<HTMLElement>('.hoja-inicio,.cartel,.ventana')) {
     const r = e.getBoundingClientRect()
     if (r.left < 0 || r.right > innerWidth) fallas.push(`${e.className} sale de costado`)
     for (const x of [e, ...e.querySelectorAll<HTMLElement>('*')]) if (x.getClientRects().length && x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline') fallas.push(`texto cortado en ${x.className || x.tagName}: ${x.textContent?.slice(0, 30)}`)
   }
   for (const [n, r] of cajas) if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) fallas.push(`${n} sale de la pantalla`)
-  cajas.forEach(([n, a], i) => cajas.slice(i + 1).forEach(([m, b]) => {
+  cajas.forEach(([n, a, e], i) => cajas.slice(i + 1).forEach(([m, b, o]) => {
+    if (e.contains(o) || o.contains(e)) return
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) fallas.push(`${n} se encima con ${m}`)
   }))
   for (const p of paneles) for (const e of [p, ...p.querySelectorAll<HTMLElement>('*')])

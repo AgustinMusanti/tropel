@@ -33,7 +33,7 @@ export function Rosa({ viento, chica = false }: { viento: Viento; chica?: boolea
 
 export function PanelViento({ viento, pronostico, ronda }: { viento: Viento; pronostico: Viento; ronda: number }): ReactNode {
   return (
-    <section className="papel panel-viento" aria-label={`Ronda ${ronda}. Viento: ${NOMBRE_VIENTO[viento]}. ${EJES[viento].efecto}. Próxima ronda: ${NOMBRE_VIENTO[pronostico]}, ${EJES[pronostico].efecto}.`}>
+    <section className="panel-viento" aria-label={`Ronda ${ronda}. Viento: ${NOMBRE_VIENTO[viento]}. ${EJES[viento].efecto}. Próxima ronda: ${NOMBRE_VIENTO[pronostico]}, ${EJES[pronostico].efecto}.`}>
       <Rosa viento={viento} />
       <div className="viento-hoy">
         <h2>{NOMBRE_VIENTO[viento]}</h2>

@@ -106,7 +106,7 @@ Un atlas antiguo abierto sobre la mesa, con fichas de color encima y muñequitos
 La pantalla está quieta hasta que alguien ataca. El movimiento cuenta algo que pasó: una marcha, un choque, una bandera que se clava. Después todo vuelve a la calma.
 
 **Key Characteristics:**
-- El mapa ocupa casi todo; los controles son una franja arriba y un solo panel abajo.
+- El mapa ocupa casi todo; los controles son una franja arriba y un solo panel, abajo o a la izquierda si la pantalla es ancha.
 - El continente da el color de la tierra; el jugador da el color de la ficha y del filo.
 - Papel opaco con borde fino de tinta, nunca vidrio ni tarjetas dentro de tarjetas.
 - Piazzolla para lo que está impreso en el mapa, Alegreya Sans para lo que se opera.
@@ -152,7 +152,7 @@ Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores 
 
 ## Layout
 
-El mapa va a sangre. Arriba, una franja de 56px con jugadores, registro en una línea y ajustes; abajo, a 12px del borde, las cartas tapadas y el panel de la jugada. En vertical hasta 860px la jugada es una hoja inferior y el registro baja a su renglón. Con menos de 520px de alto, todo va en una línea. La cámara respeta lo que ocupan los controles a través de `--libre-arriba` y `--libre-abajo`.
+El mapa va a sangre. Arriba, una franja de 56px con jugadores, registro en una línea y ajustes; abajo, a 12px del borde, las cartas tapadas y el panel de la jugada. Desde 15/8 de proporción, eso mismo va en una columna de 246px a la izquierda y el mapa ocupa el resto. El viento, si se juega con él, vive en la franja. En vertical hasta 860px la jugada es una hoja inferior y el registro baja a su renglón. Con menos de 520px de alto, todo va en una línea. La cámara respeta lo que ocupan los controles a través de `--libre-arriba` y `--libre-abajo`.
 
 ## Elevation & Depth
 

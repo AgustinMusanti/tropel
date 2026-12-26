@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { CASAS, Emblema } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { cambiarSonido, turnoDe, usarJuego } from '../juego.ts'
+import { PanelViento } from './Viento.tsx'
 
 /** Jugadores, registro y ajustes: todo en una sola franja. */
 export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; registro: string; alAbrirOpciones: () => void }): ReactNode {
@@ -26,6 +27,7 @@ export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; reg
         })}
       </ol>
       <p className="registro" aria-live="polite">{registro}</p>
+      {vista.opciones.viento && <PanelViento viento={vista.viento} pronostico={vista.pronostico} ronda={vista.ronda} />}
       <div className="ajustes">
         <button type="button" aria-label={sonido ? 'Silenciar' : 'Activar el sonido'} aria-pressed={!sonido} onClick={() => cambiarSonido(!sonido)}><Icono de={sonido ? 'sonido' : 'silencio'} /></button>
         <button type="button" aria-label="Opciones" onClick={alAbrirOpciones}><Icono de="opciones" /></button>
