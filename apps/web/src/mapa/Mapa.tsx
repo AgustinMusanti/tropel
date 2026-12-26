@@ -1,4 +1,4 @@
-import { MAPA, NEUTRAL, rutaAbierta, type Vista } from '@vendaval/engine'
+import { MAPA, NEUTRAL, nombre, rutaAbierta, type Vista } from '@vendaval/engine'
 import { memo, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Escenario } from '../animacion/escenario.ts'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
@@ -22,6 +22,16 @@ const Rotulos = memo(function Rotulos(): ReactNode {
     </div>
   )
 })
+/** En los bordes del mapa, hacia dónde siguen las rutas que dan la vuelta. */
+function Bordes({ vivas }: { vivas: readonly string[] }): ReactNode {
+  return (
+    <div className="rotulos bordes" aria-hidden="true">
+      {MAPA.rutas.flatMap((r) => (r.borde === undefined ? [] : [r.entre[1], r.entre[0]].map((id, i) => (
+        <span key={r.id + id} className={`${i ? 'derecho' : 'izquierdo'} ${vivas.includes(r.id) ? 'viva' : ''}`} style={{ left: i ? MAPA.ancho - 58 : 24, top: r.borde! - 5 }}>a {nombre(id)}</span>
+      ))))}
+    </div>
+  )
+}
 const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel, marca }: {
   i: number; tropas: number; casa: string | null; jugador: string; comandante: string | null; papel: string; marca: 'niebla' | 'muralla' | null
 }): ReactNode {
@@ -93,6 +103,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
 
   const eligiendo = desde !== null || objetivos.length > 0
   const papel = (id: string): string => (!eligiendo ? '' : id === desde ? 'origen' : id === hacia ? 'destino' : objetivos.includes(id) ? 'posible' : 'ajeno')
+  const vivas = MAPA.rutas.filter((r) => desde && r.entre.includes(desde) && r.entre.some((id) => id === hacia || objetivos.includes(id))).map((r) => r.id)
   const comandantes = new Map(vista.jugadores.flatMap((j) => (j.comandante.territorio ? [[j.comandante.territorio, CASAS[j.casa].color] as const] : [])))
   return (
     <div className="mapa" ref={marco} data-reparto={vista.fase === 'eleccion'} data-eligiendo={eligiendo && !animando} onPointerDownCapture={() => { if (animando) apurar() }} onClick={tocarTierra}>
@@ -114,6 +125,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
           </svg>
         )}
         <Rotulos />
+        <Bordes vivas={vivas} />
         <Barquitos />
         <div className="fichas" role="group" aria-label="Países">
           {MAPA.territorios.map((t, i) => {
@@ -134,7 +146,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
 
 /** Dos veleros que cruzan muy despacio las zonas vacías del mar. */
 const Barquitos = memo(function Barquitos(): ReactNode {
-  return [[250, 690, 'uno'], [1240, 905, 'dos']].map(([x, y, n]) => (
+  return [[250, 650, 'uno'], [1240, 905, 'dos']].map(([x, y, n]) => (
     <div key={n} className={`barquito ${n}`} style={{ left: x, top: y }} aria-hidden="true">
       <svg viewBox="0 0 60 50" width="60" height="50"><path d="M30 4v31M32 7c11 6 14 14 13 26-5-2-9-2-13-2zM28 11c-7 6-10 12-10 20 4-1 7-1 10-1z" /><path d="M8 36c14 4 30 4 44 0-2 6-5 9-10 10H18C13 45 10 42 8 36z" className="casco-chico" /></svg>
     </div>

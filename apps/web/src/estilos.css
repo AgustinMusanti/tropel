@@ -65,6 +65,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .rotulos .region { font-weight: 650; font-size: 25px; line-height: 26px; letter-spacing: 0.045em; }
 .rotulos .region small { display: block; font: 500 19px/22px var(--texto); letter-spacing: 0; color: #3a514a; }
 .rotulos .norte { font-weight: 600; font-size: 17px; transform: translate(-50%, -70%); }
+.bordes span { font-size: 15px; line-height: 16px; font-weight: 600; font-style: italic; color: var(--tinta); transition: transform var(--pase, 0ms) var(--sale); -webkit-text-stroke: 3px rgb(243 232 205 / 0.8); paint-order: stroke fill; }
+.bordes .izquierdo { transform-origin: 0 100%; transform: translate(0, -100%) scale(var(--ficha, 1)); }
+.bordes .derecho { transform-origin: 100% 100%; transform: translate(-100%, -100%) scale(var(--ficha, 1)); }
+.bordes .viva { color: var(--lacre); }
+.lejos .bordes { display: none; }
 .fichas { position: absolute; inset: 0; pointer-events: none; }
 .ficha { pointer-events: auto; }
 .barquito { position: absolute; opacity: 0.8; animation: navega 90s linear infinite alternate; }

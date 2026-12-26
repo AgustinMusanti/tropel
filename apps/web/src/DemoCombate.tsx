@@ -33,6 +33,7 @@ const COMBATES: Caso[] = [
 ]
 const OTROS: Caso[] = [
   { nombre: 'Por Bering', estado: () => mesa({ estados_unidos: [0, 8], rusia: [2, 2] }), accion: atacar('estados_unidos', 'rusia'), vale: (ev) => conquista(ev) },
+  { nombre: 'Por el Pacífico', estado: () => mesa({ chile: [0, 8], nueva_zelanda: [1, 2] }), accion: atacar('chile', 'nueva_zelanda'), vale: (ev) => conquista(ev) },
   { nombre: 'Continente completo', estado: () => mesa({ ...soloDe('africa', 0, 3), rd_congo: [0, 7], nigeria: [1, 1] }), accion: atacar('rd_congo', 'nigeria'), vale: (ev) => conquista(ev) },
   {
     nombre: 'Jugador eliminado', accion: atacar('australia', 'nueva_zelanda'), vale: (ev) => conquista(ev),

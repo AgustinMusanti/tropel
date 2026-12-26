@@ -11,8 +11,8 @@ export interface TerritorioMapa {
 export interface RegionMapa { id: string; nombre: string; bono: number; rotulo: [number, number]; contorno: string; territorios: string[] }
 export interface RutaMapa {
   id: string; entre: [string, string]; eje: Eje; path: string; medio: [number, number]; largo: number
-  /** Sale por un borde del mapa y entra por el otro: `path` tiene dos tramos. */
-  cruzaBorde?: boolean
+  /** Sale por el borde izquierdo del mapa y entra por el derecho, a esta altura: `path` tiene dos tramos. */
+  borde?: number
 }
 export interface Mapa {
   ancho: number; alto: number

@@ -34,7 +34,7 @@ export const CONTINENTES: DefContinente[] = [
     ],
   },
   {
-    id: 'america_sur', nombre: 'América del Sur', bono: 4, rotulo: [-104, -24],
+    id: 'america_sur', nombre: 'América del Sur', bono: 4, rotulo: [-104, -20.8],
     territorios: [
       { id: 'argentina', nombre: 'Argentina', paises: ['Argentina', 'Uruguay', 'Falkland Is.'], ficha: [-65, -36] },
       { id: 'chile', nombre: 'Chile', paises: ['Chile'], ficha: [-83, -36], guia: [-71.5, -36] },
@@ -136,7 +136,15 @@ export const RECORTES: { pais: string; caja: [number, number, number, number]; a
   { pais: 'New Zealand', caja: [160, -60, 200, -47.8], a: null },
 ]
 
-export interface DefRuta { entre: [string, string]; eje: Eje; puntos: LonLat[] }
+/**
+ * Un país partido en dos por un límite interno. `linea` va de costa a costa (sus puntas se llevan al punto de costa
+ * más cercano) y separa la parte que contiene a `en`, que pasa a ser otro territorio. Las islas se reparten con RECORTES.
+ */
+export const CORTES: { pais: string; linea: LonLat[]; en: LonLat; a: string }[] = [
+]
+
+/** `cruza`: del primero se sale por el borde izquierdo del mapa, a esa latitud, y se entra al segundo por el derecho. */
+export interface DefRuta { entre: [string, string]; eje: Eje; puntos: LonLat[]; cruza?: number }
 /** Rutas marítimas: de costa a costa. Si hay un punto en el medio, la línea pasa por ahí. */
 export const RUTAS: DefRuta[] = [
   { entre: ['canada', 'groenlandia'], eje: 'NS', puntos: [[-63, 67], [-53.5, 68]] },
@@ -149,8 +157,8 @@ export const RUTAS: DefRuta[] = [
   { entre: ['rusia', 'japon'], eje: 'NS', puntos: [[135.5, 44], [140, 42.2]] },
   { entre: ['vietnam', 'indonesia'], eje: 'NS', puntos: [[106.5, 9.8], [109.3, 1.8]] },
   { entre: ['indonesia', 'australia'], eje: 'NS', puntos: [[124.5, -9.8], [128, -14.6]] },
-  // Sale por el borde izquierdo y entra por el derecho.
-  { entre: ['estados_unidos', 'rusia'], eje: 'EO', puntos: [[-166.5, 64.5], [-171, 64.6]] },
+  { entre: ['estados_unidos', 'rusia'], eje: 'EO', cruza: 67, puntos: [[-166.5, 64.5], [-171, 64.6]] },
+  { entre: ['chile', 'nueva_zelanda'], eje: 'EO', cruza: -29.2, puntos: [[-71.9, -29.2], [175.9, -37.2]] },
   { entre: ['brasil', 'nigeria'], eje: 'EO', puntos: [[-35.5, -5.5], [-21, 1], [-8, 4.4]] },
   { entre: ['mexico', 'cuba'], eje: 'EO', puntos: [[-87, 21], [-84.6, 21.9]] },
   { entre: ['reino_unido', 'suecia'], eje: 'EO', puntos: [[-2, 57.5], [6, 58.5]] },

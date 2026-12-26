@@ -11,7 +11,7 @@ import { createRequire } from 'node:module'
 import { merge, mesh, neighbors } from 'topojson-client'
 import { presimplify, simplify } from 'topojson-simplify'
 import type { GeometryCollection, MultiPolygon, Topology } from 'topojson-specification'
-import { CONTINENTES, FONDO, RECORTES, RUTAS, type LonLat } from './mundo.ts'
+import { CONTINENTES, CORTES, FONDO, RECORTES, RUTAS, type LonLat } from './mundo.ts'
 
 type P = [number, number]
 type Anillo = number[]
@@ -94,12 +94,51 @@ const puntosDe = (r: Anillo, arcos: P[][]): P[] => r.flatMap((a) => {
 })
 const area = (p: P[]): number => p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]!; return s + x * v - u * y }, 0) / 2
 
+/** Parte la costa donde la toca el límite y suma el límite como un arco más: los dos lados lo comparten. */
+function partir(polis: Anillo[][], { pais, linea, en }: (typeof CORTES)[number]): { suyo: Anillo; resto: Anillo[][] } {
+  const lejos = (a: LonLat, b: LonLat): number => Math.hypot(a[0] - b[0], a[1] - b[1])
+  const ajenos = new Set(paises.filter((g) => (g.properties as { name: string }).name !== pais).flatMap((g) => ('arcs' in g ? (g.arcs as unknown[]).flat(3) as number[] : [])).map(claro))
+  const grande = polis.reduce((a, b) => (puntosDe(b[0]!, arcosLL).length > puntosDe(a[0]!, arcosLL).length ? b : a))
+  let anillo = grande[0]!
+  const cortar = (p: LonLat): LonLat => {
+    let d = Infinity, arco = 0, i = 0
+    for (const a of anillo) arcosLL[claro(a)]!.forEach((q, n) => { const x = lejos(p, q); if (x < d) { d = x; arco = claro(a); i = n } })
+    const puntos = arcosLL[arco]!
+    if (d > 0.3 || ajenos.has(arco)) throw new Error(`El límite de ${pais} no termina en su costa`)
+    if (i > 0 && i < puntos.length - 1) {
+      const sigue = arcosLL.push(puntos.slice(i)) - 1
+      arcosLL[arco] = puntos.slice(0, i + 1)
+      anillo = anillo.flatMap((a) => (claro(a) !== arco ? [a] : a < 0 ? [~sigue, a] : [a, sigue]))
+    }
+    return puntos[i]!
+  }
+  const de = cortar(linea[0]!), hasta = cortar(linea.at(-1)!), limite = arcosLL.push([de, ...linea.slice(1, -1), hasta]) - 1
+  const desde = (p: LonLat, r: Anillo): number => r.findIndex((a) => lejos(a < 0 ? arcosLL[~a]!.at(-1)! : arcosLL[a]![0]!, p) === 0)
+  const i = desde(de, anillo), vuelta = [...anillo.slice(i), ...anillo.slice(0, i)], k = desde(hasta, vuelta)
+  const lados: [Anillo, Anillo] = [[...vuelta.slice(0, k), ~limite], [...vuelta.slice(k), limite]]
+  const adentro = puntosDe(lados[0], arcosLL).reduce((si, [x, y], n, p) => {
+    const [u, v] = p[(n + 1) % p.length]!
+    return y > en[1] !== v > en[1] && en[0] < ((u - x) * (en[1] - y)) / (v - y) + x ? !si : si
+  }, false)
+  const [suyo, queda] = adentro ? lados : [lados[1], lados[0]]
+  return { suyo, resto: polis.map((p) => (p === grande ? [queda, ...p.slice(1)] : p)) }
+}
+
 interface Pedazo { pais: string; terr: string; anillos: Anillo[] }
 const pedazos: Pedazo[] = []
 const sueltos = new Set<string>()
 for (const g of paises) {
   const pais = (g.properties as { name: string }).name
-  const polis = (g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []) as Anillo[][]
+  let polis = (g.type === 'Polygon' ? [g.arcs] : g.type === 'MultiPolygon' ? g.arcs : []) as Anillo[][]
+  const sumar = (terr: string, anillos: Anillo[]): void => {
+    pedazos.push({ pais, terr, anillos })
+    for (const a of anillos.flat()) usos.set(claro(a), (usos.get(claro(a)) ?? 0) + 1)
+  }
+  for (const c of CORTES) if (c.pais === pais) {
+    const { suyo, resto } = partir(polis, c)
+    polis = resto
+    sumar(c.a, [suyo])
+  }
   for (const anillos of polis) {
     const pts = puntosDe(anillos[0]!, arcosLL)
     // Un islote justo sobre el corte quedaría estirado de punta a punta.
@@ -108,8 +147,7 @@ for (const g of paises) {
     const corte = RECORTES.find((r) => r.pais === pais && lon >= r.caja[0] && lat >= r.caja[1] && lon <= r.caja[2] && lat <= r.caja[3])
     const terr = corte ? corte.a : destino.get(pais) ?? null
     if (!terr) { if (!corte) sueltos.add(pais); continue }
-    pedazos.push({ pais, terr, anillos })
-    for (const a of anillos.flat()) usos.set(claro(a), (usos.get(claro(a)) ?? 0) + 1)
+    sumar(terr, anillos)
   }
 }
 console.log('Sin dibujar:', [...sueltos].join(', '))
@@ -201,16 +239,17 @@ function ancho(id: string): { punto: P; radio: number } {
 
 // ---------- Rutas ----------
 
-const rutas = RUTAS.map(({ entre, eje, puntos }) => {
+const rutas = RUTAS.map(({ entre, eje, puntos, cruza }) => {
   for (const id of entre) if (!defs.some((t) => t.id === id)) throw new Error(`Ruta a "${id}", que no existe`)
   let path: string, medio: P, largo: number
   const p = puntos.map(enMapa)
-  const cruza = entre.join() === 'estados_unidos,rusia'
-  if (cruza) {
-    // Dos tramos: del origen al borde izquierdo, y del borde derecho al destino.
+  let borde: number | undefined
+  if (cruza !== undefined) {
+    // Dos tramos: del origen al borde izquierdo, y del borde derecho, a la misma altura, al destino.
     const [a, b] = p as [P, P]
-    path = `M${a.join(' ')}L0 ${a[1]}M${ANCHO} ${b[1]}L${b.join(' ')}`
-    medio = [r1(a[0] / 2), a[1]]
+    const y = borde = enMapa([CORTE + 0.1, cruza])[1]
+    path = `M${a.join(' ')}Q${r1(a[0] / 2)} ${y} 0 ${y}M${ANCHO} ${y}Q${r1((ANCHO + b[0]) / 2)} ${y} ${b.join(' ')}`
+    medio = [r1(a[0] / 2), y]
     largo = a[0] + ANCHO - b[0]
   } else {
     const a = p[0]!, b = p.at(-1)!
@@ -219,7 +258,7 @@ const rutas = RUTAS.map(({ entre, eje, puntos }) => {
     medio = [r1((a[0] + 2 * m[0] + b[0]) / 4), r1((a[1] + 2 * m[1] + b[1]) / 4)]
     largo = Math.hypot(a[0] - b[0], a[1] - b[1])
   }
-  return { id: entre.join('-'), entre, eje, path, medio, largo: Math.round(largo), ...(cruza ? { cruzaBorde: true } : {}) }
+  return { id: entre.join('-'), entre, eje, path, medio, largo: Math.round(largo), ...(borde === undefined ? {} : { borde }) }
 })
 
 // ---------- Salida ----------

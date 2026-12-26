@@ -43,14 +43,14 @@ describe('mapa', () => {
       for (const v of t.vecinos) expect(territorio(v).vecinos).toContain(t.id)
     }
   })
-  it('las rutas son las 17 pedidas, con su eje, y no duplican una frontera', () => {
+  it('las rutas son las 18 pedidas, con su eje, y no duplican una frontera', () => {
     const eje = (e: string): string[] => MAPA.rutas.filter((r) => r.eje === e).map((r) => r.entre.map((t) => territorio(t).nombre).join(' – '))
     expect(eje('NS')).toEqual([
       'Canadá – Groenlandia', 'Groenlandia – Reino Unido', 'Estados Unidos – Cuba', 'Reino Unido – Francia', 'Suecia – Alemania',
       'España – Argelia', 'Grecia – Egipto', 'Rusia – Japón', 'Vietnam – Indonesia', 'Indonesia – Australia',
     ])
     expect(eje('EO')).toEqual([
-      'Estados Unidos – Rusia', 'Brasil – Nigeria', 'México – Cuba', 'Reino Unido – Suecia', 'China – Japón', 'India – Indonesia', 'Australia – Nueva Zelanda',
+      'Estados Unidos – Rusia', 'Chile – Nueva Zelanda', 'Brasil – Nigeria', 'México – Cuba', 'Reino Unido – Suecia', 'China – Japón', 'India – Indonesia', 'Australia – Nueva Zelanda',
     ])
     for (const r of MAPA.rutas) {
       const [a, b] = r.entre
@@ -60,7 +60,15 @@ describe('mapa', () => {
       expect(otraPunta(r, a)).toBe(b)
       expect(otraPunta(r, b)).toBe(a)
     }
-    expect(MAPA.rutas.filter((r) => r.cruzaBorde).map((r) => r.id)).toEqual(['estados_unidos-rusia'])
+  })
+  it('dos rutas dan la vuelta: salen por el borde izquierdo y entran por el derecho, a la misma altura', () => {
+    const vueltas = MAPA.rutas.filter((r) => r.borde !== undefined)
+    expect(vueltas.map((r) => r.id)).toEqual(['estados_unidos-rusia', 'chile-nueva_zelanda'])
+    for (const r of vueltas) {
+      const [sale, entra] = r.path.split('M').filter(Boolean)
+      expect(sale).toMatch(new RegExp(` 0 ${r.borde}$`))
+      expect(entra).toMatch(new RegExp(`^${MAPA.ancho} ${r.borde}Q`))
+    }
   })
   it('las fronteras terrestres son las del mundo', () => {
     const limita = (a: string, b: string): boolean => territorio(a).vecinos.includes(b)

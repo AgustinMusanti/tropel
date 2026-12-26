@@ -17,7 +17,7 @@ type Conquista = Extract<Evento, { tipo: 'territorio_conquistado' }>
 
 /** Duraciones en milisegundos a velocidad normal. */
 export const TIEMPOS = {
-  marcha: 500, mar: 700, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, viento: 1800, tactica: 1000, comandante: 1200, victoria: 3000,
+  marcha: 500, mar: 700, borde: 550, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, viento: 1800, tactica: 1000, comandante: 1200, victoria: 3000,
 }
 
 export interface Mesa {
@@ -175,18 +175,25 @@ export class Escenario {
     const viaje = r ? puntosDeRuta(r.path, r.entre[0] !== desde) : null
     // Se pelea en la frontera, o en la costa a la que se llega.
     const M: P = viaje ? viaje.at(-1)!.at(-1)! : puntoDeFrontera(desde, hacia, A, B)
-    const dir = r?.cruzaBorde ? (desde === r.entre[0] ? -1 : 1) : (viaje ? Math.sign(M[0] - viaje[0]![0]![0]) : Math.sign(B[0] - A[0])) || 1
+    const vuelta = r?.borde !== undefined && viaje ? viaje : null
+    const dir = vuelta && r ? (desde === r.entre[0] ? -1 : 1) : (viaje ? Math.sign(M[0] - viaje[0]![0]![0]) : Math.sign(B[0] - A[0])) || 1
 
     const primera = tiradas[0]!, ultima = tiradas.at(-1)!, medio = tiradas.slice(0, -1)
     const pares = Math.min(ultima.dadosAtaque.length, ultima.dadosDefensa.length)
     const plan = { llegada: viaje ? TIEMPOS.mar : TIEMPOS.marcha, par: TIEMPOS.par, cierre: gano ? TIEMPOS.conquista : TIEMPOS.defensa }
 
-    const k = this.m.camara.acercar(r?.cruzaBorde ? [M, B] : [A, M, B], plan.llegada * 0.9 * this.factor)
+    const casaA = this.m.casaDe(atacante), casaD = this.m.casaDe(defensor)
+    sonar('paso')
+    // Si la ruta da la vuelta al mapa, primero se ve salir al bote por un borde y después entrar por el otro.
+    if (vuelta) {
+      const k = this.m.camara.acercar([A, ...vuelta[0]!], 200 * this.factor)
+      await this.navegar([vuelta[0]!], primera.dadosAtaque.length, casaA, TIEMPOS.borde, 1 / k, dir)
+    }
+    const k = vuelta ? this.m.camara.acercar([vuelta[1]![0]!, M, B], 0) : this.m.camara.acercar([A, M, B], plan.llegada * 0.9 * this.factor)
     const e = 1 / k
     const en = (p: P, extra = ''): string => `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) scale(${e.toFixed(4)}) ${extra}`
     const puesto = (lado: 1 | -1, i: number): P => [M[0] + lado * dir * (32 + (i % 2) * 11) * e, M[1] + (i * 31 - 8) * e]
 
-    const casaA = this.m.casaDe(atacante), casaD = this.m.casaDe(defensor)
     const tropa = (n: number, defiende: boolean): HTMLElement[] => Array.from({ length: n }, (_, i) => {
       const s = this.crear('soldado', soldado(defiende), defiende ? casaD : casaA)
       s.style.zIndex = String(10 + i)
@@ -202,11 +209,10 @@ export class Escenario {
 
     // Marcha
     const atacan = tropa(primera.dadosAtaque.length, false), defienden = tropa(Math.min(3, primera.dadosDefensa.length), true)
-    sonar('paso')
     const seplantan = defienden.map((s, i) => caminar(s, B, puesto(1, i), plan.llegada * 0.6, i * 30))
     if (viaje) {
       for (const s of atacan) s.style.opacity = '0'
-      await Promise.all([this.navegar(viaje, atacan.length, casaA, plan.llegada, e, dir), ...seplantan])
+      await Promise.all([this.navegar(vuelta ? [vuelta[1]!] : viaje, atacan.length, casaA, plan.llegada, e, dir), ...seplantan])
       for (const s of atacan) s.style.opacity = ''
       await Promise.all(atacan.map((s, i) => caminar(s, M, puesto(-1, i), 90)))
     } else await Promise.all([...atacan.map((s, i) => caminar(s, A, puesto(-1, i), plan.llegada - i * 40, i * 40)), ...seplantan])
@@ -440,7 +446,7 @@ export class Escenario {
 
   private async uno(ev: Evento, seguir = true): Promise<void> {
     const cam = this.m.camara
-    const donde = ev.tipo === 'tropas_ubicadas' || ev.tipo === 'pais_elegido' ? [territorio(ev.territorio).ficha] : ev.tipo === 'tropas_movidas' ? [territorio(ev.desde).ficha, territorio(ev.hacia).ficha] : []
+    const donde = ev.tipo === 'tropas_ubicadas' || ev.tipo === 'pais_elegido' ? [territorio(ev.territorio).ficha] : ev.tipo === 'tropas_movidas' ? [salidaHacia(ev.desde, ev.hacia), territorio(ev.hacia).ficha] : []
     if (donde.length && seguir) { cam.asomar(donde, 220 * this.factor); cam.volver(1400, 450) }
     const e = 1 / Math.max(0.42, cam.encuadre.k)
     switch (ev.tipo) {
@@ -470,7 +476,7 @@ export class Escenario {
         return
       }
       case 'tropas_movidas': {
-        const A = territorio(ev.desde).ficha, B = territorio(ev.hacia).ficha
+        const A = salidaHacia(ev.desde, ev.hacia), B = territorio(ev.hacia).ficha
         // Al ocupar ya están ahí: alcanza con una marcha corta.
         const ms = ev.motivo === 'ocupar' ? 420 : TIEMPOS.reagrupar
         sonar('paso')
@@ -787,6 +793,11 @@ export function puntosDeRuta(path: string, alReves: boolean): P[][] {
 }
 const partir = (s: string): [P, P] => { const n = s.trim().split(/\s+/).map(Number); return [[n[0]!, n[1]!], [n[2]!, n[3]!]] }
 
+/** De dónde se ve llegar a las tropas: si dan la vuelta al mapa, del borde por el que entran. */
+function salidaHacia(desde: string, hacia: string): P {
+  const r = MAPA.rutas.find((x) => x.borde !== undefined && x.entre.includes(desde) && x.entre.includes(hacia))
+  return r ? puntosDeRuta(r.path, r.entre[0] !== desde)[1]![0]! : territorio(desde).ficha
+}
 /** El punto de la frontera común que queda más de paso entre las dos fichas. */
 function puntoDeFrontera(a: string, b: string, A: P, B: P): P {
   const f = MAPA.fronteras.find((x) => x.entre.includes(a) && x.entre.includes(b))
