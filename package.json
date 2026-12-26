@@ -1,0 +1,27 @@
+{
+  "name": "vendaval",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "mapa": "npm run mapa -w @vendaval/engine",
+    "test": "npm run test -w @vendaval/engine",
+    "cobertura": "npm run cobertura -w @vendaval/engine",
+    "simular": "npm run simular -w @vendaval/engine --",
+    "tipos": "npm run tipos --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/d3-delaunay": "^6.0.4",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "d3-delaunay": "^6.0.6",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

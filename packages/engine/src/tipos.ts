@@ -1,0 +1,173 @@
+export type Eje = 'NS' | 'EO'
+export type Viento = 'calma' | 'sudestada' | 'pampero' | 'popa' | 'vendaval'
+export type Simbolo = 'faro' | 'ancla' | 'brujula' | 'comodin'
+export type Tactica =
+  | 'niebla' | 'paso_secreto' | 'leva' | 'doble_marcha' | 'sabotaje' | 'espia' | 'moral_alta' | 'muralla'
+export type Casa = 'petrel' | 'anzuelo' | 'nacar' | 'brasa' | 'junco' | 'nudo'
+export type Control = 'humano' | 'tranquilo' | 'picante'
+export type Fase = 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupar' | 'descarte' | 'fin'
+
+/** Dueño de un territorio: índice de jugador o `NEUTRAL` (Clanes Libres). */
+export const NEUTRAL = -1
+
+export interface Carta { id: number; tactica: Tactica; simbolo: Simbolo }
+
+export interface Territorio {
+  dueno: number
+  tropas: number
+  niebla: boolean
+  muralla: boolean
+}
+
+export interface Comandante {
+  /** null: cayó y todavía no volvió. */
+  territorio: string | null
+  /** Turnos propios que faltan para que vuelva. */
+  vuelveEn: number
+  /** Al volver (o en la ubicación inicial) se puede elegir dónde ponerlo. */
+  reubicable: boolean
+}
+
+export interface JugadorBase {
+  id: number
+  nombre: string
+  casa: Casa
+  control: Control
+  vivo: boolean
+  comandante: Comandante
+  porUbicar: number
+  /** Ya confirmó la ubicación inicial. */
+  listo: boolean
+  deshacer: Inversa[]
+}
+export interface Jugador extends JugadorBase { mano: Carta[]; objetivo: string }
+export interface JugadorVisto extends JugadorBase {
+  mano: Carta[] | null
+  cantidadCartas: number
+  objetivo: string | null
+}
+
+export type Inversa =
+  | { tipo: 'ubicar'; territorio: string; cantidad: number }
+  | { tipo: 'reagrupar'; desde: string; hacia: string; tropas: number; comandante: boolean }
+
+export type Pendiente =
+  | { tipo: 'relanzar'; desde: string; hacia: string; dadosAtaque: number[]; dadosDefensa: number[] }
+  | { tipo: 'ocupar'; desde: string; hacia: string; maximo: number }
+
+export interface Combate { desde: string; hacia: string; asaltos: number; bajasAtaque: number; bajasDefensa: number }
+
+export interface Turno {
+  conquistas: number
+  tacticaJugada: boolean
+  reagrupesRestantes: number
+  /** Ruta cerrada que este turno está abierta para el jugador activo. */
+  pasoSecreto: string | null
+  moralAlta: 'no' | 'lista' | 'en_uso'
+  relanceUsado: boolean
+  combate: Combate | null
+  pendiente: Pendiente | null
+  /** Privado del jugador activo. */
+  espia: { rival: number; mano: Carta[] } | null
+}
+
+export interface Opciones { defensaFerrea: boolean; partidaCorta: boolean }
+export type MotivoVictoria = 'dominio' | 'objetivo' | 'ultimo_en_pie' | 'puntos'
+export interface Resultado { ganador: number; motivo: MotivoVictoria }
+
+export interface Resumen {
+  /** Territorios de cada jugador al cierre de cada ronda; la posición 0 es el reparto. */
+  dominio: number[][]
+  /** Asaltos recibidos por territorio. */
+  disputas: Record<string, number>
+  jugadores: { conquistas: number; mejorRacha: number; peorCombate: { perdidas: number; causadas: number; territorio: string } | null }[]
+}
+
+/** Lo que está a la vista sobre la mesa. Lo comparten el estado completo y la vista de cada jugador. */
+export interface Tablero {
+  version: 1
+  opciones: Opciones
+  jugadores: JugadorBase[]
+  territorios: Record<string, Territorio>
+  orden: number[]
+  puesto: number
+  ronda: number
+  fase: Fase
+  turno: Turno
+  viento: Viento
+  pronostico: Viento
+  canjes: number
+  resultado: Resultado | null
+  resumen: Resumen
+}
+
+export interface Estado extends Tablero {
+  jugadores: Jugador[]
+  /** Estado del generador de azar. Nunca sale del servidor. */
+  azar: number
+  mazo: Carta[]
+  descarte: Carta[]
+}
+
+export interface Vista extends Tablero {
+  /** Quién mira; null para un espectador. */
+  yo: number | null
+  jugadores: JugadorVisto[]
+  cartasEnMazo: number
+}
+
+export type Accion =
+  | { tipo: 'ubicar'; jugador: number; territorio: string; cantidad: number }
+  | { tipo: 'ubicar_comandante'; jugador: number; territorio: string }
+  | { tipo: 'repartir_por_mi'; jugador: number }
+  | { tipo: 'confirmar_ubicacion'; jugador: number }
+  | { tipo: 'canjear'; jugador: number; cartas: number[] }
+  | { tipo: 'jugar_tactica'; jugador: number; carta: number; territorio?: string; ruta?: string; rival?: number }
+  | { tipo: 'terminar_refuerzos'; jugador: number }
+  | {
+      tipo: 'atacar'; jugador: number; desde: string; hacia: string; modo: 'asalto' | 'a_fondo'
+      /** A fondo: frenar cuando en el origen queden estas tropas. */
+      hastaQuedar?: number
+      /** A fondo: gastar el relance del comandante apenas convenga. */
+      usarComandante?: boolean
+    }
+  | { tipo: 'relanzar'; jugador: number; usar: boolean }
+  | { tipo: 'ocupar'; jugador: number; tropas: number; comandante: boolean }
+  | { tipo: 'terminar_ataque'; jugador: number }
+  | { tipo: 'reagrupar'; jugador: number; desde: string; hacia: string; tropas: number; comandante: boolean }
+  | { tipo: 'terminar_turno'; jugador: number }
+  | { tipo: 'descartar'; jugador: number; carta: number }
+  | { tipo: 'deshacer'; jugador: number }
+
+export type Evento =
+  | { tipo: 'partida_iniciada'; orden: number[] }
+  | { tipo: 'tropas_ubicadas'; jugador: number; territorio: string; cantidad: number; motivo: 'refuerzo' | 'reparto' }
+  | { tipo: 'comandante_ubicado'; jugador: number; territorio: string; regreso: boolean }
+  | { tipo: 'ubicacion_confirmada'; jugador: number }
+  | { tipo: 'viento_cambio'; ronda: number; viento: Viento; pronostico: Viento }
+  | { tipo: 'turno_iniciado'; jugador: number; ronda: number; base: number; bonos: { region: string; tropas: number }[] }
+  | { tipo: 'fase_cambio'; jugador: number; fase: Fase }
+  | { tipo: 'cartas_canjeadas'; jugador: number; cartas: Carta[]; tropas: number }
+  | {
+      tipo: 'tactica_jugada'; jugador: number; tactica: Tactica
+      territorio?: string; ruta?: string; rival?: number; tropas?: number
+    }
+  | { tipo: 'mano_revelada'; jugador: number; rival: number; mano: Carta[] }
+  | { tipo: 'relance_ofrecido'; jugador: number; desde: string; hacia: string; dadosAtaque: number[]; dadosDefensa: number[] }
+  | {
+      tipo: 'dados_tirados'; desde: string; hacia: string; atacante: number; defensor: number; ruta: string | null
+      /** Ordenados de mayor a menor, con bonos ya sumados. */
+      dadosAtaque: number[]; dadosDefensa: number[]
+      bajasAtaque: number; bajasDefensa: number
+      popa: boolean; comandanteDefiende: boolean; moralAlta: boolean; relanzado: boolean
+      modo: 'asalto' | 'a_fondo'; asalto: number
+    }
+  | { tipo: 'territorio_conquistado'; desde: string; hacia: string; jugador: number; anterior: number; ruta: string | null }
+  | { tipo: 'comandante_cae'; jugador: number; territorio: string; por: number }
+  | { tipo: 'region_completada'; jugador: number; region: string }
+  | { tipo: 'jugador_eliminado'; jugador: number; por: number; cartas: number }
+  | { tipo: 'tropas_movidas'; jugador: number; desde: string; hacia: string; tropas: number; comandante: boolean; motivo: 'ocupar' | 'reagrupar' }
+  | { tipo: 'carta_robada'; jugador: number; carta: Carta | null }
+  | { tipo: 'carta_descartada'; jugador: number; carta: Carta }
+  | { tipo: 'deshecho'; jugador: number; inversa: Inversa }
+  | { tipo: 'partida_terminada'; ganador: number; motivo: MotivoVictoria; objetivo: string | null }

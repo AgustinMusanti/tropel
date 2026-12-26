@@ -1,0 +1,571 @@
+import { dado, entero, mezclar, siguiente } from './azar.ts'
+import { crearMazo, INFO_TACTICA, valorCanje } from './cartas.ts'
+import {
+  comparar, condicionesDe, convieneRelanzar, dadosDeLaDefensa, dadosDelAtaque, relanzarMenor,
+} from './combate.ts'
+import { CONFIG } from './config.ts'
+import { existe, IDS, MAPA, nombre, territorio } from './mapa.ts'
+import { cumpleObjetivo, IDS_OBJETIVOS, objetivo } from './objetivos.ts'
+import {
+  alcanzables, conexion, cuantosTiene, jugadorActivo, motivoNoAtacar, motivoNoPasoSecreto, motivoNoReagrupar,
+  motivoNoSabotear, puntosDe, refuerzosDe, regionCompleta, territoriosDe,
+} from './tablero.ts'
+import {
+  NEUTRAL, type Accion, type Carta, type Casa, type Control, type Estado, type Evento, type Jugador,
+  type MotivoVictoria, type Opciones, type Turno,
+} from './tipos.ts'
+import { sortearViento } from './viento.ts'
+
+/** La acción no respeta las reglas. El mensaje está escrito para mostrárselo al jugador. */
+export class AccionInvalida extends Error {
+  override name = 'AccionInvalida'
+}
+function exigir(ok: unknown, mensaje: string): asserts ok {
+  if (!ok) throw new AccionInvalida(mensaje)
+}
+const permitir = (motivo: string | null): void => exigir(motivo === null, motivo ?? '')
+const esCantidad = (n: unknown, max: number, min = 1): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max
+
+export interface ConfigPartida {
+  semilla: number
+  jugadores: { nombre: string; casa: Casa; control: Control }[]
+  opciones?: Partial<Opciones>
+}
+export interface Paso { estado: Estado; eventos: Evento[] }
+
+const turnoNuevo = (): Turno => ({
+  conquistas: 0, tacticaJugada: false, reagrupesRestantes: 1, pasoSecreto: null, moralAlta: 'no',
+  relanceUsado: false, combate: null, pendiente: null, espia: null,
+})
+
+export function crearPartida(cfg: ConfigPartida): Paso {
+  const n = cfg.jugadores.length
+  const prep = CONFIG.preparacion[n]
+  exigir(prep, `Se juega de ${CONFIG.jugadoresMin} a ${CONFIG.jugadoresMax}.`)
+  exigir(new Set(cfg.jugadores.map((j) => j.casa)).size === n, 'Cada jugador necesita una casa distinta.')
+  const az = { azar: cfg.semilla | 0 }
+  const orden = mezclar(az, cfg.jugadores.map((_, i) => i))
+
+  let duenos: Map<string, number>
+  do {
+    const fichas = orden.flatMap((j) => Array<number>(prep.territorios).fill(j))
+    fichas.push(...Array<number>(IDS.length - fichas.length).fill(NEUTRAL))
+    const reparto = mezclar(az, fichas)
+    duenos = new Map(IDS.map((id, i) => [id, reparto[i]!]))
+  } while (MAPA.regiones.some((r) => new Set(r.territorios.map((t) => duenos.get(t))).size === 1))
+
+  const objetivos = mezclar(az, IDS_OBJETIVOS)
+  const jugadores = cfg.jugadores.map((j, id): Jugador => {
+    const propios = IDS.filter((t) => duenos.get(t) === id)
+    return {
+      id, nombre: j.nombre, casa: j.casa, control: j.control, vivo: true,
+      comandante: { territorio: propios[entero(az, propios.length)]!, vuelveEn: 0, reubicable: true },
+      porUbicar: prep.tropasExtra + orden.indexOf(id) * CONFIG.compensacionPorPuesto[n]!,
+      listo: false, deshacer: [], mano: [], objetivo: objetivos[id]!,
+    }
+  })
+  const mazo = mezclar(az, crearMazo())
+  const viento = sortearViento(az, null)
+  const pronostico = sortearViento(az, viento)
+  const estado: Estado = {
+    version: 1,
+    opciones: { defensaFerrea: false, partidaCorta: false, ...cfg.opciones },
+    jugadores,
+    territorios: Object.fromEntries(IDS.map((id) => {
+      const dueno = duenos.get(id)!
+      return [id, { dueno, tropas: dueno === NEUTRAL ? CONFIG.tropasNeutrales : 1, niebla: false, muralla: false }]
+    })),
+    orden, puesto: 0, ronda: 1, fase: 'ubicacion', turno: turnoNuevo(), viento, pronostico,
+    canjes: 0, resultado: null, azar: az.azar, mazo, descarte: [],
+    resumen: {
+      dominio: [jugadores.map(() => prep.territorios)], disputas: {},
+      jugadores: jugadores.map(() => ({ conquistas: 0, mejorRacha: 0, peorCombate: null })),
+    },
+  }
+  return { estado, eventos: [{ tipo: 'partida_iniciada', orden }, { tipo: 'viento_cambio', ronda: 1, viento, pronostico }] }
+}
+
+/** Copia de trabajo: el estado que entra nunca se toca. */
+function copiar(e: Estado): Estado {
+  const territorios: Estado['territorios'] = {}
+  for (const id of IDS) territorios[id] = { ...e.territorios[id]! }
+  return {
+    ...e, territorios,
+    jugadores: e.jugadores.map((j) => ({
+      ...j, comandante: { ...j.comandante }, deshacer: [...j.deshacer], mano: [...j.mano],
+    })),
+    turno: { ...e.turno, combate: e.turno.combate && { ...e.turno.combate } },
+    mazo: [...e.mazo], descarte: [...e.descarte],
+    resumen: {
+      dominio: [...e.resumen.dominio], disputas: { ...e.resumen.disputas },
+      jugadores: e.resumen.jugadores.map((r) => ({ ...r })),
+    },
+  }
+}
+
+export function aplicar(previo: Estado, accion: Accion): Paso {
+  const e = copiar(previo)
+  const ev: Evento[] = []
+  exigir(e.fase !== 'fin', 'La partida ya terminó.')
+  const j = e.jugadores[accion.jugador]
+  exigir(j, 'Ese jugador no existe.')
+  if (e.fase === 'ubicacion') {
+    exigir(!j.listo, 'Ya confirmaste tu ubicación. Falta que terminen los demás.')
+  } else {
+    exigir(jugadorActivo(e) === j.id, `Es el turno de ${e.jugadores[jugadorActivo(e)]!.nombre}.`)
+    const p = e.turno.pendiente
+    if (p) {
+      exigir(accion.tipo === p.tipo, p.tipo === 'relanzar'
+        ? 'Primero decidí si tu comandante vuelve a tirar el dado más bajo.'
+        : `Primero decidí cuántas tropas entran en ${nombre(p.hacia)}.`)
+    }
+  }
+  ejecutar(e, ev, j, accion)
+  return { estado: e, eventos: ev }
+}
+
+/** Mensaje de por qué la acción no vale, o null si vale. */
+export function motivoInvalida(e: Estado, a: Accion): string | null {
+  try {
+    aplicar(e, a)
+    return null
+  } catch (err) {
+    if (err instanceof AccionInvalida) return err.message
+    throw err
+  }
+}
+
+function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
+  const enFase = (...fases: Estado['fase'][]): void => exigir(fases.includes(e.fase), {
+    ubicacion: 'Todavía se están ubicando las tropas iniciales.',
+    refuerzos: 'Primero ubicá tus refuerzos.',
+    ataque: 'Estás en la fase de ataque.',
+    reagrupar: 'Ya pasaste a reagrupar.',
+    descarte: `Tenés más de ${CONFIG.manoMaxima} cartas: descartá o canjeá.`,
+    fin: 'La partida ya terminó.',
+  }[e.fase])
+
+  switch (a.tipo) {
+    case 'ubicar': {
+      enFase('ubicacion', 'refuerzos', 'descarte')
+      exigir(e.territorios[a.territorio]?.dueno === j.id, 'Solo podés poner tropas en territorios tuyos.')
+      exigir(esCantidad(a.cantidad, j.porUbicar), j.porUbicar ? `Te quedan ${j.porUbicar} tropas por ubicar.` : 'No te quedan tropas por ubicar.')
+      ubicar(e, ev, j, a.territorio, a.cantidad, 'refuerzo')
+      j.deshacer.push({ tipo: 'ubicar', territorio: a.territorio, cantidad: a.cantidad })
+      if (e.fase === 'descarte') cerrarSiPuede(e, ev, j)
+      return
+    }
+    case 'ubicar_comandante': {
+      enFase('ubicacion', 'refuerzos')
+      exigir(j.comandante.reubicable, 'Tu comandante solo se mueve junto con sus tropas.')
+      exigir(e.territorios[a.territorio]?.dueno === j.id, 'Tu comandante tiene que estar en un territorio tuyo.')
+      j.comandante.territorio = a.territorio
+      ev.push({ tipo: 'comandante_ubicado', jugador: j.id, territorio: a.territorio, regreso: false })
+      return
+    }
+    case 'repartir_por_mi': {
+      enFase('ubicacion')
+      repartir(e, ev, j)
+      return
+    }
+    case 'confirmar_ubicacion': {
+      enFase('ubicacion')
+      exigir(j.porUbicar === 0, `Te quedan ${j.porUbicar} tropas por ubicar.`)
+      j.listo = true
+      j.comandante.reubicable = false
+      j.deshacer = []
+      ev.push({ tipo: 'ubicacion_confirmada', jugador: j.id })
+      if (e.jugadores.every((x) => x.listo)) iniciarTurno(e, ev)
+      return
+    }
+    case 'canjear': {
+      enFase('refuerzos', 'descarte')
+      exigir(Array.isArray(a.cartas), 'Elegí 3 cartas.')
+      const trio = j.mano.filter((c) => a.cartas.includes(c.id))
+      const tropas = a.cartas.length === 3 ? valorCanje(trio, e.canjes) : null
+      exigir(tropas !== null, 'Para canjear necesitás 3 símbolos iguales o 3 distintos.')
+      j.mano = j.mano.filter((c) => !trio.includes(c))
+      e.descarte.push(...trio)
+      e.canjes++
+      j.porUbicar += tropas
+      ev.push({ tipo: 'cartas_canjeadas', jugador: j.id, cartas: trio, tropas })
+      return
+    }
+    case 'jugar_tactica': {
+      enFase('refuerzos', 'ataque', 'reagrupar')
+      jugarTactica(e, ev, j, a)
+      return
+    }
+    case 'terminar_refuerzos': {
+      enFase('refuerzos')
+      exigir(j.porUbicar === 0, `Te quedan ${j.porUbicar} tropas por ubicar.`)
+      j.comandante.reubicable = false
+      cambiarFase(e, ev, j, 'ataque')
+      return
+    }
+    case 'atacar': {
+      enFase('ataque')
+      permitir(motivoNoAtacar(e, j.id, a.desde, a.hacia))
+      atacar(e, ev, j, a)
+      return
+    }
+    case 'relanzar': {
+      const p = e.turno.pendiente
+      exigir(p?.tipo === 'relanzar', 'No hay dados para volver a tirar.')
+      e.turno.pendiente = null
+      if (a.usar) e.turno.relanceUsado = true
+      const dados = a.usar ? relanzarMenor(p.dadosAtaque, dado(e)) : p.dadosAtaque
+      resolverAsalto(e, ev, p.desde, p.hacia, dados, p.dadosDefensa, a.usar === true, 'asalto')
+      return
+    }
+    case 'ocupar': {
+      const p = e.turno.pendiente
+      exigir(p?.tipo === 'ocupar', 'No hay ningún territorio recién conquistado.')
+      exigir(esCantidad(a.tropas, p.maximo), `Podés mover entre 1 y ${p.maximo} tropas.`)
+      e.turno.pendiente = null
+      // Una tropa ya entró al conquistar.
+      mover(e, ev, j, p.desde, p.hacia, a.tropas - 1, a.comandante, 'ocupar')
+      return
+    }
+    case 'terminar_ataque': {
+      enFase('ataque')
+      e.turno.combate = null
+      cambiarFase(e, ev, j, 'reagrupar')
+      return
+    }
+    case 'reagrupar': {
+      exigir(e.fase === 'reagrupar', e.fase === 'ataque' ? 'Primero terminá la fase de ataque.' : 'Todavía no podés reagrupar.')
+      permitir(motivoNoReagrupar(e, j.id, a.desde, a.hacia))
+      const max = e.territorios[a.desde]!.tropas - 1
+      exigir(esCantidad(a.tropas, max), `Podés mover entre 1 y ${max} tropas.`)
+      const conComandante = a.comandante && j.comandante.territorio === a.desde
+      e.turno.reagrupesRestantes--
+      mover(e, ev, j, a.desde, a.hacia, a.tropas, conComandante, 'reagrupar')
+      j.deshacer.push({ tipo: 'reagrupar', desde: a.desde, hacia: a.hacia, tropas: a.tropas, comandante: conComandante })
+      return
+    }
+    case 'terminar_turno': {
+      enFase('ataque', 'reagrupar')
+      j.deshacer = []
+      if (e.turno.conquistas > 0) robarCarta(e, ev, j)
+      if (j.mano.length > CONFIG.manoMaxima) cambiarFase(e, ev, j, 'descarte')
+      else cerrarTurno(e, ev, j)
+      return
+    }
+    case 'descartar': {
+      exigir(e.fase === 'descarte' && j.mano.length > CONFIG.manoMaxima, 'No hace falta que descartes.')
+      const c = j.mano.find((x) => x.id === a.carta)
+      exigir(c, 'No tenés esa carta.')
+      soltarCarta(e, j, c)
+      ev.push({ tipo: 'carta_descartada', jugador: j.id, carta: c })
+      cerrarSiPuede(e, ev, j)
+      return
+    }
+    case 'deshacer': {
+      const inv = j.deshacer.pop()
+      exigir(inv, 'No hay nada para deshacer.')
+      if (inv.tipo === 'ubicar') {
+        e.territorios[inv.territorio]!.tropas -= inv.cantidad
+        j.porUbicar += inv.cantidad
+      } else {
+        e.territorios[inv.hacia]!.tropas -= inv.tropas
+        e.territorios[inv.desde]!.tropas += inv.tropas
+        if (inv.comandante) j.comandante.territorio = inv.desde
+        e.turno.reagrupesRestantes++
+      }
+      ev.push({ tipo: 'deshecho', jugador: j.id, inversa: inv })
+      return
+    }
+    default:
+      throw new AccionInvalida('No entiendo esa jugada.')
+  }
+}
+
+// ---------- Tropas ----------
+
+function ubicar(e: Estado, ev: Evento[], j: Jugador, id: string, cantidad: number, motivo: 'refuerzo' | 'reparto'): void {
+  e.territorios[id]!.tropas += cantidad
+  j.porUbicar -= cantidad
+  ev.push({ tipo: 'tropas_ubicadas', jugador: j.id, territorio: id, cantidad, motivo })
+}
+
+/** "Repartir por mí": refuerza las fronteras, con más peso donde hay más enemigos al lado. */
+function repartir(e: Estado, ev: Evento[], j: Jugador): void {
+  const propios = territoriosDe(e, j.id)
+  const suma = new Map<string, number>()
+  while (j.porUbicar - [...suma.values()].reduce((s, x) => s + x, 0) > 0) {
+    let mejor = propios[0]!, puntaje = -Infinity
+    for (const id of propios) {
+      const enemigos = alcanzables(e, j.id, id).filter((v) => e.territorios[v]!.dueno !== j.id).length
+      const p = (enemigos + 0.5 + siguiente(e)) / (e.territorios[id]!.tropas + (suma.get(id) ?? 0))
+      if (p > puntaje) { puntaje = p; mejor = id }
+    }
+    suma.set(mejor, (suma.get(mejor) ?? 0) + 1)
+  }
+  for (const [id, n] of suma) {
+    ubicar(e, ev, j, id, n, 'reparto')
+    j.deshacer.push({ tipo: 'ubicar', territorio: id, cantidad: n })
+  }
+}
+
+function mover(
+  e: Estado, ev: Evento[], j: Jugador, desde: string, hacia: string, tropas: number, comandante: boolean, motivo: 'ocupar' | 'reagrupar',
+): void {
+  const va = comandante && j.comandante.territorio === desde
+  e.territorios[desde]!.tropas -= tropas
+  e.territorios[hacia]!.tropas += tropas
+  if (va) j.comandante.territorio = hacia
+  if (tropas || va) ev.push({ tipo: 'tropas_movidas', jugador: j.id, desde, hacia, tropas, comandante: va, motivo })
+}
+
+// ---------- Combate ----------
+
+function atacar(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { tipo: 'atacar' }>): void {
+  const { desde, hacia } = a
+  const o = e.territorios[desde]!, d = e.territorios[hacia]!
+  const puedeRelanzar = (): boolean => !e.turno.relanceUsado && j.comandante.territorio === desde
+  const tirar = (): { ataque: number[]; defensa: number[] } => ({
+    ataque: Array.from({ length: dadosDelAtaque(o.tropas) }, () => dado(e)),
+    defensa: Array.from({ length: dadosDeLaDefensa(d.tropas, condicionesDe(e, desde, hacia)) }, () => dado(e)),
+  })
+
+  if (a.modo === 'asalto') {
+    const { ataque, defensa } = tirar()
+    if (puedeRelanzar()) {
+      const dados = { dadosAtaque: ataque.sort((x, y) => y - x), dadosDefensa: defensa.sort((x, y) => y - x) }
+      e.turno.pendiente = { tipo: 'relanzar', desde, hacia, ...dados }
+      ev.push({ tipo: 'relance_ofrecido', jugador: j.id, desde, hacia, ...dados })
+      return
+    }
+    resolverAsalto(e, ev, desde, hacia, ataque, defensa, false, 'asalto')
+    return
+  }
+  exigir(a.modo === 'a_fondo', 'Elegí un asalto o a fondo.')
+  const piso = a.hastaQuedar ?? 1
+  exigir(esCantidad(piso, o.tropas - 1), `Podés frenar cuando te queden entre 1 y ${o.tropas - 1} tropas.`)
+  while (d.dueno !== j.id && o.tropas > piso) {
+    let { ataque, defensa } = tirar()
+    const relanza = a.usarComandante === true && puedeRelanzar() && convieneRelanzar(ataque, defensa, condicionesDe(e, desde, hacia))
+    if (relanza) {
+      e.turno.relanceUsado = true
+      ataque = relanzarMenor(ataque, dado(e))
+    }
+    resolverAsalto(e, ev, desde, hacia, ataque, defensa, relanza, 'a_fondo')
+  }
+}
+
+function resolverAsalto(
+  e: Estado, ev: Evento[], desde: string, hacia: string, ataque: number[], defensa: number[], relanzado: boolean, modo: 'asalto' | 'a_fondo',
+): void {
+  const o = e.territorios[desde]!, d = e.territorios[hacia]!
+  const atacante = o.dueno, defensor = d.dueno
+  const cond = condicionesDe(e, desde, hacia)
+  const con = conexion(e, atacante, desde, hacia)
+  const ruta = con?.via === 'mar' ? con.ruta.id : null
+  const r = comparar(ataque, defensa, cond)
+  const bajasDefensa = Math.min(r.bajasDefensa, d.tropas)
+
+  const t = e.turno
+  if (t.combate?.desde !== desde || t.combate.hacia !== hacia) {
+    // Empieza otro combate: la Moral alta se gasta en este, o se apaga si era del anterior.
+    t.combate = { desde, hacia, asaltos: 0, bajasAtaque: 0, bajasDefensa: 0 }
+    t.moralAlta = t.moralAlta === 'lista' ? 'en_uso' : 'no'
+  } else if (t.moralAlta === 'lista') t.moralAlta = 'en_uso'
+  t.combate.asaltos++
+  t.combate.bajasAtaque += r.bajasAtaque
+  t.combate.bajasDefensa += bajasDefensa
+  o.tropas -= r.bajasAtaque
+  d.tropas -= bajasDefensa
+
+  e.resumen.disputas[hacia] = (e.resumen.disputas[hacia] ?? 0) + 1
+  const res = e.resumen.jugadores[atacante]!
+  const { bajasAtaque: perdidas, bajasDefensa: causadas } = t.combate
+  if (perdidas > causadas && (!res.peorCombate || perdidas - causadas > res.peorCombate.perdidas - res.peorCombate.causadas))
+    res.peorCombate = { perdidas, causadas, territorio: hacia }
+
+  ev.push({
+    tipo: 'dados_tirados', desde, hacia, atacante, defensor, ruta, dadosAtaque: r.dadosAtaque, dadosDefensa: r.dadosDefensa,
+    bajasAtaque: r.bajasAtaque, bajasDefensa, popa: cond.popa, comandanteDefiende: cond.comandanteDefiende,
+    moralAlta: cond.moralAlta, relanzado, modo, asalto: t.combate.asaltos,
+  })
+  if (d.tropas <= 0) conquistar(e, ev, desde, hacia, ruta)
+}
+
+function conquistar(e: Estado, ev: Evento[], desde: string, hacia: string, ruta: string | null): void {
+  const o = e.territorios[desde]!
+  const j = e.jugadores[o.dueno]!
+  const anterior = e.territorios[hacia]!.dueno
+  const maximo = o.tropas - 1
+  o.tropas--
+  // En el lugar: el ataque a fondo tiene referencias a este objeto.
+  Object.assign(e.territorios[hacia]!, { dueno: j.id, tropas: 1, niebla: false, muralla: false })
+  e.turno.conquistas++
+  e.turno.combate = null
+  if (e.turno.moralAlta === 'en_uso') e.turno.moralAlta = 'no'
+  const res = e.resumen.jugadores[j.id]!
+  res.conquistas++
+  res.mejorRacha = Math.max(res.mejorRacha, e.turno.conquistas)
+  ev.push({ tipo: 'territorio_conquistado', desde, hacia, jugador: j.id, anterior, ruta })
+
+  const victima = e.jugadores[anterior]
+  if (victima?.comandante.territorio === hacia) {
+    victima.comandante = { territorio: null, vuelveEn: CONFIG.turnosSinComandante, reubicable: false }
+    ev.push({ tipo: 'comandante_cae', jugador: anterior, territorio: hacia, por: j.id })
+  }
+  const reg = territorio(hacia).region
+  if (regionCompleta(e, reg, j.id)) ev.push({ tipo: 'region_completada', jugador: j.id, region: reg })
+  if (victima && cuantosTiene(e, anterior) === 0) eliminar(e, ev, victima, j)
+  if (e.resultado) return
+  // Si no hay nada que decidir, se sigue de largo.
+  if (maximo > 1 || j.comandante.territorio === desde) e.turno.pendiente = { tipo: 'ocupar', desde, hacia, maximo }
+}
+
+function eliminar(e: Estado, ev: Evento[], victima: Jugador, por: Jugador): void {
+  victima.vivo = false
+  victima.comandante = { territorio: null, vuelveEn: 0, reubicable: false }
+  const cupo = Math.max(0, CONFIG.manoMaxima - por.mano.length)
+  const botin = victima.mano.slice(0, cupo)
+  por.mano.push(...botin)
+  e.descarte.push(...victima.mano.slice(cupo))
+  victima.mano = []
+  ev.push({ tipo: 'jugador_eliminado', jugador: victima.id, por: por.id, cartas: botin.length })
+  if (e.jugadores.filter((x) => x.vivo).length === 1) terminar(e, ev, por.id, 'ultimo_en_pie')
+}
+
+// ---------- Cartas ----------
+
+function soltarCarta(e: Estado, j: Jugador, c: Carta): void {
+  j.mano = j.mano.filter((x) => x.id !== c.id)
+  e.descarte.push(c)
+}
+
+function robarCarta(e: Estado, ev: Evento[], j: Jugador): void {
+  if (!e.mazo.length) {
+    e.mazo = mezclar(e, e.descarte)
+    e.descarte = []
+  }
+  const carta = e.mazo.pop()
+  if (!carta) return
+  j.mano.push(carta)
+  ev.push({ tipo: 'carta_robada', jugador: j.id, carta })
+}
+
+function jugarTactica(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { tipo: 'jugar_tactica' }>): void {
+  const c = j.mano.find((x) => x.id === a.carta)
+  exigir(c, 'No tenés esa carta.')
+  exigir(!e.turno.tacticaJugada, 'Ya jugaste una táctica este turno.')
+  const t = c.tactica
+  const propio = () => {
+    const x = a.territorio === undefined ? undefined : e.territorios[a.territorio]
+    exigir(x?.dueno === j.id, `${INFO_TACTICA[t].nombre} se juega sobre un territorio tuyo.`)
+    return x
+  }
+  const hecho: Extract<Evento, { tipo: 'tactica_jugada' }> = { tipo: 'tactica_jugada', jugador: j.id, tactica: t }
+  let mano: Extract<Evento, { tipo: 'mano_revelada' }> | null = null
+  switch (t) {
+    case 'niebla': propio().niebla = true; hecho.territorio = a.territorio; break
+    case 'muralla': propio().muralla = true; hecho.territorio = a.territorio; break
+    case 'leva':
+      propio().tropas += CONFIG.tropasLeva
+      hecho.territorio = a.territorio
+      hecho.tropas = CONFIG.tropasLeva
+      break
+    case 'paso_secreto':
+      permitir(motivoNoPasoSecreto(e, j.id, a.ruta ?? ''))
+      e.turno.pasoSecreto = a.ruta!
+      hecho.ruta = a.ruta
+      break
+    case 'doble_marcha': e.turno.reagrupesRestantes++; break
+    case 'moral_alta': e.turno.moralAlta = 'lista'; break
+    case 'sabotaje': {
+      const id = a.territorio ?? ''
+      permitir(existe(id) ? motivoNoSabotear(e, j.id, id) : 'Elegí qué territorio sabotear.')
+      const x = e.territorios[id]!
+      hecho.territorio = id
+      hecho.tropas = Math.min(CONFIG.bajasSabotaje, x.tropas - 1)
+      x.tropas -= hecho.tropas
+      break
+    }
+    case 'espia': {
+      const r = a.rival === undefined ? undefined : e.jugadores[a.rival]
+      exigir(r && r.id !== j.id && r.vivo, 'Elegí a qué rival espiar.')
+      e.turno.espia = { rival: r.id, mano: [...r.mano] }
+      hecho.rival = r.id
+      mano = { tipo: 'mano_revelada', jugador: j.id, rival: r.id, mano: [...r.mano] }
+      break
+    }
+  }
+  e.turno.tacticaJugada = true
+  soltarCarta(e, j, c)
+  ev.push(hecho)
+  if (mano) ev.push(mano)
+}
+
+// ---------- Turnos y rondas ----------
+
+function cambiarFase(e: Estado, ev: Evento[], j: Jugador, fase: Estado['fase']): void {
+  e.fase = fase
+  j.deshacer = []
+  ev.push({ tipo: 'fase_cambio', jugador: j.id, fase })
+}
+
+function iniciarTurno(e: Estado, ev: Evento[]): void {
+  const j = e.jugadores[jugadorActivo(e)]!
+  e.fase = 'refuerzos'
+  e.turno = turnoNuevo()
+  for (const id of IDS) {
+    const t = e.territorios[id]!
+    if (t.dueno === j.id) { t.niebla = false; t.muralla = false }
+  }
+  const { base, bonos, total } = refuerzosDe(e, j.id)
+  j.porUbicar = total
+  ev.push({ tipo: 'turno_iniciado', jugador: j.id, ronda: e.ronda, base, bonos })
+  if (j.comandante.territorio === null && --j.comandante.vuelveEn <= 0) {
+    // Vuelve donde hay más tropas; durante estos refuerzos el jugador puede cambiarlo.
+    const destino = territoriosDe(e, j.id).reduce((a, b) => (e.territorios[b]!.tropas > e.territorios[a]!.tropas ? b : a))
+    j.comandante = { territorio: destino, vuelveEn: 0, reubicable: true }
+    ev.push({ tipo: 'comandante_ubicado', jugador: j.id, territorio: destino, regreso: true })
+  }
+}
+
+function cerrarSiPuede(e: Estado, ev: Evento[], j: Jugador): void {
+  if (j.mano.length <= CONFIG.manoMaxima && j.porUbicar === 0) cerrarTurno(e, ev, j)
+}
+
+function cerrarTurno(e: Estado, ev: Evento[], j: Jugador): void {
+  j.deshacer = []
+  if (cuantosTiene(e, j.id) >= CONFIG.dominio[e.jugadores.length]!) return terminar(e, ev, j.id, 'dominio')
+  if (cumpleObjetivo(e, j.id, objetivo(j.objetivo, e.jugadores.length))) return terminar(e, ev, j.id, 'objetivo')
+
+  do {
+    e.puesto = (e.puesto + 1) % e.orden.length
+    if (e.puesto === 0) {
+      e.resumen.dominio.push(e.jugadores.map((x) => cuantosTiene(e, x.id)))
+      if (e.opciones.partidaCorta && e.ronda >= CONFIG.rondasPartidaCorta) return terminar(e, ev, ganadorPorPuntos(e), 'puntos')
+      e.ronda++
+      e.viento = e.pronostico
+      e.pronostico = sortearViento(e, e.viento)
+      ev.push({ tipo: 'viento_cambio', ronda: e.ronda, viento: e.viento, pronostico: e.pronostico })
+    }
+  } while (!e.jugadores[jugadorActivo(e)]!.vivo)
+  iniciarTurno(e, ev)
+}
+
+/** Más puntos; si empatan, más tropas; si siguen empatados, quien jugó más tarde en la ronda. */
+function ganadorPorPuntos(e: Estado): number {
+  const tropas = (j: number): number => territoriosDe(e, j).reduce((s, id) => s + e.territorios[id]!.tropas, 0)
+  return e.orden.filter((j) => e.jugadores[j]!.vivo).reduce((a, b) => {
+    const dif = puntosDe(e, b) - puntosDe(e, a) || tropas(b) - tropas(a)
+    return dif >= 0 ? b : a
+  })
+}
+
+function terminar(e: Estado, ev: Evento[], ganador: number, motivo: MotivoVictoria): void {
+  e.fase = 'fin'
+  e.turno.pendiente = null
+  e.resultado = { ganador, motivo }
+  // Por puntos se termina con la ronda ya cerrada y anotada.
+  if (motivo !== 'puntos') e.resumen.dominio.push(e.jugadores.map((x) => cuantosTiene(e, x.id)))
+  ev.push({ tipo: 'partida_terminada', ganador, motivo, objetivo: e.jugadores[ganador]!.objetivo })
+}

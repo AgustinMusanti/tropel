@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.sqlite*
+test-results/
+playwright-report/
+.claude/settings.local.json

@@ -1,0 +1,34 @@
+/**
+ * Lo único que puede salir del servidor hacia un jugador.
+ * Se arma campo por campo a propósito: si mañana el estado suma un secreto, no se filtra solo.
+ */
+import type { Estado, Evento, Vista } from './tipos.ts'
+
+export function vistaPara(e: Estado, yo: number | null): Vista {
+  const fin = e.fase === 'fin'
+  const activo = e.orden[e.puesto]
+  return {
+    version: e.version, yo, opciones: e.opciones, territorios: e.territorios, orden: e.orden, puesto: e.puesto,
+    ronda: e.ronda, fase: e.fase, viento: e.viento, pronostico: e.pronostico, canjes: e.canjes,
+    resultado: e.resultado, resumen: e.resumen, cartasEnMazo: e.mazo.length,
+    turno: {
+      conquistas: e.turno.conquistas, tacticaJugada: e.turno.tacticaJugada, reagrupesRestantes: e.turno.reagrupesRestantes,
+      pasoSecreto: e.turno.pasoSecreto, moralAlta: e.turno.moralAlta, relanceUsado: e.turno.relanceUsado,
+      combate: e.turno.combate, pendiente: e.turno.pendiente, espia: yo !== null && yo === activo ? e.turno.espia : null,
+    },
+    jugadores: e.jugadores.map((j) => ({
+      id: j.id, nombre: j.nombre, casa: j.casa, control: j.control, vivo: j.vivo, comandante: j.comandante,
+      porUbicar: j.porUbicar, listo: j.listo, deshacer: j.deshacer, cantidadCartas: j.mano.length,
+      mano: fin || j.id === yo ? j.mano : null,
+      objetivo: fin || j.id === yo ? j.objetivo : null,
+    })),
+  }
+}
+
+export function eventosPara(eventos: readonly Evento[], yo: number | null): Evento[] {
+  return eventos.flatMap((ev): Evento[] => {
+    if (ev.tipo === 'mano_revelada') return ev.jugador === yo ? [ev] : []
+    if (ev.tipo === 'carta_robada') return [ev.jugador === yo ? ev : { ...ev, carta: null }]
+    return [ev]
+  })
+}

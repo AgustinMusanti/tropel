@@ -1,0 +1,476 @@
+import { describe, expect, it } from 'vitest'
+import {
+  aplicar, AccionInvalida, CONFIG, crearMazo, crearPartida, cuantosTiene, IDS, jugadorActivo, MAPA, NEUTRAL, puntosDe, refuerzosDe, region,
+  territoriosDe, type Accion, type Estado, type Simbolo,
+} from '../src/index.ts'
+import { CASAS, cartaDe, conComandante, conSuerte, correr, darCartas, de, escena, motivo, nueva, tropasTotales } from './ayuda.ts'
+
+const A = 0, B = 1
+const porSimbolo = (s: Simbolo, n = 1) => crearMazo().filter((c) => c.simbolo === s).slice(0, n)
+
+describe('preparación', () => {
+  it.each([2, 3, 4, 5, 6])('reparte bien para %i', (n) => {
+    const prep = CONFIG.preparacion[n]!
+    for (let s = 0; s < 40; s++) {
+      const e = nueva(n, s)
+      for (const j of e.jugadores) expect(cuantosTiene(e, j.id)).toBe(prep.territorios)
+      expect(cuantosTiene(e, NEUTRAL)).toBe(prep.neutrales)
+      for (const id of IDS) expect(e.territorios[id]!.tropas).toBe(e.territorios[id]!.dueno === NEUTRAL ? CONFIG.tropasNeutrales : 1)
+      for (const r of MAPA.regiones) expect(new Set(r.territorios.map((t) => e.territorios[t]!.dueno)).size).toBeGreaterThan(1)
+      e.orden.forEach((j, i) => expect(e.jugadores[j]!.porUbicar).toBe(prep.tropasExtra + i * CONFIG.compensacionPorPuesto[n]!))
+      expect(new Set(e.jugadores.map((j) => j.objetivo)).size).toBe(n)
+      for (const j of e.jugadores) expect(e.territorios[j.comandante.territorio!]!.dueno).toBe(j.id)
+    }
+  })
+  it('la misma semilla da la misma partida, y otra semilla da otra', () => {
+    expect(nueva(3, 42)).toEqual(nueva(3, 42))
+    expect(nueva(3, 42)).not.toEqual(nueva(3, 43))
+  })
+  it('rechaza cantidades y casas inválidas', () => {
+    const j = { nombre: 'X', casa: 'petrel' as const, control: 'humano' as const }
+    expect(() => crearPartida({ semilla: 1, jugadores: [j] })).toThrow(AccionInvalida)
+    expect(() => crearPartida({ semilla: 1, jugadores: [j, j] })).toThrow('casa distinta')
+  })
+})
+
+describe('ubicación inicial', () => {
+  it('es simultánea, se puede deshacer y arranca cuando todos confirman', () => {
+    let e = nueva(2, 7)
+    const [a, b] = [territoriosDe(e, A)[0]!, territoriosDe(e, B)[0]!]
+    const total = e.jugadores[A]!.porUbicar
+    e = correr(e,
+      { tipo: 'ubicar', jugador: B, territorio: b, cantidad: 2 },
+      { tipo: 'ubicar', jugador: A, territorio: a, cantidad: 3 },
+      { tipo: 'deshacer', jugador: A }).e
+    expect(e.territorios[a]!.tropas).toBe(1)
+    expect(e.jugadores[A]!.porUbicar).toBe(total)
+    expect(motivo(e, { tipo: 'deshacer', jugador: A })).toBe('No hay nada para deshacer.')
+    expect(motivo(e, { tipo: 'confirmar_ubicacion', jugador: A })).toContain(`${total} tropas`)
+    e = correr(e, { tipo: 'repartir_por_mi', jugador: A }, { tipo: 'ubicar_comandante', jugador: A, territorio: a }, { tipo: 'confirmar_ubicacion', jugador: A }).e
+    expect(e.fase).toBe('ubicacion')
+    expect(motivo(e, { tipo: 'repartir_por_mi', jugador: A })).toContain('Ya confirmaste')
+    const r = correr(e, { tipo: 'repartir_por_mi', jugador: B }, { tipo: 'confirmar_ubicacion', jugador: B })
+    expect(r.e.fase).toBe('refuerzos')
+    expect(r.e.jugadores[A]!.comandante.territorio).toBe(a)
+    expect(de(r.ev, 'turno_iniciado')[0]!.jugador).toBe(r.e.orden[0])
+  })
+  it('no deja poner tropas ajenas, de más ni fraccionadas', () => {
+    const e = nueva(2, 7)
+    const a = territoriosDe(e, A)[0]!, b = territoriosDe(e, B)[0]!
+    expect(motivo(e, { tipo: 'ubicar', jugador: A, territorio: b, cantidad: 1 })).toContain('tuyos')
+    for (const cantidad of [0, -1, 1.5, 99, NaN]) expect(motivo(e, { tipo: 'ubicar', jugador: A, territorio: a, cantidad })).toContain('por ubicar')
+    expect(motivo(e, { tipo: 'ubicar_comandante', jugador: A, territorio: b })).toContain('territorio tuyo')
+    expect(motivo(e, { tipo: 'terminar_refuerzos', jugador: A })).toContain('iniciales')
+  })
+})
+
+describe('refuerzos', () => {
+  it('son el mínimo, o los territorios sobre el divisor, más los bonos de región', () => {
+    expect(refuerzosDe(escena({ yunque: [A, 1] }), A).total).toBe(CONFIG.refuerzoMinimo)
+    const cardal = Object.fromEntries(region('cardal').territorios.map((t) => [t, [A, 1] as [number, number]]))
+    const e = escena({ ...cardal, ...Object.fromEntries(region('corona').territorios.map((t) => [t, [A, 1] as [number, number]])) })
+    expect(refuerzosDe(e, A)).toMatchObject({ base: Math.max(3, Math.floor(12 / CONFIG.refuerzoDivisor)), bonos: [{ region: 'cardal', tropas: 2 }, { region: 'corona', tropas: 6 }] })
+    expect(puntosDe(e, A)).toBe(12 + 8)
+  })
+  it('hay que ubicar todo antes de atacar', () => {
+    const e = escena({ yunque: [A, 2], escoria: [B, 1] })
+    e.fase = 'refuerzos'
+    e.jugadores[A]!.porUbicar = 3
+    expect(motivo(e, { tipo: 'terminar_refuerzos', jugador: A })).toContain('Te quedan 3')
+    expect(motivo(e, { tipo: 'atacar', jugador: A, desde: 'yunque', hacia: 'escoria', modo: 'asalto' })).toBe('Primero ubicá tus refuerzos.')
+    const r = correr(e, { tipo: 'ubicar', jugador: A, territorio: 'yunque', cantidad: 3 }, { tipo: 'terminar_refuerzos', jugador: A })
+    expect(r.e.fase).toBe('ataque')
+    expect(motivo(r.e, { tipo: 'deshacer', jugador: A })).toContain('nada para deshacer')
+    expect(motivo(r.e, { tipo: 'ubicar', jugador: A, territorio: 'yunque', cantidad: 1 })).toContain('fase de ataque')
+  })
+  it('el canje suma tropas, sube para todos y manda las cartas al descarte', () => {
+    const trio = porSimbolo('faro', 3)
+    const e = darCartas(escena({ yunque: [A, 1] }), A, ...trio)
+    e.fase = 'refuerzos'
+    const r = correr(e, { tipo: 'canjear', jugador: A, cartas: trio.map((c) => c.id) })
+    expect(r.e.jugadores[A]).toMatchObject({ porUbicar: CONFIG.canje.iguales, mano: [] })
+    expect(r.e.canjes).toBe(1)
+    expect(r.e.descarte).toEqual(trio)
+    expect(motivo(e, { tipo: 'canjear', jugador: A, cartas: [trio[0]!.id, trio[1]!.id] })).toContain('3 símbolos')
+    expect(motivo(e, { tipo: 'canjear', jugador: A, cartas: [trio[0]!.id, trio[1]!.id, 999] })).toContain('3 símbolos')
+    expect(motivo(e, { tipo: 'canjear', jugador: A, cartas: undefined as unknown as number[] })).toContain('Elegí 3')
+  })
+})
+
+describe('ataque', () => {
+  const base = () => escena({ yunque: [A, 5], escoria: [B, 2], velo_alto: [B, 3], cobriza: [B, 1], sauceda: [A, 3] })
+  const atacar = (desde: string, hacia: string, extra: Partial<Extract<Accion, { tipo: 'atacar' }>> = {}): Accion =>
+    ({ tipo: 'atacar', jugador: A, desde, hacia, modo: 'asalto', ...extra })
+
+  it('explica por qué no se puede', () => {
+    const e = base()
+    expect(motivo(e, atacar('escoria', 'yunque'))).toBe('Escoria no es tuyo.')
+    expect(motivo(e, atacar('yunque', 'cobriza'))).toBe('Cobriza no limita con Yunque.')
+    expect(motivo(e, atacar('yunque', 'nada'))).toBe('Ese territorio no existe.')
+    e.territorios.velo_alto!.dueno = A
+    expect(motivo(e, atacar('sauceda', 'velo_alto'))).toBe('Velo Alto ya es tuyo.')
+    e.territorios.yunque!.tropas = 1
+    expect(motivo(e, atacar('yunque', 'escoria'))).toContain('una sola tropa')
+    e.territorios.yunque!.tropas = 4
+    expect(motivo(e, { ...atacar('yunque', 'escoria'), jugador: B })).toBe('Es el turno de Agus.')
+    expect(motivo(e, { ...atacar('yunque', 'escoria'), jugador: 7 })).toBe('Ese jugador no existe.')
+    expect(motivo(e, atacar('yunque', 'escoria', { modo: 'x' as 'asalto' }))).toContain('asalto o a fondo')
+    expect(motivo(e, atacar('yunque', 'escoria', { modo: 'a_fondo', hastaQuedar: 4 }))).toContain('entre 1 y 3')
+    expect(motivo(e, { tipo: 'bailar', jugador: A } as unknown as Accion)).toContain('No entiendo')
+  })
+  it('por mar depende del viento, y dice cuál lo impide', () => {
+    const e = base()
+    for (const [viento, vale] of [['calma', true], ['popa', true], ['pampero', true], ['sudestada', false], ['vendaval', false]] as const) {
+      e.viento = viento
+      expect(motivo(e, atacar('sauceda', 'escoria')) === null, viento).toBe(vale)
+    }
+    e.viento = 'sudestada'
+    expect(motivo(e, atacar('sauceda', 'escoria'))).toBe('La ruta está cerrada por Sudestada.')
+  })
+  it('un asalto tira los dados correctos y descuenta las bajas que informa', () => {
+    const { e, ev } = correr(base(), atacar('yunque', 'escoria'))
+    const [d] = de(ev, 'dados_tirados')
+    expect(d!.dadosAtaque).toHaveLength(3)
+    expect(d!.dadosDefensa).toHaveLength(2)
+    expect(d!.bajasAtaque + d!.bajasDefensa).toBe(2)
+    expect(tropasTotales(base()) - tropasTotales(e)).toBe(2)
+    expect(e.resumen.disputas.escoria).toBe(1)
+  })
+  it('no toca el estado anterior', () => {
+    const e = base(), copia = structuredClone(e)
+    correr(e, atacar('yunque', 'escoria', { modo: 'a_fondo' }))
+    expect(e).toEqual(copia)
+  })
+  it('a fondo frena donde se le pide', () => {
+    const e = escena({ yunque: [A, 9], escoria: [B, 30] })
+    const r = correr(e, atacar('yunque', 'escoria', { modo: 'a_fondo', hastaQuedar: 5 }))
+    expect(r.e.territorios.yunque!.tropas).toBeLessThanOrEqual(5)
+    expect(r.e.territorios.yunque!.tropas).toBeGreaterThanOrEqual(4)
+    const asaltos = de(r.ev, 'dados_tirados')
+    expect(asaltos.map((x) => x.asalto)).toEqual(asaltos.map((_, i) => i + 1))
+    expect(r.e.resumen.jugadores[A]!.peorCombate?.territorio ?? 'escoria').toBe('escoria')
+  })
+  it('al conquistar se eligen las tropas que entran y puede ir el comandante', () => {
+    const e = conComandante(escena({ yunque: [A, 9], escoria: [B, 1], cobriza: [B, 5] }), A, 'yunque')
+    const r = conSuerte(e, atacar('yunque', 'escoria', { modo: 'a_fondo', usarComandante: true }), (x) => x.e.territorios.escoria!.dueno === A)
+    expect(r.e.turno.pendiente).toMatchObject({ tipo: 'ocupar', maximo: r.e.territorios.yunque!.tropas })
+    expect(motivo(r.e, { tipo: 'terminar_ataque', jugador: A })).toContain('cuántas tropas entran en Escoria')
+    expect(motivo(r.e, { tipo: 'ocupar', jugador: A, tropas: 99, comandante: false })).toContain('entre 1 y')
+    const n = r.e.territorios.yunque!.tropas
+    const f = correr(r.e, { tipo: 'ocupar', jugador: A, tropas: n, comandante: true }).e
+    expect(f.territorios.yunque!.tropas).toBe(1)
+    expect(f.territorios.escoria!.tropas).toBe(n)
+    expect(f.jugadores[A]!.comandante.territorio).toBe('escoria')
+    expect(tropasTotales(f)).toBe(tropasTotales(r.e))
+    expect(motivo(f, { tipo: 'ocupar', jugador: A, tropas: 1, comandante: false })).toContain('recién conquistado')
+    expect(motivo(f, { tipo: 'relanzar', jugador: A, usar: true })).toContain('volver a tirar')
+  })
+  it('si solo puede pasar una tropa, no pregunta nada', () => {
+    const r = conSuerte(escena({ yunque: [A, 2], escoria: [B, 1], cobriza: [B, 1] }), atacar('yunque', 'escoria'), (x) => x.e.territorios.escoria!.dueno === A)
+    expect(r.e.turno.pendiente).toBeNull()
+    expect(r.e.territorios).toMatchObject({ yunque: { tropas: 1 }, escoria: { tropas: 1 } })
+  })
+  it('avisa cuando se completa una región', () => {
+    const puesta = Object.fromEntries(region('cardal').territorios.map((t) => [t, [A, 5] as [number, number]]))
+    const r = conSuerte(escena({ ...puesta, salitral: [B, 1], yunque: [B, 1] }), atacar('punta_mora', 'salitral', { modo: 'a_fondo' }), (x) => x.e.territorios.salitral!.dueno === A)
+    expect(de(r.ev, 'region_completada')).toEqual([{ tipo: 'region_completada', jugador: A, region: 'cardal' }])
+  })
+})
+
+describe('comandante', () => {
+  const e = conComandante(escena({ yunque: [A, 6], escoria: [B, 6] }), A, 'yunque')
+  const asalto: Accion = { tipo: 'atacar', jugador: A, desde: 'yunque', hacia: 'escoria', modo: 'asalto' }
+  it('ofrece volver a tirar el dado más bajo después de ver los dados', () => {
+    const r = correr(e, asalto)
+    const p = r.e.turno.pendiente
+    if (p?.tipo !== 'relanzar') throw new Error('debía ofrecer el relance')
+    expect(tropasTotales(r.e)).toBe(tropasTotales(e))
+    expect(motivo(r.e, asalto)).toContain('comandante')
+    const si = correr(r.e, { tipo: 'relanzar', jugador: A, usar: true })
+    const [d] = de(si.ev, 'dados_tirados')
+    expect(d!.relanzado).toBe(true)
+    expect(d!.dadosDefensa).toEqual(p.dadosDefensa)
+    for (const x of p.dadosAtaque.slice(0, 2)) expect(d!.dadosAtaque).toContain(x)
+    // Una vez por turno: el asalto siguiente se resuelve directo.
+    expect(correr(si.e, asalto).e.turno.pendiente).toBeNull()
+    const no = correr(r.e, { tipo: 'relanzar', jugador: A, usar: false })
+    expect(de(no.ev, 'dados_tirados')[0]!.dadosAtaque).toEqual(p.dadosAtaque)
+    expect(correr(no.e, asalto).e.turno.pendiente?.tipo).toBe('relanzar')
+  })
+  it('a fondo gasta un solo relance', () => {
+    for (let azar = 1; azar < 60; azar++) {
+      const { ev } = correr({ ...e, azar }, { ...asalto, modo: 'a_fondo', usarComandante: true })
+      expect(de(ev, 'dados_tirados').filter((x) => x.relanzado).length).toBeLessThanOrEqual(1)
+    }
+  })
+  it('defendiendo suma solo en el primer asalto', () => {
+    const d = conComandante(escena({ yunque: [A, 12], escoria: [B, 9] }), B, 'escoria')
+    const { ev } = correr(d, { ...asalto, modo: 'a_fondo' })
+    expect(de(ev, 'dados_tirados').map((x) => x.comandanteDefiende)).toEqual(de(ev, 'dados_tirados').map((_, i) => i === 0))
+  })
+  it('si cae su territorio vuelve en el segundo turno siguiente, y ahí se lo puede reubicar', () => {
+    let s = conComandante(escena({ yunque: [A, 9], escoria: [B, 1], cobriza: [B, 4], turbera: [B, 1] }), B, 'escoria')
+    const r = conSuerte(s, { ...asalto, modo: 'a_fondo' }, (x) => x.e.territorios.escoria!.dueno === A)
+    expect(de(r.ev, 'comandante_cae')).toEqual([{ tipo: 'comandante_cae', jugador: B, territorio: 'escoria', por: A }])
+    s = correr(r.e, { tipo: 'ocupar', jugador: A, tropas: 1, comandante: false }).e
+    const pasar = (x: Estado): Estado => {
+      const j = jugadorActivo(x)
+      if (x.fase === 'refuerzos') x = correr(x, { tipo: 'ubicar', jugador: j, territorio: territoriosDe(x, j)[0]!, cantidad: x.jugadores[j]!.porUbicar }, { tipo: 'terminar_refuerzos', jugador: j }).e
+      return correr(x, { tipo: 'terminar_turno', jugador: j }).e
+    }
+    s = pasar(s) // primer turno de B: sigue sin comandante
+    expect(s.jugadores[B]!.comandante.territorio).toBeNull()
+    s = pasar(pasar(s)) // segundo turno de B: vuelve
+    expect(jugadorActivo(s)).toBe(B)
+    expect(s.jugadores[B]!.comandante).toMatchObject({ reubicable: true })
+    expect(s.territorios[s.jugadores[B]!.comandante.territorio!]!.dueno).toBe(B)
+    s = correr(s, { tipo: 'ubicar_comandante', jugador: B, territorio: 'turbera' }).e
+    expect(s.jugadores[B]!.comandante.territorio).toBe('turbera')
+    const j = s.jugadores[B]!
+    s = correr(s, { tipo: 'ubicar', jugador: B, territorio: 'turbera', cantidad: j.porUbicar }, { tipo: 'terminar_refuerzos', jugador: B }).e
+    expect(s.jugadores[B]!.comandante.reubicable).toBe(false)
+  })
+  it('fuera de esos momentos no se mueve solo', () => {
+    const x = structuredClone(e)
+    x.fase = 'refuerzos'
+    expect(motivo(x, { tipo: 'ubicar_comandante', jugador: A, territorio: 'yunque' })).toContain('junto con sus tropas')
+  })
+})
+
+describe('reagrupar', () => {
+  const base = () => {
+    const e = conComandante(escena({ yunque: [A, 5], tres_fraguas: [A, 1], cobriza: [A, 1], isla_ronca: [A, 1], turbera: [A, 3], escoria: [B, 2] }), A, 'yunque')
+    e.fase = 'reagrupar'
+    return e
+  }
+  const ir = (desde: string, hacia: string, tropas = 2, comandante = false): Accion => ({ tipo: 'reagrupar', jugador: A, desde, hacia, tropas, comandante })
+  it('camina por una cadena propia, incluso por rutas abiertas', () => {
+    const e = base()
+    expect(motivo(e, ir('yunque', 'isla_ronca'))).toBeNull()
+    e.viento = 'pampero'
+    expect(motivo(e, ir('yunque', 'isla_ronca'))).toContain('No hay un camino tuyo')
+    expect(motivo(e, ir('yunque', 'cobriza'))).toBeNull()
+  })
+  it('se hace una vez, lleva al comandante y se puede deshacer', () => {
+    const r = correr(base(), ir('yunque', 'cobriza', 4, true))
+    expect(r.e.territorios).toMatchObject({ yunque: { tropas: 1 }, cobriza: { tropas: 5 } })
+    expect(r.e.jugadores[A]!.comandante.territorio).toBe('cobriza')
+    expect(motivo(r.e, ir('cobriza', 'yunque'))).toBe('Ya reagrupaste este turno.')
+    const v = correr(r.e, { tipo: 'deshacer', jugador: A }).e
+    expect(v.territorios).toEqual(base().territorios)
+    expect(v.jugadores[A]!.comandante.territorio).toBe('yunque')
+    expect(motivo(v, ir('yunque', 'cobriza'))).toBeNull()
+  })
+  it('explica por qué no', () => {
+    const e = base()
+    expect(motivo(e, ir('yunque', 'cobriza', 5))).toContain('entre 1 y 4')
+    expect(motivo(e, ir('yunque', 'yunque'))).toContain('distintos')
+    expect(motivo(e, ir('escoria', 'yunque'))).toContain('no es tuyo')
+    expect(motivo(e, ir('yunque', 'escoria'))).toContain('no es tuyo')
+    expect(motivo(e, ir('cobriza', 'yunque', 1))).toContain('una sola tropa')
+    expect(motivo(e, ir('yunque', 'nada'))).toContain('no existe')
+    expect(motivo(e, { tipo: 'terminar_ataque', jugador: A })).toContain('reagrupar')
+    e.fase = 'ataque'
+    expect(motivo(e, ir('yunque', 'cobriza'))).toContain('Primero terminá')
+    e.fase = 'refuerzos'
+    expect(motivo(e, ir('yunque', 'cobriza'))).toContain('Todavía no')
+  })
+})
+
+describe('tácticas', () => {
+  const base = () => escena({ yunque: [A, 5], cobriza: [A, 4], escoria: [B, 4], turbera: [B, 5] }, 3)
+  const jugar = (carta: number, extra = {}): Accion => ({ tipo: 'jugar_tactica', jugador: A, carta, ...extra })
+  const con = (t: Parameters<typeof cartaDe>[0]) => { const c = cartaDe(t); return { c, e: darCartas(base(), A, c) } }
+  const pasarTurno = (e: Estado): Estado => correr(e, { tipo: 'terminar_turno', jugador: jugadorActivo(e) }).e
+
+  it('es una por turno y la carta va al descarte', () => {
+    const e = darCartas(base(), A, cartaDe('leva'), cartaDe('leva', 1))
+    const r = correr(e, jugar(cartaDe('leva').id, { territorio: 'yunque' }))
+    expect(r.e.territorios.yunque!.tropas).toBe(5 + CONFIG.tropasLeva)
+    expect(r.e.descarte).toHaveLength(1)
+    expect(motivo(r.e, jugar(cartaDe('leva', 1).id, { territorio: 'yunque' }))).toContain('Ya jugaste')
+    expect(motivo(e, jugar(999))).toBe('No tenés esa carta.')
+    expect(motivo(e, jugar(cartaDe('leva').id, { territorio: 'escoria' }))).toContain('territorio tuyo')
+    expect(motivo(e, jugar(cartaDe('leva').id))).toContain('territorio tuyo')
+  })
+  it('Niebla y Muralla duran hasta el próximo turno propio', () => {
+    for (const t of ['niebla', 'muralla'] as const) {
+      const { c, e } = con(t)
+      let x = correr(e, jugar(c.id, { territorio: 'yunque' })).e
+      expect(x.territorios.yunque![t]).toBe(true)
+      x = pasarTurno(x)
+      expect(x.territorios.yunque![t]).toBe(true)
+      const ataque: Accion = { tipo: 'atacar', jugador: B, desde: 'escoria', hacia: 'yunque', modo: 'asalto' }
+      const enAtaque = { ...x, fase: 'ataque' as const }
+      if (t === 'niebla') expect(motivo(enAtaque, ataque)).toContain('niebla')
+      else expect(de(correr(enAtaque, ataque).ev, 'dados_tirados')[0]!.dadosDefensa).toHaveLength(3)
+      x.puesto = 2
+      x.jugadores[2]!.vivo = true
+      x.fase = 'ataque'
+      expect(pasarTurno(x).territorios.yunque![t]).toBe(false)
+    }
+  })
+  it('Paso secreto abre una ruta cerrada solo para vos y solo este turno', () => {
+    const { c, e } = con('paso_secreto')
+    const id = 'cobriza-isla_ronca'
+    expect(motivo(e, jugar(c.id, { ruta: id }))).toContain('ya está abierta')
+    expect(motivo(e, jugar(c.id))).toContain('no existe')
+    e.viento = 'vendaval'
+    const ataque: Accion = { tipo: 'atacar', jugador: A, desde: 'cobriza', hacia: 'isla_ronca', modo: 'asalto' }
+    expect(motivo(e, ataque)).toBe('La ruta está cerrada por Vendaval.')
+    const x = correr(e, jugar(c.id, { ruta: id })).e
+    expect(motivo(x, ataque)).toBeNull()
+    expect(pasarTurno(x).turno.pasoSecreto).toBeNull()
+  })
+  it('Doble marcha da un reagrupamiento más', () => {
+    const { c, e } = con('doble_marcha')
+    expect(correr(e, jugar(c.id)).e.turno.reagrupesRestantes).toBe(2)
+  })
+  it('Sabotaje saca hasta 2, deja 1 y pide que sea vecino', () => {
+    const { c, e } = con('sabotaje')
+    expect(correr(e, jugar(c.id, { territorio: 'escoria' })).e.territorios.escoria!.tropas).toBe(2)
+    expect(motivo(e, jugar(c.id, { territorio: 'turbera' }))).toContain('no limita')
+    expect(motivo(e, jugar(c.id, { territorio: 'yunque' }))).toContain('a vos')
+    expect(motivo(e, jugar(c.id))).toContain('Elegí')
+    e.territorios.escoria!.tropas = 2
+    expect(correr(e, jugar(c.id, { territorio: 'escoria' })).e.territorios.escoria!.tropas).toBe(1)
+    e.territorios.escoria!.tropas = 1
+    expect(motivo(e, jugar(c.id, { territorio: 'escoria' }))).toContain('nada que sabotear')
+  })
+  it('Espía muestra la mano de un rival vivo', () => {
+    const { c, e } = con('espia')
+    darCartas(e, B, cartaDe('leva', 2))
+    const r = correr(e, jugar(c.id, { rival: B }))
+    expect(r.e.turno.espia).toEqual({ rival: B, mano: [cartaDe('leva', 2)] })
+    expect(motivo(e, jugar(c.id, { rival: A }))).toContain('qué rival')
+    expect(motivo(e, jugar(c.id))).toContain('qué rival')
+  })
+  it('Moral alta vale para un solo combate', () => {
+    const { c, e } = con('moral_alta')
+    e.territorios.yunque!.tropas = 30
+    e.territorios.escoria!.tropas = 30
+    const contra = (hacia: string): Accion => ({ tipo: 'atacar', jugador: A, desde: 'yunque', hacia, modo: 'asalto' })
+    let r = correr(e, jugar(c.id), contra('escoria'), contra('escoria'))
+    expect(de(r.ev, 'dados_tirados').map((x) => x.moralAlta)).toEqual([true, true])
+    r = correr(r.e, contra('tres_fraguas'))
+    expect(de(r.ev, 'dados_tirados')[0]!.moralAlta).toBe(false)
+    expect(r.e.turno.moralAlta).toBe('no')
+    // Jugada en medio de un combate, vale para lo que queda de ese combate.
+    const x = correr(e, contra('escoria'), jugar(c.id), contra('escoria'), contra('escoria'))
+    expect(de(x.ev, 'dados_tirados').map((y) => y.moralAlta)).toEqual([false, true, true])
+  })
+})
+
+describe('cierre de turno', () => {
+  const ganoUno = () => { const e = escena({ yunque: [A, 5], escoria: [B, 2] }); e.turno.conquistas = 1; return e }
+  const fin: Accion = { tipo: 'terminar_turno', jugador: A }
+  it('solo se roba carta si hubo conquista', () => {
+    expect(correr(ganoUno(), fin).e.jugadores[A]!.mano).toHaveLength(1)
+    expect(correr({ ...ganoUno(), turno: { ...ganoUno().turno, conquistas: 0 } }, fin).e.jugadores[A]!.mano).toHaveLength(0)
+  })
+  it('sin mazo, se mezcla el descarte; sin nada, no se roba', () => {
+    const e = ganoUno()
+    e.descarte = e.mazo
+    e.mazo = []
+    const x = correr(e, fin).e
+    expect(x.mazo).toHaveLength(39)
+    expect(x.descarte).toHaveLength(0)
+    e.descarte = []
+    expect(correr(e, fin).e.jugadores[A]!.mano).toHaveLength(0)
+  })
+  it('con más de 5 hay que descartar', () => {
+    const e = darCartas(ganoUno(), A, ...[0, 1, 2, 3, 4].map((i) => cartaDe('leva', i)))
+    const x = correr(e, fin).e
+    expect(x.fase).toBe('descarte')
+    expect(motivo(x, fin)).toContain('más de 5 cartas')
+    expect(motivo(x, { tipo: 'descartar', jugador: A, carta: 999 })).toContain('No tenés')
+    const y = correr(x, { tipo: 'descartar', jugador: A, carta: cartaDe('leva').id }).e
+    expect(y.fase).toBe('refuerzos')
+    expect(jugadorActivo(y)).toBe(B)
+    expect(motivo(e, { tipo: 'descartar', jugador: A, carta: 0 })).toContain('No hace falta')
+  })
+  it('o canjear: se ubican las tropas y recién ahí termina', () => {
+    const trio = [...porSimbolo('faro'), ...porSimbolo('ancla'), ...porSimbolo('brujula')]
+    const resto = crearMazo().filter((c) => !trio.some((t) => t.id === c.id)).slice(0, 2)
+    let x = correr(darCartas(ganoUno(), A, ...trio, ...resto), fin).e
+    x = correr(x, { tipo: 'canjear', jugador: A, cartas: trio.map((c) => c.id) }).e
+    expect(x.fase).toBe('descarte')
+    x = correr(x, { tipo: 'ubicar', jugador: A, territorio: 'yunque', cantidad: CONFIG.canje.distintas }).e
+    expect(jugadorActivo(x)).toBe(B)
+    expect(x.territorios.yunque!.tropas).toBe(5 + CONFIG.canje.distintas)
+  })
+  it('al dar la vuelta cambia el viento por el que estaba pronosticado', () => {
+    const e = escena({ yunque: [A, 1], escoria: [B, 1] })
+    e.pronostico = 'vendaval'
+    e.puesto = 1
+    const r = correr(e, { tipo: 'terminar_turno', jugador: B })
+    expect(r.e).toMatchObject({ ronda: 2, viento: 'vendaval' })
+    expect(r.e.pronostico).not.toBe('vendaval')
+    expect(de(r.ev, 'viento_cambio')).toHaveLength(1)
+    expect(r.e.resumen.dominio.at(-1)).toEqual([1, 1])
+  })
+})
+
+describe('victoria', () => {
+  const fin: Accion = { tipo: 'terminar_turno', jugador: A }
+  const conN = (n: number, tropas = 1, jugadores = 2): Estado => {
+    const ids = [...MAPA.regiones].sort((a, b) => a.territorios.length - b.territorios.length).flatMap((r) => r.territorios)
+    return escena({ ...Object.fromEntries(ids.slice(0, n).map((t) => [t, [A, tropas] as [number, number]])), [ids.at(-1)!]: [B, 1] }, jugadores)
+  }
+  it.each([2, 3, 4, 5, 6])('por dominio, al final del turno (%i jugadores)', (n) => {
+    const meta = CONFIG.dominio[n]!
+    const casi = conN(meta - 1, 1, n), justo = conN(meta, 1, n)
+    for (const e of [casi, justo]) e.jugadores[A]!.objetivo = 'puno_cerrado'
+    expect(correr(casi, fin).e.resultado).toBeNull()
+    const r = correr(justo, fin)
+    expect(r.e.resultado).toEqual({ ganador: A, motivo: 'dominio' })
+    expect(motivo(r.e, fin)).toBe('La partida ya terminó.')
+  })
+  it('por objetivo secreto', () => {
+    const e = conN(CONFIG.objetivos.puno_cerrado[0]!, 4)
+    e.jugadores[A]!.objetivo = 'puno_cerrado'
+    const r = correr(e, fin)
+    expect(r.e.resultado).toEqual({ ganador: A, motivo: 'objetivo' })
+    expect(de(r.ev, 'partida_terminada')[0]!.objetivo).toBe('puno_cerrado')
+  })
+  const ataque: Accion = { tipo: 'atacar', jugador: A, desde: 'yunque', hacia: 'escoria', modo: 'a_fondo' }
+  it('eliminar al último rival termina la partida en el acto', () => {
+    const r = conSuerte(escena({ yunque: [A, 9], escoria: [B, 1] }), ataque, (x) => x.e.territorios.escoria!.dueno === A)
+    expect(r.e).toMatchObject({ fase: 'fin', resultado: { ganador: A, motivo: 'ultimo_en_pie' } })
+  })
+  it('con más jugadores, quien elimina se queda con cartas hasta el máximo y se saltea al eliminado', () => {
+    const e = escena({ yunque: [A, 9], escoria: [B, 1], turbera: [2, 3] }, 3)
+    darCartas(e, A, ...[0, 1, 2].map((i) => cartaDe('leva', i)))
+    darCartas(e, B, ...[0, 1, 2].map((i) => cartaDe('niebla', i)))
+    const r = conSuerte(e, ataque, (x) => x.e.territorios.escoria!.dueno === A)
+    expect(r.e.jugadores[A]!.mano).toHaveLength(5)
+    expect(r.e.descarte).toHaveLength(1)
+    expect(r.e.jugadores[B]).toMatchObject({ vivo: false, mano: [] })
+    expect(de(r.ev, 'jugador_eliminado')).toEqual([{ tipo: 'jugador_eliminado', jugador: B, por: A, cartas: 2 }])
+    r.e.jugadores[A]!.mano = []
+    const f = correr(r.e, { tipo: 'ocupar', jugador: A, tropas: 1, comandante: false }, fin).e
+    expect(jugadorActivo(f)).toBe(2)
+  })
+  describe('partida corta', () => {
+    const ultima = (puesta: Parameters<typeof escena>[0]) => {
+      const e = escena(puesta, 2, { partidaCorta: true })
+      e.ronda = CONFIG.rondasPartidaCorta
+      e.puesto = 1
+      return correr(e, { tipo: 'terminar_turno', jugador: B }).e
+    }
+    it('gana quien tiene más puntos', () => {
+      expect(ultima({ yunque: [A, 1], escoria: [A, 1], turbera: [B, 9] }).resultado).toEqual({ ganador: A, motivo: 'puntos' })
+    })
+    it('desempatan las tropas y después el orden', () => {
+      expect(ultima({ yunque: [A, 5], turbera: [B, 2] }).resultado!.ganador).toBe(A)
+      expect(ultima({ yunque: [A, 2], turbera: [B, 2] }).resultado!.ganador).toBe(B)
+    })
+  })
+})
+
+it('un error inesperado no se disfraza de jugada inválida', () => {
+  const roto = { ...nueva(), jugadores: null } as unknown as Estado
+  expect(() => motivo(roto, { tipo: 'deshacer', jugador: 0 })).toThrow(TypeError)
+  expect(() => aplicar(nueva(2, 1), { tipo: 'deshacer', jugador: 0 })).toThrow(AccionInvalida)
+  expect(CASAS).toHaveLength(6)
+})

@@ -1,0 +1,14 @@
+{
+  "name": "@vendaval/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "mapa": "node scripts/generar-mapa.ts",
+    "test": "vitest run",
+    "cobertura": "vitest run --coverage",
+    "simular": "node sim/simular.ts",
+    "tipos": "tsc -p ."
+  }
+}
