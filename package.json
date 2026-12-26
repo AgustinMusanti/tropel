@@ -17,6 +17,7 @@
     "tipos": "npm run tipos --workspaces --if-present"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/d3-delaunay": "^6.0.4",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",

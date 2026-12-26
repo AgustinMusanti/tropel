@@ -3,12 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "mapa": "node scripts/generar-mapa.ts",
+    "mapa": "node scripts/generar-mapa.ts && node scripts/generar-relieve.ts",
     "test": "vitest run",
     "cobertura": "vitest run --coverage",
     "simular": "node sim/simular.ts",
     "tipos": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/d3-contour": "^3.0.6",
+    "d3-contour": "^4.0.3"
   }
 }

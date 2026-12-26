@@ -1,0 +1,39 @@
+import type { Simbolo, Tactica } from '@vendaval/engine'
+import type { ReactNode } from 'react'
+
+const TRAZOS = {
+  // Tácticas
+  niebla: <path d="M3 8c3-2.500 5 2 9 0s6-1.500 9 0M3 13c3-2.500 5 2 9 0s6-1.500 9 0M6 18c2.500-1.800 4 1.500 6.500 0s3.500-1.200 5.500 0" />,
+  paso_secreto: <><path d="M4 19c1-7 5-3 8-7s3-6 8-7" strokeDasharray="3 3.400" /><path d="M15.500 4 20 5l-2 4.200" /></>,
+  leva: <><path d="M6 21V4M6 5c4-2.500 6 2 12-.5v8c-6 2.500-8-2-12 .5" /><path d="M13 17h6M16 14v6" /></>,
+  doble_marcha: <><path d="M4 7l5 5-5 5M12 7l5 5-5 5" /></>,
+  sabotaje: <><path d="M4 20 14 10M9 21l-6-6" /><path d="M14 10l3.500-6.500L20.500 7z" /></>,
+  espia: <><path d="M2.500 12c5-7.300 14-7.300 19 0-5 7.300-14 7.300-19 0z" /><circle cx="12" cy="12" r="2.600" /></>,
+  moral_alta: <><path d="M12 3v11M7.500 7.500 12 3l4.500 4.500" /><path d="M4 14c2 5 14 5 16 0" /></>,
+  muralla: <path d="M3 20V6h4v3h3V6h4v3h3V6h4v14zM3 14.500h18M9 14.500V20M15 14.500V20" />,
+  // Símbolos
+  faro: <><path d="M9 21l1.200-12h3.600L15 21zM9.500 9V5.500h5V9M12 5.500V3" /><path d="M6.500 7 3 5.500M17.500 7 21 5.500" /></>,
+  ancla: <><circle cx="12" cy="5" r="2" /><path d="M12 7v13.500M8 10.500h8M4 13.500c.5 4.500 4 7 8 7s7.500-2.500 8-7" /></>,
+  brujula: <><circle cx="12" cy="12" r="9" /><path d="m15.500 8.500-2 5-5 2 2-5z" /></>,
+  comodin: <path d="M12 3l2.400 6.600L21 12l-6.600 2.400L12 21l-2.400-6.600L3 12l6.600-2.400z" />,
+  // Controles
+  mas: <path d="M12 5v14M5 12h14" />,
+  menos: <path d="M5 12h14" />,
+  encuadrar: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  cartas: <><path d="M9 5.500 17.500 4 20 17.500 11.500 19z" /><path d="M7 7.500 4 8.500 7.500 21l5-1.300" /></>,
+  objetivo: <><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="12" r="3.500" /><path d="M12 1.500v4M12 18.500v4M1.500 12h4M18.500 12h4" /></>,
+  registro: <path d="M5 4h14v16H5zM8.500 8.500h7M8.500 12h7M8.500 15.500h4" />,
+  comandante: <path d="M6 22V3l13 4.500L6 12" />,
+  tropas: <path d="M12 3a4 4 0 0 1 2.300 7.300c2.700.9 4.200 3.700 4.200 8.200V20h-13v-1.500c0-4.500 1.500-7.300 4.200-8.200A4 4 0 0 1 12 3z" />,
+  listo: <path d="m5 12.500 4.500 4.500L19 7" />,
+  flecha: <path d="M4 12h15M13.500 6.500 19 12l-5.500 5.500" />,
+  reglas: <><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400" /><path d="M12 18h.01" strokeWidth="3" /></>,
+  sonido: <path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" />,
+} satisfies Record<Tactica | Simbolo | string, ReactNode>
+export type NombreIcono = keyof typeof TRAZOS
+
+export const Icono = ({ de, className = 'icono' }: { de: NombreIcono; className?: string }): ReactNode => (
+  <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round">
+    {TRAZOS[de]}
+  </svg>
+)

@@ -1,0 +1,31 @@
+import { NEUTRAL, nombre, NOMBRE_VIENTO, region, type Evento, type Vista } from '@vendaval/engine'
+
+/** El registro de partida: una línea por hecho. */
+export function relatar(eventos: readonly Evento[], v: Vista): string[] {
+  const quien = (j: number): string => (j === NEUTRAL ? 'los Clanes Libres' : v.jugadores[j]!.nombre)
+  const lineas: string[] = []
+  let a = 0, d = 0
+  const caidas = (n: number): string => (n === 1 ? '1 tropa' : `${n} tropas`)
+  eventos.forEach((e, i) => {
+    switch (e.tipo) {
+      case 'dados_tirados': {
+        if (e.asalto === 1) { a = 0; d = 0 }
+        a += e.bajasAtaque
+        d += e.bajasDefensa
+        const sigue = eventos.slice(i + 1).find((x) => x.tipo === 'dados_tirados' || x.tipo === 'territorio_conquistado')
+        const corta = !sigue || (sigue.tipo === 'dados_tirados' && sigue.asalto === 1)
+        if (corta && a > d) lineas.push(`${quien(e.atacante)} perdió ${caidas(a)} contra ${d} en ${nombre(e.hacia)}. Pasa.`)
+        break
+      }
+      case 'territorio_conquistado':
+        lineas.push(a === 0
+          ? `${quien(e.jugador)} entró en ${nombre(e.hacia)} sin despeinarse.`
+          : `${quien(e.jugador)} le sacó ${nombre(e.hacia)} a ${quien(e.anterior)}. Costó ${caidas(a)}.`)
+        break
+      case 'comandante_cae': lineas.push(`Cayó el comandante de ${quien(e.jugador)} en ${nombre(e.territorio)}.`); break
+      case 'region_completada': lineas.push(`${quien(e.jugador)} completó ${region(e.region).nombre}.`); break
+      case 'viento_cambio': if (e.ronda > 1) lineas.push(`Ronda ${e.ronda}: ${NOMBRE_VIENTO[e.viento]}.`); break
+    }
+  })
+  return lineas
+}

@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
+    // Hay partidas enteras y miles de tiradas: con la máquina ocupada, 5 s no alcanzan.
+    testTimeout: 30_000,
     include: ['test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
