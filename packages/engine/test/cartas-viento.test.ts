@@ -5,15 +5,16 @@ const c = (id: number, simbolo: Simbolo): Carta => ({ id, simbolo, tactica: 'lev
 
 describe('mazo', () => {
   const mazo = crearMazo()
-  it('son 36 cartas, una por país', () => {
+  it('son 37 cartas, una por país y sin repetir', () => {
+    expect(mazo).toHaveLength(37)
     expect(mazo.map((x) => x.pais).sort()).toEqual([...IDS].sort())
-    expect(new Set(mazo.map((x) => x.id)).size).toBe(36)
+    expect(new Set(mazo.map((x) => x.id)).size).toBe(IDS.length)
     expect(mazo.every((x) => !x.usada)).toBe(true)
   })
-  it('12 de cada símbolo, parejos en cada continente, y sin comodines', () => {
+  it('13, 12 y 12 de cada símbolo, parejos en cada continente, y sin comodines', () => {
     const n = (xs: Carta[], s: Simbolo): number => xs.filter((x) => x.simbolo === s).length
     const simbolos: Simbolo[] = ['faro', 'ancla', 'brujula']
-    expect(simbolos.map((s) => n(mazo, s))).toEqual([12, 12, 12])
+    expect(simbolos.map((s) => n(mazo, s))).toEqual([13, 12, 12])
     for (const r of MAPA.regiones) {
       const c = simbolos.map((s) => n(mazo.filter((x) => r.territorios.includes(x.pais)), s))
       expect(Math.max(...c) - Math.min(...c), r.nombre).toBeLessThanOrEqual(1)

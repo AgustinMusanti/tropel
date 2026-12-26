@@ -10,6 +10,8 @@ export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupa
 
 /** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
+/** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. Lo de una versión anterior no se puede seguir. */
+export const VERSION = 3
 
 /** `usada`: ya dio sus tropas de país. Se borra cuando la carta vuelve al mazo. */
 export interface Carta { id: number; pais: string; simbolo: Simbolo; tactica: Tactica; usada: boolean }
@@ -100,8 +102,7 @@ export interface Resumen {
 
 /** Lo que está a la vista sobre la mesa. Lo comparten el estado completo y la vista de cada jugador. */
 export interface Tablero {
-  /** 2: reparto por elección y cartas de países. */
-  version: 2
+  version: typeof VERSION
   opciones: Opciones
   jugadores: JugadorBase[]
   territorios: Record<string, Territorio>

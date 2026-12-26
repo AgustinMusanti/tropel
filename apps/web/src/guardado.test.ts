@@ -1,4 +1,4 @@
-import { aplicar, crearPartida, type Estado } from '@vendaval/engine'
+import { aplicar, crearPartida, VERSION, type Estado } from '@vendaval/engine'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { borrarPartida, guardarPartida, hayPartidaVieja, partidaGuardada } from './guardado.ts'
 
@@ -24,9 +24,14 @@ test('ignora lo que está dañado, es de otra versión o ya terminó', () => {
 })
 test('una partida del formato viejo no se abre, pero se avisa', () => {
   expect(hayPartidaVieja()).toBe(false)
-  caja.set('vendaval.partida', JSON.stringify({ v: 1, eventos: [], estado: { ...nueva(), version: 1, fase: 'ataque' } }))
-  expect(partidaGuardada()).toBeNull()
-  expect(hayPartidaVieja()).toBe(true)
+  // La 2 es la del mapa de 36 países, sin Kamchatka.
+  const { kamchatka: _, ...territorios } = nueva().territorios
+  for (const version of [1, 2]) {
+    caja.set('vendaval.partida', JSON.stringify({ v: 1, eventos: [], estado: { ...nueva(), version, territorios, fase: 'ataque' } }))
+    expect(partidaGuardada()).toBeNull()
+    expect(hayPartidaVieja()).toBe(true)
+  }
+  expect(VERSION).toBe(3)
   guardar(nueva())
   expect(hayPartidaVieja()).toBe(false)
   caja.set('vendaval.partida', '{')

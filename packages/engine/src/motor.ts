@@ -11,7 +11,7 @@ import {
   motivoNoSabotear, puntosDe, refuerzosDe, regionCompleta, territoriosDe,
 } from './tablero.ts'
 import {
-  NEUTRAL, type Accion, type Carta, type Casa, type Control, type Estado, type Evento, type Jugador,
+  NEUTRAL, VERSION, type Accion, type Carta, type Casa, type Control, type Estado, type Evento, type Jugador,
   type MotivoVictoria, type Opciones, type Turno,
 } from './tipos.ts'
 import { sortearViento } from './viento.ts'
@@ -61,7 +61,7 @@ export function crearPartida(cfg: ConfigPartida): Paso {
   const viento = opciones.viento ? sortearViento(az, null) : 'calma'
   const pronostico = opciones.viento ? sortearViento(az, viento) : 'calma'
   const estado: Estado = {
-    version: 2,
+    version: VERSION,
     opciones,
     jugadores,
     territorios: Object.fromEntries(IDS.map((id) => [id, { dueno: NEUTRAL, tropas: 0, niebla: false, muralla: false }])),

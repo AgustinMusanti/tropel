@@ -53,7 +53,7 @@ function Portada({ alElegir }: { alElegir: (m: 'local' | 'sala') => void }): Rea
           <button type="button" className="boton principal" onClick={continuar}>Continuar</button>
         </section>
       )}
-      {vieja && <section className="guardada"><p><strong>Había una partida guardada, pero es de antes.</strong> El juego cambió las reglas y ya no se puede continuar. Empezá otra acá abajo.</p></section>}
+      {vieja && <section className="guardada"><p><strong>Había una partida guardada, pero es de antes.</strong> El mapa cambió y ya no se puede continuar. Empezá otra acá abajo.</p></section>}
       <h2>Nueva partida</h2>
       <div className="modos">
         <button type="button" className="boton" onClick={() => alElegir('local')}><strong>En este dispositivo</strong><span>Se lo van pasando en cada turno.</span></button>

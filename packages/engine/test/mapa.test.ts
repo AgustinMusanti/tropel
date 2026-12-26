@@ -28,15 +28,15 @@ const accesos = (id: string, rutas: RutaMapa[]): number => {
 }
 
 describe('mapa', () => {
-  it('tiene 36 territorios en 6 continentes con sus bonos', () => {
-    expect(IDS).toHaveLength(36)
-    expect(new Set(IDS).size).toBe(36)
+  it('tiene 37 territorios en 6 continentes con sus bonos', () => {
+    expect(IDS).toHaveLength(37)
+    expect(new Set(IDS).size).toBe(IDS.length)
     expect(MAPA.regiones.map((r) => [r.nombre, r.bono, r.territorios.length])).toEqual([
       ['América del Norte', 3, 5], ['América del Sur', 4, 6], ['Europa', 6, 8],
-      ['África', 3, 5], ['Asia', 6, 8], ['Oceanía', 2, 4],
+      ['África', 3, 5], ['Asia', 6, 9], ['Oceanía', 2, 4],
     ])
   })
-  it('es un grafo conexo', () => expect(alcanzados(MAPA.rutas).size).toBe(36))
+  it('es un grafo conexo', () => expect(alcanzados(MAPA.rutas).size).toBe(IDS.length))
   it('la adyacencia es simétrica y nadie limita consigo mismo', () => {
     for (const t of MAPA.territorios) {
       expect(t.vecinos).not.toContain(t.id)
@@ -47,10 +47,10 @@ describe('mapa', () => {
     const eje = (e: string): string[] => MAPA.rutas.filter((r) => r.eje === e).map((r) => r.entre.map((t) => territorio(t).nombre).join(' – '))
     expect(eje('NS')).toEqual([
       'Canadá – Groenlandia', 'Groenlandia – Reino Unido', 'Estados Unidos – Cuba', 'Reino Unido – Francia', 'Suecia – Alemania',
-      'España – Argelia', 'Grecia – Egipto', 'Rusia – Japón', 'Vietnam – Indonesia', 'Indonesia – Australia',
+      'España – Argelia', 'Grecia – Egipto', 'Kamchatka – Japón', 'Vietnam – Indonesia', 'Indonesia – Australia',
     ])
     expect(eje('EO')).toEqual([
-      'Estados Unidos – Rusia', 'Chile – Nueva Zelanda', 'Brasil – Nigeria', 'México – Cuba', 'Reino Unido – Suecia', 'China – Japón', 'India – Indonesia', 'Australia – Nueva Zelanda',
+      'Estados Unidos – Kamchatka', 'Chile – Nueva Zelanda', 'Brasil – Nigeria', 'México – Cuba', 'Reino Unido – Suecia', 'China – Japón', 'India – Indonesia', 'Australia – Nueva Zelanda',
     ])
     for (const r of MAPA.rutas) {
       const [a, b] = r.entre
@@ -63,19 +63,26 @@ describe('mapa', () => {
   })
   it('dos rutas dan la vuelta: salen por el borde izquierdo y entran por el derecho, a la misma altura', () => {
     const vueltas = MAPA.rutas.filter((r) => r.borde !== undefined)
-    expect(vueltas.map((r) => r.id)).toEqual(['estados_unidos-rusia', 'chile-nueva_zelanda'])
+    expect(vueltas.map((r) => r.id)).toEqual(['estados_unidos-kamchatka', 'chile-nueva_zelanda'])
     for (const r of vueltas) {
       const [sale, entra] = r.path.split('M').filter(Boolean)
       expect(sale).toMatch(new RegExp(` 0 ${r.borde}$`))
       expect(entra).toMatch(new RegExp(`^${MAPA.ancho} ${r.borde}Q`))
     }
   })
+  it('Kamchatka limita con Rusia por tierra, y por mar con Estados Unidos y Japón; Rusia ya no sale al mar', () => {
+    expect(territorio('kamchatka')).toMatchObject({ nombre: 'Kamchatka', region: 'asia', vecinos: ['rusia'] })
+    expect(rutasDesde('kamchatka').map((r) => otraPunta(r, 'kamchatka')).sort()).toEqual(['estados_unidos', 'japon'])
+    expect(rutasDesde('rusia')).toEqual([])
+    expect(rutasDesde('chile').map((r) => otraPunta(r, 'chile'))).toEqual(['nueva_zelanda'])
+    expect(rutasDesde('nueva_zelanda').map((r) => otraPunta(r, 'nueva_zelanda')).sort()).toEqual(['australia', 'chile'])
+  })
   it('las fronteras terrestres son las del mundo', () => {
     const limita = (a: string, b: string): boolean => territorio(a).vecinos.includes(b)
     for (const [a, b] of [['argentina', 'chile'], ['mexico', 'colombia'], ['espana', 'francia'], ['egipto', 'arabia_saudita'], ['suecia', 'rusia'], ['grecia', 'turquia'], ['indonesia', 'papua'], ['china', 'vietnam']] as const)
       expect(limita(a, b), `${a}–${b}`).toBe(true)
     // El ultramar no crea vecinos raros, y las islas dependen del mar.
-    for (const [a, b] of [['francia', 'brasil'], ['espana', 'argelia'], ['estados_unidos', 'rusia']] as const) expect(limita(a, b), `${a}–${b}`).toBe(false)
+    for (const [a, b] of [['francia', 'brasil'], ['espana', 'argelia'], ['estados_unidos', 'kamchatka'], ['chile', 'nueva_zelanda']] as const) expect(limita(a, b), `${a}–${b}`).toBe(false)
     for (const id of ['groenlandia', 'cuba', 'reino_unido', 'japon', 'australia', 'nueva_zelanda']) expect(territorio(id).vecinos, id).toEqual([])
   })
   it('cada continente tiene al menos 2 accesos', () => {

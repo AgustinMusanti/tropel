@@ -21,7 +21,7 @@ describe('reparto por elección', () => {
     expect(IDS.every((id) => e.territorios[id]!.dueno === NEUTRAL && e.territorios[id]!.tropas === 0)).toBe(true)
     expect(motivo(e, { tipo: 'repartir_por_mi', jugador: A })).toBe('Primero se reparten los países.')
   })
-  it.each([[2, 12, 12], [3, 10, 6], [4, 8, 4], [5, 6, 6], [6, 5, 6]])('con %i jugadores: %i países cada uno y %i neutrales', (n, cupo, neutrales) => {
+  it.each([[2, 12, 13], [3, 10, 7], [4, 8, 5], [5, 6, 7], [6, 5, 7]])('con %i jugadores: %i países cada uno y %i neutrales', (n, cupo, neutrales) => {
     for (let s = 0; s < 25; s++) {
       let e = nueva(n, s, true)
       const az = { azar: s }, eventos: Evento[] = [], turnos: number[] = []
@@ -40,6 +40,7 @@ describe('reparto por elección', () => {
       expect(turnos).toEqual(Array.from({ length: n * cupo }, (_, i) => e.orden[i % n]))
       for (const j of e.jugadores) expect(cuantosTiene(e, j.id)).toBe(cupo)
       expect(cuantosTiene(e, NEUTRAL)).toBe(neutrales)
+      expect(CONFIG.preparacion[n]!.neutrales).toBe(neutrales)
       for (const id of IDS) expect(e.territorios[id]!.tropas).toBe(e.territorios[id]!.dueno === NEUTRAL ? CONFIG.tropasNeutrales : 1)
       expect(de(eventos, 'neutrales_ubicados')[0]!.territorios).toEqual(territoriosDe(e, NEUTRAL))
       expect(e).toMatchObject({ fase: 'ubicacion', vuelta: 1, puesto: 0 })

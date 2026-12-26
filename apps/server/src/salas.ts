@@ -54,7 +54,7 @@ class Sala {
     // Recién levantado el servidor nadie está conectado: se les da un momento para volver antes de avisar.
     s.lugares = g.lugares.map((l) => ({ ...l, aparatos: new Set(), conectado: l.llave !== null, reloj: undefined }))
     for (const l of s.lugares) if (l.llave) s.esperarVuelta(l, 6000)
-    Object.assign(s, { opciones: g.opciones, estado: g.estado, eventos: g.eventos, n: g.n, tocada: g.tocada })
+    Object.assign(s, { opciones: { ...CONFIG.opciones, ...g.opciones }, estado: g.estado, eventos: g.eventos, n: g.n, tocada: g.tocada })
     return s
   }
   guardar(): void {
@@ -234,7 +234,8 @@ export class Salas {
     }
   }
   private buscar(x: unknown): Sala {
-    const s = this.salas.get(leerCodigo(x))
+    const codigo = leerCodigo(x), s = this.salas.get(codigo)
+    if (!s && this.deposito.viejas.has(codigo)) throw new Rechazo('La partida de esa sala es de antes: el mapa cambió y ya no se puede continuar. Armá una sala nueva.', true)
     if (!s) throw new Rechazo('No encuentro esa sala. Fijate si el código está bien.', true)
     return s
   }
@@ -320,7 +321,7 @@ export class Salas {
     }
     for (;;) {
       const c = Array.from({ length: 4 }, () => LETRAS[randomInt(LETRAS.length)]).join('')
-      if (!this.salas.has(c)) return c
+      if (!this.salas.has(c) && !this.deposito.viejas.has(c)) return c
     }
   }
 }

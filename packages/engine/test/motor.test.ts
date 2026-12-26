@@ -78,8 +78,8 @@ describe('refuerzos', () => {
     expect(refuerzosDe(escena({ rd_congo: [A, 1] }), A).total).toBe(CONFIG.refuerzoMinimo)
     const oceania = Object.fromEntries(region('oceania').territorios.map((t) => [t, [A, 1] as [number, number]]))
     const e = escena({ ...oceania, ...Object.fromEntries(region('asia').territorios.map((t) => [t, [A, 1] as [number, number]])) })
-    expect(refuerzosDe(e, A)).toMatchObject({ base: Math.max(3, Math.floor(12 / CONFIG.refuerzoDivisor)), bonos: ['asia', 'oceania'].map((r) => ({ region: r, tropas: region(r).bono })) })
-    expect(puntosDe(e, A)).toBe(12 + region('asia').bono + region('oceania').bono)
+    expect(refuerzosDe(e, A)).toMatchObject({ base: Math.max(3, Math.floor(13 / CONFIG.refuerzoDivisor)), bonos: ['asia', 'oceania'].map((r) => ({ region: r, tropas: region(r).bono })) })
+    expect(puntosDe(e, A)).toBe(region('asia').territorios.length + region('oceania').territorios.length + region('asia').bono + region('oceania').bono)
   })
   it('hay que ubicar todo antes de atacar', () => {
     const e = escena({ rd_congo: [A, 2], nigeria: [B, 1] })
@@ -473,7 +473,7 @@ describe('cierre de turno', () => {
     e.descarte = e.mazo
     e.mazo = []
     const x = pasarTurno(e)
-    expect(x.mazo).toHaveLength(35)
+    expect(x.mazo).toHaveLength(IDS.length - 1)
     expect(x.descarte).toHaveLength(0)
     e.descarte = []
     expect(jugadorActivo(correr(e, fin).e)).toBe(B)

@@ -6,7 +6,7 @@ import { jugar } from '../sim/partida.ts'
 /** Lo que tiene que ser cierto después de cualquier acción. */
 function invariantes(e: Estado): void {
   const cartas = [...e.mazo, ...e.descarte, ...e.jugadores.flatMap((j) => j.mano)].map((c) => c.id)
-  if (cartas.length !== 36 || new Set(cartas).size !== 36) throw new Error(`Hay ${cartas.length} cartas`)
+  if (cartas.length !== IDS.length || new Set(cartas).size !== IDS.length) throw new Error(`Hay ${cartas.length} cartas`)
   if ([...e.mazo, ...e.descarte].some((c) => c.usada)) throw new Error('Una carta volvió al mazo marcada como usada')
   for (const id of IDS) {
     const t = e.territorios[id]!

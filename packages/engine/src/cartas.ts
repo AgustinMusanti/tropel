@@ -16,7 +16,7 @@ export const INFO_TACTICA: Record<Tactica, { nombre: string; texto: string }> = 
   muralla: { nombre: 'Muralla', texto: 'Un territorio tuyo suma 1 dado de defensa hasta tu próximo turno.' },
 }
 
-/** Una carta por país. Los símbolos rotan de continente en continente: quedan 12 de cada uno y parejos en todos. */
+/** Una carta por país. Los símbolos rotan de continente en continente: quedan 13, 12 y 12, y parejos en todos. */
 export function crearMazo(): Carta[] {
   const simbolos: Simbolo[] = ['faro', 'ancla', 'brujula']
   return MAPA.regiones.flatMap((r) => r.territorios).map((pais, id) => ({

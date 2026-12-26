@@ -3,6 +3,7 @@
  * después de tocarlo: `npm run mapa`.
  * Los nombres en inglés son los de Natural Earth (paquete world-atlas). Las coordenadas son [longitud, latitud].
  */
+import { readFileSync } from 'node:fs'
 import type { Eje } from '../src/tipos.ts'
 
 export type LonLat = [number, number]
@@ -83,6 +84,7 @@ export const CONTINENTES: DefContinente[] = [
     id: 'asia', nombre: 'Asia', bono: 6, rotulo: [152, 27],
     territorios: [
       { id: 'rusia', nombre: 'Rusia', paises: ['Russia', 'Kazakhstan', 'Uzbekistan', 'Kyrgyzstan', 'Tajikistan'], ficha: [94, 60] },
+      { id: 'kamchatka', nombre: 'Kamchatka', paises: [] },
       { id: 'turquia', nombre: 'Turquía', paises: ['Turkey', 'Syria', 'Cyprus', 'N. Cyprus', 'Georgia', 'Armenia', 'Azerbaijan'], ficha: [35, 38.8] },
       {
         id: 'arabia_saudita', nombre: 'Arabia Saudita', ficha: [45, 24],
@@ -131,6 +133,8 @@ export const RECORTES: { pais: string; caja: [number, number, number, number]; a
   { pais: 'Malaysia', caja: [98, 0, 105, 8], a: 'vietnam' },
   { pais: 'Russia', caja: [18, 53, 24, 57], a: 'polonia' },
   { pais: 'Russia', caja: [32, 43, 37, 47], a: 'polonia' },
+  // Wrangel, Ayon, Karaguinski y las Comandante.
+  { pais: 'Russia', caja: [162, 54, 192, 72], a: 'kamchatka' },
   { pais: 'South Africa', caja: [30, -50, 45, -44], a: null },
   { pais: 'Australia', caja: [150, -60, 165, -50], a: null },
   { pais: 'New Zealand', caja: [160, -60, 200, -47.8], a: null },
@@ -139,8 +143,10 @@ export const RECORTES: { pais: string; caja: [number, number, number, number]; a
 /**
  * Un país partido en dos por un límite interno. `linea` va de costa a costa (sus puntas se llevan al punto de costa
  * más cercano) y separa la parte que contiene a `en`, que pasa a ser otro territorio. Las islas se reparten con RECORTES.
+ * La de Kamchatka es el borde de Chukotka y Magadán con Yakutia y Jabárovsk (Natural Earth, admin-1 1:50m).
  */
 export const CORTES: { pais: string; linea: LonLat[]; en: LonLat; a: string }[] = [
+  { pais: 'Russia', linea: JSON.parse(readFileSync(new URL('limite-kamchatka.json', import.meta.url), 'utf8')) as LonLat[], en: [160, 56], a: 'kamchatka' },
 ]
 
 /** `cruza`: del primero se sale por el borde izquierdo del mapa, a esa latitud, y se entra al segundo por el derecho. */
@@ -154,10 +160,10 @@ export const RUTAS: DefRuta[] = [
   { entre: ['suecia', 'alemania'], eje: 'NS', puntos: [[13.8, 55.5], [13.3, 54.5]] },
   { entre: ['espana', 'argelia'], eje: 'NS', puntos: [[-2.3, 36.9], [-2.2, 35.2]] },
   { entre: ['grecia', 'egipto'], eje: 'NS', puntos: [[22.5, 36.7], [23.5, 32.7]] },
-  { entre: ['rusia', 'japon'], eje: 'NS', puntos: [[135.5, 44], [140, 42.2]] },
+  { entre: ['kamchatka', 'japon'], eje: 'NS', puntos: [[156.6, 51.2], [145.2, 43.6]] },
   { entre: ['vietnam', 'indonesia'], eje: 'NS', puntos: [[106.5, 9.8], [109.3, 1.8]] },
   { entre: ['indonesia', 'australia'], eje: 'NS', puntos: [[124.5, -9.8], [128, -14.6]] },
-  { entre: ['estados_unidos', 'rusia'], eje: 'EO', cruza: 67, puntos: [[-166.5, 64.5], [-171, 64.6]] },
+  { entre: ['estados_unidos', 'kamchatka'], eje: 'EO', cruza: 67, puntos: [[-166.5, 64.5], [-171, 64.6]] },
   { entre: ['chile', 'nueva_zelanda'], eje: 'EO', cruza: -29.2, puntos: [[-71.9, -29.2], [175.9, -37.2]] },
   { entre: ['brasil', 'nigeria'], eje: 'EO', puntos: [[-35.5, -5.5], [-21, 1], [-8, 4.4]] },
   { entre: ['mexico', 'cuba'], eje: 'EO', puntos: [[-87, 21], [-84.6, 21.9]] },

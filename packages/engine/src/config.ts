@@ -8,11 +8,11 @@ export const CONFIG = {
   opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, viento: false, tacticas: false, comandante: false } as Opciones,
 
   preparacion: {
-    2: { territorios: 12, neutrales: 12, tropasExtra: 18 },
-    3: { territorios: 10, neutrales: 6, tropasExtra: 12 },
-    4: { territorios: 8, neutrales: 4, tropasExtra: 10 },
-    5: { territorios: 6, neutrales: 6, tropasExtra: 9 },
-    6: { territorios: 5, neutrales: 6, tropasExtra: 8 },
+    2: { territorios: 12, neutrales: 13, tropasExtra: 18 },
+    3: { territorios: 10, neutrales: 7, tropasExtra: 12 },
+    4: { territorios: 8, neutrales: 5, tropasExtra: 10 },
+    5: { territorios: 6, neutrales: 7, tropasExtra: 9 },
+    6: { territorios: 5, neutrales: 7, tropasExtra: 8 },
   } as Record<number, { territorios: number; neutrales: number; tropasExtra: number }>,
   tropasNeutrales: 4,
   /** Tropas extra acumuladas por cada puesto detrás del primero, según cantidad de jugadores. */

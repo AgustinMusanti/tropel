@@ -1,5 +1,5 @@
 import { decidir, IDS_OBJETIVOS, turnoDe, type Carta, type Estado, type Evento, type Vista } from '@vendaval/engine'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -219,6 +219,21 @@ describe('partida', () => {
     await avanzar(nuevos, () => nuevos[0]!.n > n + 20)
     expect(nuevos.flatMap((a) => a.errores)).toEqual([])
   }, 20_000)
+  it('una sala guardada con el mapa viejo no rompe nada: se avisa y se puede armar otra', async () => {
+    const [a] = await armar(['Agus'], 1), archivo = join(datos, `${codigo(a!)}.json`), { puerto } = servidor
+    await servidor.cerrar()
+    const g = JSON.parse(readFileSync(archivo, 'utf8')) as { estado: { version: number; territorios: Record<string, unknown> } }
+    g.estado.version = 2
+    delete g.estado.territorios.kamchatka
+    writeFileSync(archivo, JSON.stringify(g))
+    await prender(puerto)
+    const b = await new Aparato().abrir({ t: 'volver', codigo: codigo(a!), llave: a!.llave })
+    await hasta(() => b.errores.length)
+    expect(b.errores[0]).toMatchObject({ afuera: true, texto: 'La partida de esa sala es de antes: el mapa cambió y ya no se puede continuar. Armá una sala nueva.' })
+    b.mandar({ t: 'crear', nombre: 'Agus', casa: 'brasa' })
+    await hasta(() => b.sala)
+    expect(codigo(b)).not.toBe(codigo(a!))
+  })
 })
 
 it('sirve la web compilada y nada de afuera de su carpeta', async () => {
