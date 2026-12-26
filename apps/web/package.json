@@ -8,7 +8,8 @@
     "build": "vite build",
     "tipos": "tsc -p .",
     "test": "vitest run src",
-    "capturas": "node capturas.ts"
+    "capturas": "node capturas.ts",
+    "partida": "node partida.ts"
   },
   "dependencies": {
     "@fontsource-variable/piazzolla": "^6.0.0",

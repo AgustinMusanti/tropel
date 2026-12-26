@@ -59,6 +59,12 @@ export class Escenario {
           if (quieto) await this.combateQuieto(tiradas, gano)
           else await this.combate(tiradas, gano)
         } else if (quieto) this.m.aplicar(ev)
+        else if (ev.tipo === 'tropas_ubicadas' && eventos[i + 1]?.tipo === 'tropas_ubicadas') {
+          // Un reparto entero cae como una lluvia corta, sin mover la cámara.
+          const lluvia = [ev]
+          for (let n = eventos[i + 1]; n?.tipo === 'tropas_ubicadas'; n = eventos[i + 1]) { lluvia.push(n); i++ }
+          await Promise.all(lluvia.map((x, k) => this.espera(k * 65).then(() => (this.saltado ? this.m.aplicar(x) : this.uno(x, false)))))
+        }
         else await this.uno(ev)
       }
     } finally {
@@ -374,10 +380,10 @@ export class Escenario {
 
   // ---------- Los demás momentos ----------
 
-  private async uno(ev: Evento): Promise<void> {
+  private async uno(ev: Evento, seguir = true): Promise<void> {
     const cam = this.m.camara
     const donde = ev.tipo === 'tropas_ubicadas' ? [territorio(ev.territorio).ficha] : ev.tipo === 'tropas_movidas' ? [territorio(ev.desde).ficha, territorio(ev.hacia).ficha] : []
-    if (donde.length) { cam.asomar(donde, 220 * this.factor); cam.volver(1400, 450) }
+    if (donde.length && seguir) { cam.asomar(donde, 220 * this.factor); cam.volver(1400, 450) }
     const e = 1 / Math.max(0.42, cam.encuadre.k)
     switch (ev.tipo) {
       case 'tropas_ubicadas': {

@@ -2,21 +2,22 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados). Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: 3 (partida local jugable, con guardado).** Cerrados: 1 y 2 (aprobado el 26/12/2026). Después sigue el 4, que termina en un punto de control ✋.
+**Hito actual: 4 (animación y sonido), que termina en un punto de control ✋.** Cerrados: 1, 2 y 3.
 
 ## Comandos
 - `npm test` · `npm run cobertura` · `npm run tipos`
 - `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
 - `npm run mapa`: regenera `packages/engine/src/mapa.datos.ts` y las líneas de agua de la web a partir de Natural Earth. Países, fichas y rutas se editan en `packages/engine/scripts/mundo.ts`.
-- `npm run dev -w @vendaval/web`: interfaz en el puerto 5173. `?jugadores=6` y `?completo&viento=pampero` cambian la escena de muestra. `/demo-combate`: un botón por cada animación.
-- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 9 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px o si "a fondo" pasa de 3 s.
+- `npm run dev -w @vendaval/web`: puerto 5173. `/` es el juego. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por animación) y `/demo-mesa` (`?jugadores=6`, `?completo&viento=pampero`).
+- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 12 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px o si "a fondo" pasa de 3 s.
+- `npm run partida -w @vendaval/web`: juega 4 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor.
 
 ## Arquitectura
 - `packages/engine`: motor puro. Node corre los `.ts` directo, así que los imports llevan extensión y no hay sintaxis que no se pueda borrar (enums, etc.).
   - `config.ts` todos los números · `motor.ts` `aplicar(estado, acción) → { estado, eventos }` · `tablero.ts` consultas y motivos ("La ruta está cerrada por Pampero") · `combate.ts` dados y probabilidad exacta · `vista.ts` lo único que puede salir hacia un jugador · `bots.ts` deciden con una `Vista`, no con el estado.
   - Una acción inválida lanza `AccionInvalida` con un mensaje listo para mostrar.
 - `sim/`: partidas entre bots y simulador en paralelo.
-- `apps/web`: `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima) · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `figuras.ts`, `sonido.ts`, `mostrar.ts` evento → mesa) · `ui/` paneles · `demo.ts` escena de muestra, se va en el hito 3.
+- `apps/web`: `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `figuras.ts`, `sonido.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
 
 ## Decisiones
 - `opciones.viento/tacticas/comandante` vienen apagadas; apagadas no aparecen en pantalla y el motor rechaza sus acciones.
@@ -29,6 +30,12 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Sabotaje alcanza también a neutrales. Niebla no frena el Sabotaje.
 - Con 6 cartas al cerrar el turno se puede canjear; esas tropas se ubican ahí mismo.
 - Último jugador en pie: gana en el acto. Partida corta empatada: más tropas; después, quien jugó más tarde.
+
+### Partida local
+- Si juega más de una persona, los secretos existen en la página solo durante el turno propio, después del traspaso, y se ven manteniendo apretado. Con una sola persona alcanza con tocar y no hay traspaso.
+- Se guarda antes de animar: recargar en medio de un combate no vuelve a tirar los dados. Se guarda una sola partida.
+- Los bots juegan a velocidad rápida, salvo cuando atacan a una persona. Pausan solo antes de atacar.
+- Con 6 cartas y tácticas apagadas siempre hay un canje posible, así que el panel ofrece solo canjear.
 
 ### Visual
 - El sistema visual está en `DESIGN.md`; el contrato de dirección, en `apps/web/.impeccable/surfaces/`. Los fija `CAMBIO-MAPA.md`.

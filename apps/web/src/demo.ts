@@ -1,25 +1,22 @@
 /**
- * Partida de muestra para el hito 2: la juegan los bots hasta un momento interesante.
- * En el hito 3 la reemplaza la partida real. `?jugadores=6` y `?completo` (viento, tácticas y comandante) sirven para revisar el diseño.
+ * Mesa de muestra para revisar el diseño en `/demo-mesa`: la juegan los bots hasta un momento interesante.
+ * `?jugadores=6` y `?completo` (viento, tácticas y comandante) cambian la escena.
  */
 import {
   aplicar, conexion, crearPartida, decidir, jugadorActivo, objetivosDeAtaque, pronosticoAtaque, territoriosDe, vistaPara,
-  type Casa, type Estado, type Evento, type Opciones, type Viento,
+  type Estado, type Evento, type Viento,
 } from '@vendaval/engine'
+import { NOMBRES, ORDEN } from './nombres.ts'
 
 export interface Escena { estado: Estado; eventos: Evento[]; desde: string; hacia: string }
-export const NOMBRES = ['Agus', 'Nico', 'Lola', 'Fede', 'Juana', 'Tito']
-export const ORDEN: Casa[] = ['brasa', 'petrel', 'anzuelo', 'junco', 'nacar', 'nudo']
-let vuelta = 0
 
-export function escenaDeMuestra(opciones?: Partial<Opciones>): Escena {
+export function escenaDeMuestra(): Escena {
   const q = new URLSearchParams(location.search)
   const n = Math.min(6, Math.max(2, Number(q.get('jugadores')) || 2))
   const todo = q.has('completo')
-  const op = opciones ?? { viento: todo, tacticas: todo, comandante: todo }
+  const op = { viento: todo, tacticas: todo, comandante: todo }
   const viento = op.viento ? (q.get('viento') as Viento | null) : null
-  const inicio = 1 + vuelta++ * 400
-  for (let semilla = inicio; semilla < inicio + 400; semilla++) {
+  for (let semilla = 1; semilla < 400; semilla++) {
     let { estado } = crearPartida({
       semilla, opciones: op, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano' })),
     })

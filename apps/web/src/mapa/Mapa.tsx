@@ -1,9 +1,9 @@
-import { jugadorActivo, MAPA, NEUTRAL, rutaAbierta, type Vista } from '@vendaval/engine'
+import { MAPA, NEUTRAL, rutaAbierta, type Vista } from '@vendaval/engine'
 import { memo, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Escenario } from '../animacion/escenario.ts'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
-import { aplicarAMesa, bajaEnMesa, conectarEscenario, saltear, tocar, usarJuego } from '../juego.ts'
+import { aplicarAMesa, bajaEnMesa, conectarEscenario, saltear, tocar, turnoDe, usarJuego } from '../juego.ts'
 import { Camara } from './camara.ts'
 import { Lamina, paisEn } from './lamina.ts'
 
@@ -56,7 +56,7 @@ function tocarTierra(ev: MouseEvent<HTMLElement>): void {
 export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: string | null; hacia: string | null; objetivos: readonly string[] }): ReactNode {
   const marco = useRef<HTMLDivElement>(null), capa = useRef<HTMLDivElement>(null), escena = useRef<HTMLDivElement>(null), papelMapa = useRef<HTMLDivElement>(null), lamina = useRef<Lamina | null>(null)
   const animando = usarJuego((j) => j.animando)
-  const activo = jugadorActivo(vista)
+  const activo = turnoDe(vista)
 
   useEffect(() => {
     const c = new Camara(marco.current!, capa.current!)
@@ -68,7 +68,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
     const acomodar = (): void => {
       const { desde: d, hacia: h } = usarJuego.getState()
       const foco = [d, h].flatMap((id) => (id ? [MAPA.territorios.find((t) => t.id === id)!.ficha] : []))
-      c.inicial(foco.length ? foco : MAPA.territorios.filter((t) => usarJuego.getState().mesa[t.id]!.dueno === usarJuego.getState().estado.orden[0]).slice(0, 1).map((t) => t.ficha))
+      c.inicial(foco.length ? foco : MAPA.territorios.filter((t) => usarJuego.getState().mesa[t.id]!.dueno === turnoDe(usarJuego.getState().estado)).slice(0, 1).map((t) => t.ficha))
     }
     acomodar()
     const ro = new ResizeObserver(acomodar)
@@ -85,7 +85,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
     })), cerradas)
   }, [vista.territorios, cerradas.join()])
 
-  const eligiendo = desde !== null
+  const eligiendo = desde !== null || objetivos.length > 0
   const papel = (id: string): string => (!eligiendo ? '' : id === desde ? 'origen' : id === hacia ? 'destino' : objetivos.includes(id) ? 'posible' : 'ajeno')
   const comandantes = new Map(vista.jugadores.flatMap((j) => (j.comandante.territorio ? [[j.comandante.territorio, CASAS[j.casa].color] as const] : [])))
   return (
@@ -95,7 +95,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
         <div className="lamina" ref={papelMapa} />
         {eligiendo && (
           <svg className="realces" width={MAPA.ancho} height={MAPA.alto} viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} aria-hidden="true">
-            {MAPA.rutas.map((r) => hacia && r.entre.includes(desde) && r.entre.includes(hacia) && <path key={r.id} d={r.path} className="ruta-elegida" />)}
+            {MAPA.rutas.map((r) => desde && hacia && r.entre.includes(desde) && r.entre.includes(hacia) && <path key={r.id} d={r.path} className="ruta-elegida" />)}
             {MAPA.territorios.filter((t) => papel(t.id) !== 'ajeno').map((t) => <path key={t.id} d={t.path} className={`realce ${papel(t.id)}`} />)}
           </svg>
         )}

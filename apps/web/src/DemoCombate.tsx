@@ -3,7 +3,7 @@ import {
   aplicar, crearMazo, crearPartida, IDS, NEUTRAL, region, type Accion, type Estado, type Evento,
 } from '@vendaval/engine'
 import type { ReactNode } from 'react'
-import { NOMBRES, ORDEN } from './demo.ts'
+import { NOMBRES, ORDEN } from './nombres.ts'
 import type { Velocidad } from './animacion/escenario.ts'
 import { cambiarVelocidad, jugar, ponerEscena, saltear, usarJuego } from './juego.ts'
 
@@ -72,8 +72,9 @@ export function BarraDemo(): ReactNode {
       <p>
         <label>Velocidad <select value={velocidad} onChange={(ev) => cambiarVelocidad(ev.target.value as Velocidad)}><option value="normal">Normal</option><option value="rapida">Rápida</option><option value="instantanea">Instantánea</option></select></label>
         <span>{animando ? 'Tocá para saltear.' : duracion ? `Duró ${(duracion / 1000).toFixed(1).replace('.', ',')} s.` : 'Elegí una prueba.'}</span>
-        <a href="/">Ir a la partida</a>
+        <a href="/">Ir al inicio</a>
       </p>
     </section>
   )
 }
+ponerEscena(mesa({ francia: [0, 7], espana: [1, 2] }), null, null)

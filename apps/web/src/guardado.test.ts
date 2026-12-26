@@ -1,0 +1,31 @@
+import { aplicar, crearPartida, type Estado } from '@vendaval/engine'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { borrarPartida, guardarPartida, partidaGuardada } from './guardado.ts'
+
+const caja = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (k: string) => caja.get(k) ?? null, setItem: (k: string, v: string) => caja.set(k, v), removeItem: (k: string) => caja.delete(k) })
+beforeEach(() => caja.clear())
+const nueva = (): Estado => crearPartida({ semilla: 7, jugadores: [{ nombre: 'Agus', casa: 'brasa', control: 'humano' }, { nombre: 'Nico', casa: 'petrel', control: 'humano' }] }).estado
+const guardar = (estado: Estado): boolean => guardarPartida({ v: 1, estado, eventos: [], marcas: [] })
+
+test('lo guardado vuelve idéntico y se sigue jugando igual, dados incluidos', () => {
+  const e = nueva()
+  guardar(e)
+  const g = partidaGuardada()!.estado
+  expect(g).toEqual(e)
+  const a = { tipo: 'repartir_por_mi', jugador: 0 } as const
+  expect(aplicar(g, a)).toEqual(aplicar(e, a))
+})
+test('ignora lo que está dañado, es de otra versión o ya terminó', () => {
+  for (const malo of ['{', 'null', '[]', '{"v":1}', JSON.stringify({ v: 1, eventos: [], estado: { ...nueva(), version: 99 } }), JSON.stringify({ v: 1, eventos: [], estado: { ...nueva(), territorios: {} } }), JSON.stringify({ v: 1, eventos: [], estado: { ...nueva(), fase: 'fin' } })]) {
+    caja.set('vendaval.partida', malo)
+    expect(partidaGuardada()).toBeNull()
+  }
+})
+test('borrar no deja nada y quedarse sin espacio no rompe', () => {
+  guardar(nueva())
+  borrarPartida()
+  expect(partidaGuardada()).toBeNull()
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('lleno') }, removeItem: () => undefined })
+  expect(guardar(nueva())).toBe(false)
+})

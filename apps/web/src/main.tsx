@@ -6,10 +6,22 @@ import '@fontsource/alegreya-sans/latin-700.css'
 import '@fontsource/alegreya-sans/latin-800.css'
 import './estilos.css'
 import './animacion/escena.css'
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { pergamino } from './mapa/texturas.ts'
 
 document.documentElement.style.setProperty('--grano', `url(${pergamino()})`)
-createRoot(document.getElementById('app')!).render(<StrictMode><App demo={location.pathname.replace(/\/$/, '') === '/demo-combate'} /></StrictMode>)
+
+// Las páginas de prueba se cargan aparte: no pesan en el juego.
+const ruta = location.pathname.replace(/\/$/, '')
+let barra: ReactNode
+if (ruta === '/demo-combate') {
+  const { BarraDemo } = await import('./DemoCombate.tsx')
+  barra = <BarraDemo />
+} else if (ruta === '/demo-mesa') {
+  const [{ escenaDeMuestra }, { ponerEscena }] = await Promise.all([import('./demo.ts'), import('./juego.ts')])
+  const e = escenaDeMuestra()
+  ponerEscena(e.estado, e.desde, e.hacia, e.eventos)
+}
+createRoot(document.getElementById('app')!).render(<StrictMode><App barra={barra} /></StrictMode>)

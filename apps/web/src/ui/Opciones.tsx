@@ -2,37 +2,30 @@ import type { Opciones as TOpciones } from '@vendaval/engine'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Velocidad } from '../animacion/escenario.ts'
 import { Icono } from '../iconos.tsx'
-import { cambiarVelocidad, escenaNueva, usarJuego } from '../juego.ts'
+import { cambiarVelocidad, irAlInicio, usarJuego } from '../juego.ts'
 
-const EXTRAS: [keyof TOpciones, string, string][] = [
-  ['viento', 'Viento', 'Cambia cada ronda y abre o cierra las rutas por mar.'],
-  ['tacticas', 'Cartas tácticas', 'Cada carta tiene además un efecto. Una por turno.'],
-  ['comandante', 'Comandante', 'Uno por jugador. Mejora un ataque por turno y la defensa.'],
-]
 const VELOCIDADES: [Velocidad, string][] = [['normal', 'Normal'], ['rapida', 'Rápida'], ['instantanea', 'Instantánea']]
+const NOMBRES: Record<keyof TOpciones, string> = { viento: 'viento', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
 
-export function Opciones({ abierto, alCerrar }: { abierto: boolean; alCerrar: () => void }): ReactNode {
+export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null)
   const opciones = usarJuego((j) => j.estado.opciones), velocidad = usarJuego((j) => j.velocidad)
-  useEffect(() => {
-    if (abierto) ref.current?.showModal()
-    else ref.current?.close()
-  }, [abierto])
+  useEffect(() => { ref.current?.showModal() }, [])
+  const prendidas = (Object.keys(NOMBRES) as (keyof TOpciones)[]).filter((k) => opciones[k]).map((k) => NOMBRES[k])
   return (
-    <dialog ref={ref} className="papel opciones" onClose={alCerrar} onClick={(ev) => { if (ev.target === ev.currentTarget) alCerrar() }} aria-labelledby="titulo-opciones">
-      <div className="opciones-hoja">
-        <header><h2 id="titulo-opciones">Opciones de partida</h2><button type="button" className="cuadrado" aria-label="Cerrar" onClick={alCerrar}><Icono de="cerrar" /></button></header>
-        <p className="aclaracion">Vienen apagadas. Al cambiar una, empieza otra partida de muestra.</p>
-        {EXTRAS.map(([k, n, texto]) => (
-          <label key={k} className="interruptor">
-            <span><strong>{n}</strong>{texto}</span>
-            <input type="checkbox" role="switch" checked={opciones[k]} onChange={(ev) => escenaNueva({ [k]: ev.target.checked })} />
-          </label>
-        ))}
+    <dialog ref={ref} className="papel ventana" onClose={alCerrar} onClick={(ev) => { if (ev.target === ev.currentTarget) alCerrar() }} aria-labelledby="titulo-opciones">
+      <div className="ventana-hoja">
+        <header><h2 id="titulo-opciones">Opciones</h2><button type="button" className="cuadrado" aria-label="Cerrar" onClick={alCerrar}><Icono de="cerrar" /></button></header>
         <fieldset>
           <legend>Animaciones</legend>
           {VELOCIDADES.map(([v, n]) => <label key={v}><input type="radio" name="velocidad" checked={velocidad === v} onChange={() => cambiarVelocidad(v)} /><span>{n}</span></label>)}
         </fieldset>
+        <section>
+          <h3>Esta partida</h3>
+          <p>{prendidas.length ? `Se juega con ${new Intl.ListFormat('es').format(prendidas)}.` : 'Se juega con las reglas de siempre, sin agregados.'}</p>
+          <button type="button" className="boton" onClick={irAlInicio}>Salir al inicio</button>
+          <p className="aclaracion">Queda guardada en este dispositivo y la podés continuar.</p>
+        </section>
         <footer>
           <h3>Créditos</h3>
           <p>Mapa simplificado para el juego. No expresa postura sobre límites ni soberanía. Geometría de Natural Earth, de dominio público. Letras Piazzolla y Alegreya Sans.</p>

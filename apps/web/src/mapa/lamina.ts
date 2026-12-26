@@ -48,9 +48,9 @@ export class Lamina {
   private cerradas = ''
   private aguada: HTMLImageElement | null = null
 
-  constructor(caja: HTMLElement) {
+  constructor(caja: HTMLElement, escala = Math.min(2.4, Math.max(1.5, devicePixelRatio * 1.1))) {
     // Nítida al zoom de juego normal, sin pasarse de memoria.
-    this.escala = Math.min(2.4, Math.max(1.5, devicePixelRatio * 1.1))
+    this.escala = escala
     for (let i = 0; i < COLUMNAS * FILAS; i++) {
       const c = document.createElement('canvas')
       // Un píxel de más por lado tapa la junta entre baldosas.

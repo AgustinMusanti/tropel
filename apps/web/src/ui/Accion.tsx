@@ -1,14 +1,15 @@
 import {
-  condicionesDe, jugadorActivo, nombre, nombreDueno, NEUTRAL, objetivo, pronosticoAtaque, valorCanje, type Estado, type Fase, type Vista,
+  condicionesDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Fase, type Vista,
 } from '@vendaval/engine'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
-import { escenaNueva, jugar, mejorTrio, saltear, usarJuego } from '../juego.ts'
+import { elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
 
 const FASES: [Fase, string][] = [['refuerzos', 'Refuerzos'], ['ataque', 'Ataque'], ['reagrupar', 'Reagrupar']]
 const cuantas = (n: number): string => `${n} ${n === 1 ? 'tropa' : 'tropas'}`
 
 function Fases({ fase }: { fase: Fase }): ReactNode {
+  if (fase === 'ubicacion') return <p className="fases"><span className="actual">Ubicación inicial</span></p>
   const i = FASES.findIndex(([f]) => f === fase)
   return (
     <ol className="fases" aria-label="Fases del turno">
@@ -28,31 +29,38 @@ function Cantidad({ texto, valor, min, max, alCambiar }: { texto: string; valor:
 }
 
 /** El único panel de jugada: dice qué toca hacer y tiene los botones para hacerlo. */
-export function PanelAccion({ vista, estado, desde, hacia }: { vista: Vista; estado: Estado; desde: string | null; hacia: string | null }): ReactNode {
+export function PanelAccion({ vista, desde, hacia, modo }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null }): ReactNode {
   const animando = usarJuego((j) => j.animando), aviso = usarJuego((j) => j.aviso)
+  const quien = vista.jugadores[turnoDe(vista)]!, mio = vista.yo === quien.id
   return (
-    <section className="papel panel-accion" aria-label="Tu jugada" data-animando={animando}>
+    <section className="papel panel-accion" aria-label={mio ? 'Tu jugada' : `Juega ${quien.nombre}`} data-animando={animando}>
       <Fases fase={vista.fase} />
-      <Contenido key={`${vista.fase}${desde}${hacia}${vista.turno.pendiente?.tipo}`} vista={vista} estado={estado} desde={desde} hacia={hacia} />
+      {mio
+        ? <Contenido key={`${vista.fase}${desde}${hacia}${vista.turno.pendiente?.tipo}${modo?.tipo}`} vista={vista} desde={desde} hacia={hacia} modo={modo} />
+        : <div className="jugada"><p className="indicacion">Juega <strong>{quien.nombre}</strong>. <span className="detalle">Tocá el mapa para apurar.</span></p></div>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
-      {animando && <button type="button" className="tapa" onClick={saltear}><span>Saltear</span></button>}
+      {animando && mio && <button type="button" className="tapa" onClick={saltear}><span>Saltear</span></button>}
     </section>
   )
 }
 
-function Contenido({ vista: v, estado: e, desde, hacia }: { vista: Vista; estado: Estado; desde: string | null; hacia: string | null }): ReactNode {
-  const yo = jugadorActivo(v), j = v.jugadores[yo]!, p = v.turno.pendiente
+function Contenido({ vista: v, desde, hacia, modo }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null }): ReactNode {
+  const yo = turnoDe(v), j = v.jugadores[yo]!, p = v.turno.pendiente
   const maximo = p?.tipo === 'ocupar' ? p.maximo : desde ? Math.max(1, v.territorios[desde]!.tropas - 1) : 1
-  const alInicio = p?.tipo === 'ocupar' ? maximo : v.fase === 'reagrupar' ? maximo : 1
+  const alInicio = p?.tipo === 'ocupar' || v.fase === 'reagrupar' ? maximo : 1
   const [n, setN] = useState(alInicio)
+  const [lleva, setLleva] = useState(true)
   useEffect(() => { setN((x) => Math.min(x, maximo)) }, [maximo])
   const boton = (texto: string, alTocar: () => void, clase = '', apagado = false): ReactNode => <button type="button" className={`boton ${clase}`} onClick={alTocar} disabled={apagado}>{texto}</button>
+  const conComandante = desde !== null && j.comandante.territorio === desde
+    ? <label className="lleva"><input type="checkbox" checked={lleva} onChange={(ev) => setLleva(ev.target.checked)} />Va el comandante</label> : null
 
-  if (v.fase === 'fin') {
-    const r = v.resultado!, g = v.jugadores[r.ganador]!
+  if (modo) {
     return (
-      <div className="jugada"><p className="indicacion"><strong>Ganó {g.nombre}.</strong> {r.motivo === 'objetivo' ? `Cumplió su objetivo: ${objetivo(g.objetivo!, v.jugadores.length).titulo}.` : r.motivo === 'dominio' ? 'Llegó a los países que hacían falta.' : 'No quedó nadie más en pie.'}</p>
-        <div className="botones">{boton('Otra partida de muestra', () => escenaNueva(), 'principal')}</div></div>
+      <div className="jugada">
+        <p className="indicacion">{modo.tipo === 'comandante' ? <><strong>Comandante.</strong> Tocá el país tuyo donde lo querés.</> : <><strong>{INFO_TACTICA[modo.tactica].nombre}.</strong> {modo.tactica === 'sabotaje' ? 'Tocá un país enemigo vecino.' : 'Tocá un país tuyo.'}</>}</p>
+        <div className="botones">{boton('Cancelar', () => elegirModo(null))}</div>
+      </div>
     )
   }
   if (p?.tipo === 'relanzar') {
@@ -65,18 +73,32 @@ function Contenido({ vista: v, estado: e, desde, hacia }: { vista: Vista; estado
     return (
       <div className="jugada"><p className="indicacion"><strong>¡{nombre(p.hacia)} es tuyo!</strong> <span className="detalle">Elegí cuántas tropas entran.</span></p>
         <Cantidad texto="Entran" valor={n} min={1} max={p.maximo} alCambiar={setN} />
-        <div className="botones">{boton('Mover', () => void jugar({ tipo: 'ocupar', jugador: yo, tropas: n, comandante: n > p.maximo / 2 }), 'principal')}</div></div>
+        {conComandante}
+        <div className="botones">{boton('Mover', () => void jugar({ tipo: 'ocupar', jugador: yo, tropas: n, comandante: lleva }), 'principal')}</div></div>
+    )
+  }
+  const mover = j.comandante.reubicable && boton('Mover comandante', () => elegirModo({ tipo: 'comandante' }), 'callado')
+  const deshacer = j.deshacer.length > 0 && boton('Deshacer', () => void jugar({ tipo: 'deshacer', jugador: yo }), 'callado')
+  if (v.fase === 'ubicacion') {
+    return (
+      <div className="jugada">
+        <p className="indicacion">{j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> Tocá tus países: cada toque suma una.</> : <>Listo, {j.nombre}. ¿Quedó como querías?</>}</p>
+        <div className="botones">
+          {j.porUbicar > 0 ? boton('Repartir por mí', () => void jugar({ tipo: 'repartir_por_mi', jugador: yo })) : boton('Confirmar', () => void jugar({ tipo: 'confirmar_ubicacion', jugador: yo }), 'principal')}
+          {deshacer}{mover}
+        </div>
+      </div>
     )
   }
   if (v.fase === 'refuerzos' || v.fase === 'descarte') {
-    const trio = mejorTrio(e), valor = trio ? valorCanje(j.mano!.filter((c) => trio.includes(c.id)), v.canjes) : null
+    const trio = mejorTrio(v), valor = trio ? valorCanje(j.mano!.filter((c) => trio.includes(c.id)), v.canjes) : null
     return (
       <div className="jugada">
         <p className="indicacion">{j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> Tocá un país tuyo por cada una.</> : v.fase === 'descarte' ? 'Tenés 6 cartas: canjeá tres para seguir.' : <>Listo, {j.nombre}. Ya podés atacar.</>}</p>
         <div className="botones">
           {v.fase === 'refuerzos' && boton('Pasar al ataque', () => void jugar({ tipo: 'terminar_refuerzos', jugador: yo }), 'principal', j.porUbicar > 0)}
           {trio && boton(`Canjear 3 cartas (+${valor})`, () => void jugar({ tipo: 'canjear', jugador: yo, cartas: trio }), v.fase === 'descarte' ? 'principal' : '')}
-          {j.deshacer.length > 0 && boton('Deshacer', () => void jugar({ tipo: 'deshacer', jugador: yo }), 'callado')}
+          {deshacer}{mover}
         </div>
       </div>
     )
@@ -85,11 +107,11 @@ function Contenido({ vista: v, estado: e, desde, hacia }: { vista: Vista; estado
     return (
       <div className="jugada">
         {desde && hacia
-          ? <><p className="indicacion">De <strong>{nombre(desde)}</strong> a <strong>{nombre(hacia)}</strong></p><Cantidad texto="Van" valor={n} min={1} max={maximo} alCambiar={setN} /></>
+          ? <><p className="indicacion">De <strong>{nombre(desde)}</strong> a <strong>{nombre(hacia)}</strong></p><Cantidad texto="Van" valor={n} min={1} max={maximo} alCambiar={setN} />{conComandante}</>
           : <p className="indicacion">{!v.turno.reagrupesRestantes ? 'Ya reagrupaste. Terminá tu turno.' : desde ? `¿A dónde van las tropas de ${nombre(desde)}?` : 'Podés mover tropas entre dos países tuyos conectados.'}</p>}
         <div className="botones">
-          {desde && hacia && boton('Mover', () => void jugar({ tipo: 'reagrupar', jugador: yo, desde, hacia, tropas: n, comandante: true }), 'principal')}
-          {j.deshacer.length > 0 && boton('Deshacer', () => void jugar({ tipo: 'deshacer', jugador: yo }), 'callado')}
+          {desde && hacia && boton('Mover', () => void jugar({ tipo: 'reagrupar', jugador: yo, desde, hacia, tropas: n, comandante: lleva }), 'principal')}
+          {deshacer}
           {boton('Terminar turno', () => void jugar({ tipo: 'terminar_turno', jugador: yo }), desde && hacia ? 'callado' : 'principal')}
         </div>
       </div>
