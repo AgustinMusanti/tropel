@@ -19,8 +19,11 @@ export function mostrar(mesa: Mesa, ev: Evento): Mesa {
       mesa = mas(ev.desde, -ev.tropas)
       return mas(ev.hacia, ev.tropas)
     case 'tactica_jugada':
+      if (ev.territorio && (ev.tactica === 'niebla' || ev.tactica === 'muralla')) return { ...mesa, [ev.territorio]: { ...mesa[ev.territorio]!, [ev.tactica]: true } }
       if (!ev.territorio || !ev.tropas) return mesa
       return mas(ev.territorio, ev.tactica === 'sabotaje' ? -ev.tropas : ev.tropas)
+    // Niebla y muralla duran hasta el próximo turno de su dueño.
+    case 'turno_iniciado': return Object.fromEntries(Object.entries(mesa).map(([id, t]) => [id, t.dueno === ev.jugador && (t.niebla || t.muralla) ? { ...t, niebla: false, muralla: false } : t]))
     default: return mesa
   }
 }

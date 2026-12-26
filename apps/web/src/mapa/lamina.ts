@@ -33,7 +33,6 @@ const PAISES = MAPA.territorios.map((t, i) => ({
   color: mezcla(LAVADO[t.region]!, PAPEL, 0.14 + [0, 0.18, 0.09, 0.26][(i * 7) % 4]!),
 }))
 const FRONTERAS = MAPA.fronteras.map((f) => ({ trazo: new Path2D(f.path), regional: f.regional, caja: cajaDe(f.path) }))
-const RUTAS = MAPA.rutas.map((r) => ({ id: r.id, trazo: new Path2D(r.path) }))
 const COSTA = new Path2D(MAPA.costas[0]!.path), FONDO = new Path2D(MAPA.fondo), INTERNAS = new Path2D(MAPA.internas)
 const AGUA = LINEAS_DE_AGUA.map((d) => new Path2D(d))
 
@@ -45,7 +44,6 @@ export class Lamina {
   private readonly lienzos: HTMLCanvasElement[] = []
   private readonly escala: number
   private filos: Record<string, string | null> = {}
-  private cerradas = ''
   private aguada: HTMLImageElement | null = null
 
   constructor(caja: HTMLElement, escala = Math.min(2.4, Math.max(1.5, devicePixelRatio * 1.1))) {
@@ -65,10 +63,9 @@ export class Lamina {
     img.src = acuarela()
   }
   /** Repinta solo los países que cambiaron de dueño. */
-  poner(filos: Record<string, string | null>, cerradas: readonly string[]): void {
-    const antes = this.filos, clave = cerradas.join()
+  poner(filos: Record<string, string | null>): void {
+    const antes = this.filos
     this.filos = filos
-    if (clave !== this.cerradas) { this.cerradas = clave; this.dibujar(); return }
     const cambiados = PAISES.filter((p) => antes[p.id] !== filos[p.id])
     if (cambiados.length > 6) this.dibujar()
     else for (const p of cambiados) this.repintar(p)
@@ -83,7 +80,7 @@ export class Lamina {
       linea(ctx, INTERNAS, TINTA, 0.8, 0.3)
       linea(ctx, p.trazo, TINTA, 1.7)
       for (const f of FRONTERAS) if (f.regional && seTocan(f.caja, p.caja)) linea(ctx, f.trazo, TINTA, 2.6, 0.92)
-      this.encima(ctx)
+      guias(ctx)
     })
   }
   private enCada(zona: Caja | null, pintar: (ctx: CanvasRenderingContext2D) => void): void {
@@ -119,7 +116,7 @@ export class Lamina {
     linea(ctx, INTERNAS, TINTA, 0.8, 0.3)
     for (const f of FRONTERAS) linea(ctx, f.trazo, TINTA, f.regional ? 2.6 : 1.7, 0.92)
     linea(ctx, COSTA, TINTA, 1.7)
-    this.encima(ctx)
+    guias(ctx)
   }
   /** Lavado, pigmento que se junta en el borde y filo del dueño. Se llama con el recorte del país puesto. */
   private pais(ctx: CanvasRenderingContext2D, p: (typeof PAISES)[number]): void {
@@ -136,12 +133,9 @@ export class Lamina {
     ctx.fillStyle = aguada
     rellenar()
   }
-  private encima(ctx: CanvasRenderingContext2D): void {
-    ctx.setLineDash([0.1, 7.5])
-    for (const r of RUTAS) linea(ctx, r.trazo, TINTA, 2.6, this.cerradas.split(',').includes(r.id) ? 0.18 : 0.75)
-    ctx.setLineDash([])
-    for (const p of PAISES) if (p.guia) { ctx.beginPath(); ctx.moveTo(...p.ficha); ctx.lineTo(...p.guia); ctx.strokeStyle = TINTA; ctx.lineWidth = 1.6; ctx.stroke() }
-  }
+}
+function guias(ctx: CanvasRenderingContext2D): void {
+  for (const p of PAISES) if (p.guia) { ctx.beginPath(); ctx.moveTo(...p.ficha); ctx.lineTo(...p.guia); ctx.strokeStyle = TINTA; ctx.lineWidth = 1.6; ctx.stroke() }
 }
 function linea(ctx: CanvasRenderingContext2D, p: Path2D, color: string, ancho: number, alfa = 1): void {
   ctx.globalAlpha = alfa

@@ -15,7 +15,7 @@ describe('lo que se muestra', () => {
       const accion = decidir(vistaPara(estado, yo), yo, 'picante', rnd)
       const paso = aplicar(estado, accion)
       const mesa = paso.eventos.reduce(mostrar, estado.territorios)
-      const corto = (t: typeof mesa): string => Object.entries(t).map(([id, x]) => `${id}:${x.dueno}:${x.tropas}`).join(' ')
+      const corto = (t: typeof mesa): string => Object.entries(t).map(([id, x]) => `${id}:${x.dueno}:${x.tropas}:${x.niebla}:${x.muralla}`).join(' ')
       expect(corto(mesa), JSON.stringify([accion, paso.eventos])).toBe(corto(paso.estado.territorios))
       estado = paso.estado
     }

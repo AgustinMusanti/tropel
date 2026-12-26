@@ -164,6 +164,7 @@ async function jugarEntera(c: Caso): Promise<void> {
     }
     if ((await listo()) !== 'fin') fallas.push('la partida no terminó')
     if (!recargo) fallas.push('no llegó a probar la recarga')
+    await p.waitForSelector('text=Países al final')
     await mirar('final')
     ultima = 'revancha'
     await boton('Revancha').click()

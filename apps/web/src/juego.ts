@@ -15,10 +15,14 @@ import { borrarPartida, guardarMesa, guardarPartida, partidaGuardada, type Mesa 
 
 /** Cuando hay que tocar un país para algo que no es atacar ni mover. */
 export type Modo = { tipo: 'tactica'; carta: number; tactica: Tactica } | { tipo: 'comandante' }
+export type Clima = Pick<Estado, 'viento' | 'pronostico' | 'ronda'>
+const climaDe = ({ viento, pronostico, ronda }: Clima): Clima => ({ viento, pronostico, ronda })
 interface Juego {
   pantalla: 'inicio' | 'partida'
   estado: Estado
   mesa: Mesa
+  /** El viento que se está mostrando: cambia cuando pasa la ráfaga. */
+  clima: Clima
   eventos: Evento[]
   /** Por jugador: en qué evento terminó su último turno. Desde ahí cuenta su "mientras tanto". */
   marcas: number[]
@@ -40,7 +44,7 @@ const vacia = crearPartida({ semilla: 1, jugadores: [{ nombre: '', casa: 'brasa'
 const LIMPIO = { desde: null, hacia: null, modo: null, aviso: null } as const
 
 export const usarJuego = create<Juego>()(() => ({
-  pantalla: 'inicio', estado: vacia, mesa: vacia.territorios, eventos: [], marcas: [], presente: null, ...LIMPIO, animando: false, duracion: 0,
+  pantalla: 'inicio', estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, ...LIMPIO, animando: false, duracion: 0,
   velocidad: guardada === 'rapida' || guardada === 'instantanea' ? guardada : 'normal',
   sonido: haySonido(),
 }))
@@ -52,7 +56,7 @@ let ensayo = false
 export const conectarEscenario = (e: Escenario | null): void => { escenario = e }
 let salteoEn = -1000
 export const saltear = (): void => { salteoEn = performance.now(); escenario?.saltear() }
-export const aplicarAMesa = (ev: Evento): void => poner((j) => ({ mesa: mostrar(j.mesa, ev) }))
+export const aplicarAMesa = (ev: Evento): void => poner((j) => ({ mesa: mostrar(j.mesa, ev), ...(ev.tipo === 'viento_cambio' && { clima: climaDe(ev) }) }))
 export const bajaEnMesa = (id: string): void => poner((j) => ({ mesa: { ...j.mesa, [id]: { ...j.mesa[id]!, tropas: j.mesa[id]!.tropas - 1 } } }))
 
 // ---------- Quién juega y quién mira ----------
@@ -65,16 +69,16 @@ export const comparten = (t: Tablero): boolean => t.jugadores.filter((j) => j.co
 export const faltaPasar = (e: Estado, presente: number | null): boolean => e.fase !== 'fin' && esHumano(e, turnoDe(e)) && presente !== turnoDe(e)
 
 /** Lo que puede ver quien tiene el dispositivo. Si se comparte, los secretos existen solo durante el turno propio. */
-export function vistaDe(estado: Estado, mesa: Mesa, presente: number | null): Vista {
+export function vistaDe(estado: Estado, mesa: Mesa, presente: number | null, clima: Clima): Vista {
   const ajeno = presente !== turnoDe(estado) && comparten(estado)
-  return { ...vistaPara(estado, ajeno ? null : presente), territorios: mesa }
+  return { ...vistaPara(estado, ajeno ? null : presente), ...clima, territorios: mesa }
 }
 
 // ---------- Empezar, seguir, salir ----------
 
 function abrir(estado: Estado, eventos: Evento[], marcas: number[]): void {
   const humanos = estado.jugadores.filter((j) => j.control === 'humano')
-  poner({ pantalla: 'partida', estado, mesa: estado.territorios, eventos, marcas, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, animando: false })
+  poner({ pantalla: 'partida', estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, animando: false })
   guardar()
   seguir()
 }
@@ -104,7 +108,7 @@ export function tomarDispositivo(): void {
 }
 export function ponerEscena(estado: Estado, desde: string | null, hacia: string | null, eventos: Evento[] = []): void {
   ensayo = true
-  poner({ pantalla: 'partida', estado, mesa: estado.territorios, eventos, marcas: [], presente: turnoDe(estado), ...LIMPIO, desde, hacia })
+  poner({ pantalla: 'partida', estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas: [], presente: turnoDe(estado), ...LIMPIO, desde, hacia })
 }
 let avisado = false
 function guardar(): void {
@@ -154,7 +158,7 @@ export async function jugar(accion: Accion): Promise<void> {
     await escenario?.reproducir(paso.eventos, ritmo(estado, accion, paso.eventos))
   } finally {
     // Pase lo que pase con la animación, la mesa termina igual que el motor. Salvo que ya se haya abierto otra partida.
-    if (leer().estado === paso.estado) poner({ animando: false, mesa: paso.estado.territorios, duracion: Math.round(performance.now() - t0), ...seleccion(paso.estado, accion) })
+    if (leer().estado === paso.estado) poner({ animando: false, mesa: paso.estado.territorios, clima: climaDe(paso.estado), duracion: Math.round(performance.now() - t0), ...seleccion(paso.estado, accion) })
     else if (mia === vuelta) poner({ animando: false })
   }
   if (mia === vuelta) seguir()

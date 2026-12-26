@@ -1,4 +1,5 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { ambientar } from './animacion/sonido.ts'
 import { CASAS, DefsEmblemas } from './casas.tsx'
 import { DefsSimbolos } from './iconos.tsx'
 import { faltaPasar, posibles, turnoDe, usarJuego, vistaDe } from './juego.ts'
@@ -25,16 +26,20 @@ export function App({ barra }: { barra?: ReactNode }): ReactNode {
 }
 
 function Partida({ barra }: { barra?: ReactNode }): ReactNode {
-  const estado = usarJuego((j) => j.estado), mesa = usarJuego((j) => j.mesa), eventos = usarJuego((j) => j.eventos), marcas = usarJuego((j) => j.marcas)
+  const estado = usarJuego((j) => j.estado), mesa = usarJuego((j) => j.mesa), clima = usarJuego((j) => j.clima), sonido = usarJuego((j) => j.sonido), eventos = usarJuego((j) => j.eventos), marcas = usarJuego((j) => j.marcas)
   const desde = usarJuego((j) => j.desde), hacia = usarJuego((j) => j.hacia), modo = usarJuego((j) => j.modo)
   const animando = usarJuego((j) => j.animando), presente = usarJuego((j) => j.presente)
   const [ventana, setVentana] = useState<'opciones' | 'cartas' | null>(null)
-  const vista = useMemo(() => vistaDe(estado, mesa, presente), [estado, mesa, presente])
+  const vista = useMemo(() => vistaDe(estado, mesa, presente, clima), [estado, mesa, presente, clima])
   const objetivos = useMemo(() => (animando ? [] : posibles(vista, desde, modo)), [vista, desde, modo, animando])
   // El registro cuenta el final recién cuando se terminó de ver.
   const [contado, setContado] = useState('')
   const ultimo = useMemo(() => relatar(eventos, vista).at(-1) ?? '', [eventos, estado])
   if (!animando && contado !== ultimo) setContado(ultimo)
+  // El viento se escucha de fondo, y cambia con la ronda.
+  const sopla = sonido && vista.opciones.viento && estado.fase !== 'fin' ? clima.viento : null
+  useEffect(() => { ambientar(sopla) }, [sopla])
+  useEffect(() => () => ambientar(null), [])
   const casa = CASAS[vista.jugadores[turnoDe(vista)]!.casa]
   const pasar = !barra && !animando && faltaPasar(estado, presente), fin = !barra && !animando && estado.fase === 'fin'
   return (

@@ -1,5 +1,5 @@
 import { avanceObjetivo, cuantosTiene, objetivo, puntosDe, type Vista } from '@vendaval/engine'
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { CASAS, Emblema } from '../casas.tsx'
 import { irAlInicio, revancha } from '../juego.ts'
 
@@ -14,6 +14,16 @@ export function Final({ vista: v }: { vista: Vista }): ReactNode {
     ultimo_en_pie: 'No quedó nadie más en pie.',
     puntos: `Sumó ${puntosDe(v, g.id)} puntos al cierre de la última ronda.`,
   }[r.motivo]
+  // Se repasa la partida ronda por ronda, del reparto al final.
+  const pasos = [...v.resumen.dominio, v.jugadores.map((j) => cuantosTiene(v, j.id))]
+  const [paso, setPaso] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? pasos.length - 1 : 0))
+  const falta = paso < pasos.length - 1
+  useEffect(() => {
+    if (!falta) return
+    const t = setTimeout(() => setPaso(paso + 1), paso ? Math.max(150, Math.min(420, 4200 / pasos.length)) : 900)
+    return () => clearTimeout(t)
+  }, [paso, falta])
+  const tope = Math.max(...pasos.flat())
   const filas = [...v.jugadores].sort((a, b) => Number(b.id === g.id) - Number(a.id === g.id) || puntosDe(v, b.id) - puntosDe(v, a.id))
   return (
     <div className="velo" style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>
@@ -22,14 +32,14 @@ export function Final({ vista: v }: { vista: Vista }): ReactNode {
         <h2 id="titulo-final">Ganó {g.nombre}</h2>
         <p>{motivo} Fueron {v.ronda} {v.ronda === 1 ? 'ronda' : 'rondas'}.</p>
         <table>
-          <thead><tr><th scope="col">Jugador</th><th scope="col">Países</th><th scope="col">Objetivo secreto</th></tr></thead>
+          <thead><tr><th scope="col">Jugador</th><th scope="col">{falta ? (paso ? `Países, ronda ${paso}` : 'Al empezar') : 'Países al final'}</th><th scope="col">Objetivo secreto</th></tr></thead>
           <tbody>
             {filas.map((j) => {
               const o = objetivo(j.objetivo!, v.jugadores.length), k = CASAS[j.casa]
               const listo = avanceObjetivo(v, j.id, o).every((a) => a.actual >= a.meta)
               return (
                 <tr key={j.id} style={{ '--casa': k.color, '--sobre': k.sobre } as CSSProperties}>
-                  <th scope="row"><span className="sello"><Emblema casa={j.casa} /></span>{j.nombre}</th><td>{cuantosTiene(v, j.id)}</td><td>{o.titulo}{listo ? ' (cumplido)' : ''}</td>
+                  <th scope="row"><span className="sello"><Emblema casa={j.casa} /></span>{j.nombre}</th><td className="dominado"><b>{pasos[paso]![j.id]}</b><i style={{ transform: `scaleX(${pasos[paso]![j.id]! / tope})` }} /></td><td>{o.titulo}{listo ? ' (cumplido)' : ''}</td>
                 </tr>
               )
             })}

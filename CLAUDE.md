@@ -2,14 +2,14 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados). Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: 4 (animación y sonido), que termina en un punto de control ✋.** Cerrados: 1, 2 y 3.
+**Hito actual: 4 (animación y sonido) terminado; ✋ punto de control: esperar los comentarios del usuario después de jugar una partida.** Cerrados: 1, 2 y 3. Después sigue el 5 (online).
 
 ## Comandos
 - `npm test` · `npm run cobertura` · `npm run tipos`
 - `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
 - `npm run mapa`: regenera `packages/engine/src/mapa.datos.ts` y las líneas de agua de la web a partir de Natural Earth. Países, fichas y rutas se editan en `packages/engine/scripts/mundo.ts`.
-- `npm run dev -w @vendaval/web`: puerto 5173. `/` es el juego. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por animación) y `/demo-mesa` (`?jugadores=6`, `?completo&viento=pampero`).
-- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 12 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px o si "a fondo" pasa de 3 s.
+- `npm run dev -w @vendaval/web`: puerto 5173. `/` es el juego. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate; `?mas`: tácticas, viento, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?completo&viento=pampero`).
+- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 12 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px o si "a fondo" pasa de 3 s. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
 - `npm run partida -w @vendaval/web`: juega 4 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor.
 
 ## Arquitectura
@@ -42,4 +42,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - El color del país es del continente; el dueño se ve en la ficha (color y emblema) y en el filo interior de la frontera.
 - El mapa va en canvas por baldosas: como SVG, cada zoom congelaba la pantalla medio segundo. Solo se repinta el país que cambia.
 - Las animaciones no deciden nada: muestran eventos. Pase lo que pase, al terminar `mesa` = `estado.territorios`.
+- Las rutas van en un SVG aparte del lienzo: cambian con el viento y no obligan a redibujar el mapa. `clima` es el viento mostrado, que cambia a mitad de la ráfaga.
+- El viento de fondo suena solo si la partida se juega con viento.
+- Con `prefers-reduced-motion`, tácticas y viento se avisan con un cartel quieto.
 - Los controles le dicen al mapa cuánto espacio ocupan con las variables CSS `--libre-*`.

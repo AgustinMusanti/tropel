@@ -45,8 +45,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .mapa:active { cursor: grabbing; }
 .capa { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform var(--pase, 0ms) var(--sale); }
 .capa.moviendo { will-change: transform; }
-.lamina, .realces { position: absolute; inset: 0; }
-.realces { pointer-events: none; }
+.lamina, .realces, .rutas { position: absolute; inset: 0; }
+.realces, .rutas { pointer-events: none; }
+/* Fuera del lienzo: cuando cambia el viento no hay que volver a dibujar el mapa. */
+.rutas path { fill: none; stroke: var(--tinta); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0.1 7.5; stroke-opacity: 0.75; }
+.rutas .cerrada { stroke-opacity: 0.18; }
 .lamina canvas { position: absolute; }
 .mar { position: absolute; inset: 0; overflow: hidden; will-change: transform; background: var(--grano), var(--mar); }
 .oleaje {
@@ -100,6 +103,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* Lo que no se puede elegir se apaga en la ficha; el nombre se sigue leyendo. */
 .chapa { transition: opacity 160ms ease-out; }
 .ajeno .chapa { opacity: 0.7; }
+.marca { position: absolute; left: -9px; top: -13px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #fbf4e0; border: 1.5px solid var(--tinta); color: var(--tinta); }
+.marca .icono { width: 17px; height: 17px; }
+.lejos .marca { display: none; }
 .insignia { position: absolute; left: 40px; top: -21px; width: 26px; height: 26px; fill: currentColor; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; }
 .ficha:focus-visible { outline: none; }
 .ficha:focus-visible .aro-ficha { opacity: 1; transform: none; border-color: var(--lacre); }
@@ -296,6 +302,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .final thead th { font-size: 15px; font-weight: 500; color: var(--tinta-2); }
 .final th, .final td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--papel-3); }
 .final tbody th { font-weight: 800; font-size: 18px; }
+.final td.dominado { width: 34%; }
+.dominado b { display: inline-block; min-width: 1.6em; font-variant-numeric: tabular-nums; }
+.dominado i { display: block; height: 7px; background: var(--casa); border: 1px solid var(--tinta); transform-origin: 0 50%; transition: transform 260ms ease-out; }
 .final th .sello { display: inline-grid; vertical-align: middle; margin-right: 8px; }
 
 /* ---------- Página de prueba ---------- */
@@ -373,7 +382,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .barra-demo .botones { gap: 5px; }
   .barra-demo .boton { min-height: 44px; font-size: 15px; padding-inline: 9px; border-width: 1.500px; }
   .barra-demo .otros .boton { font-size: 14px; padding-inline: 8px; }
-  .barra-demo p { gap: 12px; font-size: 14px; }
+  .barra-demo p { gap: 0 14px; font-size: 14px; flex-wrap: wrap; justify-content: center; }
+  .barra-demo .botones { width: 100%; }
 }
 /* Apaisado y bajo: todo en una sola línea abajo. */
 @media (max-height: 520px) and (orientation: landscape) {

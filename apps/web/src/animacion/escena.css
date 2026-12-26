@@ -97,3 +97,29 @@
 .bono span { font: 700 25px/1 var(--atlas); top: 26px; }
 .naipe-suelto { z-index: 55; }
 .naipe-suelto svg { width: 68px; height: 94px; margin: -47px 0 0 -34px; padding: 14px; color: var(--tinta); background: #fbf4e0; border: 2px solid var(--tinta); border-radius: 7px; box-shadow: var(--sombra); }
+
+/* ---------- Viento, tácticas y final ---------- */
+.racha { z-index: 50; }
+.racha svg { margin: -22px 0 0 -130px; fill: none; stroke: #fffaf0; stroke-width: 5; stroke-linecap: round; }
+.ruta-viva path { fill: none; stroke: #fffaf0; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1 13; }
+.ruta-viva.cierra path { stroke: var(--lacre); }
+.leyenda { z-index: 58; }
+.leyenda span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; font: 700 25px/1.05 var(--atlas); color: var(--tinta); -webkit-text-stroke: 6px #fff7df; paint-order: stroke fill; }
+.leyenda small { display: block; font: 500 15px/1.2 var(--texto); -webkit-text-stroke-width: 5px; }
+.niebla { z-index: 41; }
+.almena { z-index: 34; }
+.almena svg, .barril svg, .ojo svg, .galones svg { position: absolute; transform: translate(-50%, -50%); stroke: var(--tinta); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; fill: #d9c49a; }
+.almena svg { transform: translate(-50%, -100%); }
+.almena .junta { fill: none; stroke-width: 1.8; }
+.barril { z-index: 42; }
+.barril .madera { fill: #9a6a3c; }
+.barril .aro, .barril .mecha { fill: none; }
+.barril .chispa { fill: #f3b52f; stroke-width: 1.8; }
+.ojo, .galones, .sol { z-index: 56; }
+.ojo .blanco { fill: #fbf4e0; }
+.ojo .iris, .galones path { fill: var(--casa); }
+.ojo .pupila { fill: var(--tinta); }
+.sol { z-index: 33; }
+.sol svg { position: absolute; left: -90px; top: -90px; fill: #fff3c4; stroke: var(--tinta-2); stroke-width: 2; stroke-linejoin: round; }
+.tinte path { fill: var(--casa); fill-opacity: 0.55; }
+.tinte.fijo { position: absolute; inset: 0; pointer-events: none; }

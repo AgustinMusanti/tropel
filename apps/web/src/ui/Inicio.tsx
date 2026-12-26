@@ -91,7 +91,7 @@ function Fondo(): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current!
-    new Lamina(el, 1.5).poner({}, [])
+    new Lamina(el, 1.5).poner({})
     const medir = (): void => { el.style.transform = `translate(-50%, -50%) scale(${Math.max(innerWidth / MAPA.ancho, innerHeight / MAPA.alto) * 1.06})` }
     medir()
     addEventListener('resize', medir)

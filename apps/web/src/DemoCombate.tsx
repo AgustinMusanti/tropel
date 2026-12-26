@@ -1,6 +1,6 @@
 /** Página de prueba `/demo-combate`: cada botón arma una mesa, busca una tirada con ese final y la muestra. */
 import {
-  aplicar, crearMazo, crearPartida, IDS, NEUTRAL, region, type Accion, type Estado, type Evento,
+  aplicar, crearMazo, crearPartida, IDS, NEUTRAL, region, type Accion, type Estado, type Evento, type Tactica, type Viento,
 } from '@vendaval/engine'
 import type { ReactNode } from 'react'
 import { NOMBRES, ORDEN } from './nombres.ts'
@@ -45,7 +45,29 @@ const OTROS: Caso[] = [
     estado: () => { const e = mesa({}); e.fase = 'refuerzos'; e.jugadores[0]!.mano = crearMazo().slice(0, 3); e.mazo = e.mazo.filter((c) => c.id > 2); return e },
   },
 ]
-export const CASOS: readonly Caso[] = [...COMBATES, ...OTROS]
+const tactica = (nombre: string, id: Tactica, mas: Partial<Extract<Accion, { tipo: 'jugar_tactica' }>> = {}): Caso => {
+  const carta = crearMazo().find((c) => c.tactica === id)!
+  return {
+    nombre, accion: { tipo: 'jugar_tactica', jugador: 0, carta: carta.id, ...mas },
+    estado: () => { const e = mesa({ francia: [0, 4], espana: [1, 5], brasil: [0, 3], nigeria: [1, 3] }); e.opciones.tacticas = true; if (id === 'paso_secreto') Object.assign(e, { viento: 'sudestada', opciones: { ...e.opciones, viento: true } }); e.jugadores[0]!.mano = [carta]; e.mazo = e.mazo.filter((c) => c.id !== carta.id); return e },
+  }
+}
+const cambio = (nombre: string, de: Viento, a: Viento): Caso => ({
+  nombre, accion: { tipo: 'terminar_turno', jugador: 2 },
+  estado: () => { const e = mesa({}); e.puesto = 2; e.ronda = 3; e.opciones.viento = true; e.viento = de; e.pronostico = a; return e },
+})
+const TACTICAS: Caso[] = [
+  tactica('Niebla', 'niebla', { territorio: 'francia' }), tactica('Muralla', 'muralla', { territorio: 'francia' }), tactica('Leva', 'leva', { territorio: 'francia' }), tactica('Sabotaje', 'sabotaje', { territorio: 'espana' }),
+  tactica('Paso secreto', 'paso_secreto', { ruta: 'brasil-nigeria' }), tactica('Doble marcha', 'doble_marcha'), tactica('Moral alta', 'moral_alta'), tactica('Espía', 'espia', { rival: 1 }),
+]
+const MOMENTOS: Caso[] = [
+  cambio('Llega el Pampero', 'sudestada', 'pampero'), cambio('Llega la Sudestada', 'pampero', 'sudestada'), cambio('Viento de popa', 'vendaval', 'popa'), cambio('Vendaval', 'calma', 'vendaval'), cambio('Calma', 'vendaval', 'calma'),
+  {
+    nombre: 'Cae un comandante', accion: atacar('francia', 'espana', 'a_fondo'), vale: (ev) => conquista(ev),
+    estado: () => { const e = mesa({ francia: [0, 7], espana: [1, 1] }); e.opciones.comandante = true; e.jugadores[1]!.comandante.territorio = 'espana'; return e },
+  },
+  { nombre: 'Victoria', accion: { tipo: 'terminar_turno', jugador: 0 }, estado: () => mesa(Object.fromEntries(IDS.slice(0, 26).map((id, i) => [id, [0, 1 + (i % 4)]]))) },
+]
 
 let vez = 0
 /** El resultado lo decide el motor: se prueban semillas hasta que una da el final pedido. */
@@ -65,13 +87,15 @@ function mostrarCaso(c: Caso): void {
 
 export function BarraDemo(): ReactNode {
   const animando = usarJuego((j) => j.animando), duracion = usarJuego((j) => j.duracion), velocidad = usarJuego((j) => j.velocidad)
+  const mas = new URLSearchParams(location.search).has('mas'), [arriba, abajo] = mas ? [TACTICAS, MOMENTOS] : [COMBATES, OTROS]
   return (
     <section className="papel barra-demo" aria-label="Prueba de combates">
-      <div className="botones">{COMBATES.map((c) => <button key={c.nombre} type="button" className="boton principal" onClick={() => mostrarCaso(c)}>{c.nombre}</button>)}</div>
-      <div className="botones otros">{OTROS.map((c) => <button key={c.nombre} type="button" className="boton" onClick={() => mostrarCaso(c)}>{c.nombre}</button>)}</div>
+      <div className="botones">{arriba.map((c) => <button key={c.nombre} type="button" className="boton principal" onClick={() => mostrarCaso(c)}>{c.nombre}</button>)}</div>
+      <div className="botones otros">{abajo.map((c) => <button key={c.nombre} type="button" className="boton" onClick={() => mostrarCaso(c)}>{c.nombre}</button>)}</div>
       <p>
         <label>Velocidad <select value={velocidad} onChange={(ev) => cambiarVelocidad(ev.target.value as Velocidad)}><option value="normal">Normal</option><option value="rapida">Rápida</option><option value="instantanea">Instantánea</option></select></label>
         <span>{animando ? 'Tocá para saltear.' : duracion ? `Duró ${(duracion / 1000).toFixed(1).replace('.', ',')} s.` : 'Elegí una prueba.'}</span>
+        <a href={mas ? '/demo-combate' : '/demo-combate?mas'}>{mas ? 'Combates' : 'Tácticas y viento'}</a>
         <a href="/">Ir al inicio</a>
       </p>
     </section>

@@ -1,4 +1,4 @@
-import { NEUTRAL, nombre, NOMBRE_VIENTO, region, type Evento, type Vista } from '@vendaval/engine'
+import { INFO_TACTICA, NEUTRAL, nombre, NOMBRE_VIENTO, region, type Evento, type Vista } from '@vendaval/engine'
 
 /** El registro de partida: una línea por hecho. */
 export function relatar(eventos: readonly Evento[], v: Vista): string[] {
@@ -24,6 +24,7 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
         break
       case 'comandante_cae': lineas.push(`Cayó el comandante de ${quien(e.jugador)} en ${nombre(e.territorio)}.`); break
       case 'region_completada': lineas.push(`${quien(e.jugador)} completó ${region(e.region).nombre}.`); break
+      case 'tactica_jugada': lineas.push(e.rival !== undefined ? `${quien(e.jugador)} espió la mano de ${quien(e.rival)}.` : `${quien(e.jugador)} jugó ${INFO_TACTICA[e.tactica].nombre}${e.territorio ? ` en ${nombre(e.territorio)}` : ''}.`); break
       case 'cartas_canjeadas': lineas.push(`${quien(e.jugador)} canjeó tres cartas por ${e.tropas} tropas.`); break
       case 'jugador_eliminado': lineas.push(`${quien(e.jugador)} se quedó sin países. Buen provecho, ${quien(e.por)}.`); break
       case 'partida_terminada': lineas.push(`Ganó ${quien(e.ganador)}.`); break

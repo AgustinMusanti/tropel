@@ -48,3 +48,20 @@ ${PUNTOS[Math.min(6, Math.max(1, n))]!.map(([x, y]) => `<circle cx="${x}" cy="${
 
 export const polvo = `
 <svg viewBox="-30 -24 60 48" width="60" height="48" aria-hidden="true"><path d="M-22 8c-7-2-6-12 2-12 0-9 12-12 16-5 4-8 17-6 17 3 9-1 11 11 3 13 1 7-10 10-14 4-5 7-17 6-18-1-3 1-5 0-6-2z"/><path class="rulo" d="M-14 4c1-5 8-5 8 0M4 2c1-6 9-5 9 1"/></svg>`
+
+/** Una racha de viento, dibujada de izquierda a derecha. */
+export const racha = `
+<svg viewBox="0 0 260 44" width="260" height="44" aria-hidden="true"><path d="M2 27C62 9 118 36 188 20c26-6 43 3 34 12-7 7-19 1-14-7"/><path d="M52 40c40-8 62 3 98-3"/></svg>`
+export const almena = `
+<svg viewBox="0 0 96 48" width="96" height="48" aria-hidden="true"><path d="M3 46V7h15v11h12V7h15v11h12V7h15v11h6V7h15v39z"/><path class="junta" d="M3 31h90M26 18v13M62 18v13M44 31v15M78 31v15M14 31v15"/></svg>`
+export const barril = `
+<svg viewBox="0 0 48 62" width="48" height="62" aria-hidden="true"><path class="mecha" d="M24 17c0-9 9-6 9-14"/><path class="madera" d="M9 18c10-4 20-4 30 0 4 13 4 26 0 39-10 4-20 4-30 0-4-13-4-26 0-39z"/><path class="aro" d="M6 29c12 4 24 4 36 0M6 46c12 4 24 4 36 0"/><path class="chispa" d="M33-6l2.500 6 6 1-5 4 1.500 6-5-3.500-5 3.500 1.500-6-5-4 6-1z"/></svg>`
+export const ojo = `
+<svg viewBox="0 0 120 72" width="120" height="72" aria-hidden="true"><path class="blanco" d="M4 36C32 2 88 2 116 36 88 70 32 70 4 36z"/><circle class="iris" cx="60" cy="36" r="19"/><circle class="pupila" cx="60" cy="36" r="8"/></svg>`
+export const galones = `
+<svg viewBox="0 0 150 90" width="150" height="90" aria-hidden="true"><path d="M8 6h28l34 39-34 39H8l34-39zM78 6h28l34 39-34 39H78l34-39z"/></svg>`
+export const sol = `
+<svg viewBox="-90 -90 180 180" width="180" height="180" aria-hidden="true"><path d="${Array.from({ length: 12 }, (_, i) => {
+  const p = (r: number, g: number): string => `${(r * Math.cos(g)).toFixed(1)} ${(r * Math.sin(g)).toFixed(1)}`, g = (i * Math.PI) / 6
+  return `M${p(44, g - 0.12)}L${p(i % 2 ? 72 : 88, g)}L${p(44, g + 0.12)}z`
+}).join('')}"/></svg>`

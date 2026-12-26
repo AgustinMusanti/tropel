@@ -22,15 +22,15 @@ const Rotulos = memo(function Rotulos(): ReactNode {
     </div>
   )
 })
-const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel }: {
-  i: number; tropas: number; casa: string | null; jugador: string; comandante: string | null; papel: string
+const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel, marca }: {
+  i: number; tropas: number; casa: string | null; jugador: string; comandante: string | null; papel: string; marca: 'niebla' | 'muralla' | null
 }): ReactNode {
   const t = MAPA.territorios[i]!
   const c = casa ? CASAS[casa as keyof typeof CASAS] : { color: PAPEL, sobre: TINTA }
   return (
     <button
       type="button" className={`ficha ${casa ? '' : 'neutral'} ${papel}`} style={{ left: t.ficha[0], top: t.ficha[1], '--casa': c.color, '--sobre': c.sobre } as CSSProperties}
-      aria-label={`${t.nombre}, ${jugador}, ${tropas} ${tropas === 1 ? 'tropa' : 'tropas'}`} onClick={(ev) => { ev.stopPropagation(); tocarSiFueToque(t.id) }}
+      aria-label={`${t.nombre}, ${jugador}, ${tropas} ${tropas === 1 ? 'tropa' : 'tropas'}${marca ? `, con ${marca}` : ''}`} onClick={(ev) => { ev.stopPropagation(); tocarSiFueToque(t.id) }}
     >
       <span className="aro-ficha" />
       <span className="chapa" id={`ficha-${t.id}`}>
@@ -38,6 +38,7 @@ const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel 
         <b>{tropas}</b>
       </span>
       {comandante && <svg className="insignia" viewBox="0 0 24 24" style={{ color: comandante }} aria-hidden="true"><path d="M6 23V2l14 5-14 6" /></svg>}
+      {marca && <span className="marca"><Icono de={marca} /></span>}
       <span className="nombre">{t.nombre}</span>
     </button>
   )
@@ -63,6 +64,8 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
     camara = c
     conectarEscenario(new Escenario({
       camara: c, capa: escena.current!, aplicar: aplicarAMesa, baja: bajaEnMesa,
+      cerradas: () => { const { estado, clima } = usarJuego.getState(); return MAPA.rutas.filter((r) => !rutaAbierta({ ...estado, ...clima }, r, -1)).map((r) => r.id) },
+      deJugador: (j) => { const { mesa } = usarJuego.getState(); return MAPA.territorios.filter((t) => mesa[t.id]!.dueno === j).map((t) => t.id) },
       casaDe: (j) => usarJuego.getState().estado.jugadores[j]?.casa ?? null,
     }))
     const acomodar = (): void => {
@@ -82,8 +85,8 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
     lamina.current.poner(Object.fromEntries(MAPA.territorios.map(({ id }) => {
       const d = vista.territorios[id]!.dueno
       return [id, d === NEUTRAL ? null : CASAS[vista.jugadores[d]!.casa].color]
-    })), cerradas)
-  }, [vista.territorios, cerradas.join()])
+    })))
+  }, [vista.territorios])
 
   const eligiendo = desde !== null || objetivos.length > 0
   const papel = (id: string): string => (!eligiendo ? '' : id === desde ? 'origen' : id === hacia ? 'destino' : objetivos.includes(id) ? 'posible' : 'ajeno')
@@ -93,10 +96,18 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
       <div className="capa" ref={capa} style={{ width: MAPA.ancho, height: MAPA.alto }}>
         <div className="mar"><div className="oleaje" /></div>
         <div className="lamina" ref={papelMapa} />
+        <svg className="rutas" width={MAPA.ancho} height={MAPA.alto} viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} aria-hidden="true">
+          {MAPA.rutas.map((r) => <path key={r.id} d={r.path} className={cerradas.includes(r.id) ? 'cerrada' : ''} />)}
+        </svg>
         {eligiendo && (
           <svg className="realces" width={MAPA.ancho} height={MAPA.alto} viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} aria-hidden="true">
             {MAPA.rutas.map((r) => desde && hacia && r.entre.includes(desde) && r.entre.includes(hacia) && <path key={r.id} d={r.path} className="ruta-elegida" />)}
             {MAPA.territorios.filter((t) => papel(t.id) !== 'ajeno').map((t) => <path key={t.id} d={t.path} className={`realce ${papel(t.id)}`} />)}
+          </svg>
+        )}
+        {vista.fase === 'fin' && !animando && (
+          <svg className="tinte fijo" width={MAPA.ancho} height={MAPA.alto} viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} aria-hidden="true" style={{ '--casa': CASAS[vista.jugadores[vista.resultado!.ganador]!.casa].color } as CSSProperties}>
+            {MAPA.territorios.filter((t) => vista.territorios[t.id]!.dueno === vista.resultado!.ganador).map((t) => <path key={t.id} d={t.path} />)}
           </svg>
         )}
         <Rotulos />
@@ -104,7 +115,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
         <div className="fichas" role="group" aria-label="Países">
           {MAPA.territorios.map((t, i) => {
             const s = vista.territorios[t.id]!, j = s.dueno === NEUTRAL ? null : vista.jugadores[s.dueno]!
-            return <Ficha key={t.id} i={i} tropas={s.tropas} casa={j?.casa ?? null} jugador={j?.nombre ?? 'neutral'} comandante={comandantes.get(t.id) ?? null} papel={papel(t.id)} />
+            return <Ficha key={t.id} i={i} tropas={s.tropas} casa={j?.casa ?? null} jugador={j?.nombre ?? 'neutral'} comandante={comandantes.get(t.id) ?? null} papel={papel(t.id)} marca={s.niebla ? 'niebla' : s.muralla ? 'muralla' : null} />
           })}
         </div>
         <div className="escena" ref={escena} aria-hidden="true" />
