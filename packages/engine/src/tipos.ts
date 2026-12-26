@@ -1,17 +1,18 @@
 export type Eje = 'NS' | 'EO'
 export type Viento = 'calma' | 'sudestada' | 'pampero' | 'popa' | 'vendaval'
-export type Simbolo = 'faro' | 'ancla' | 'brujula' | 'comodin'
+export type Simbolo = 'faro' | 'ancla' | 'brujula'
 export type Tactica =
   | 'niebla' | 'paso_secreto' | 'leva' | 'doble_marcha' | 'sabotaje' | 'espia' | 'moral_alta' | 'muralla'
 export type Casa = 'petrel' | 'anzuelo' | 'nacar' | 'brasa' | 'junco' | 'nudo'
 export type Control = 'humano' | 'tranquilo' | 'picante'
-/** `eleccion`: se reparten los países de a uno. `ubicacion`: las tropas extra, en dos vueltas. */
-export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupar' | 'descarte' | 'fin'
+/** `eleccion`: se reparten los países de a uno. `ubicacion`: las tropas extra, en dos vueltas. `carta`: después de conquistar, se levanta una antes de pasar el turno. */
+export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupar' | 'carta' | 'fin'
 
 /** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
 
-export interface Carta { id: number; tactica: Tactica; simbolo: Simbolo }
+/** `usada`: ya dio sus tropas de país. Se borra cuando la carta vuelve al mazo. */
+export interface Carta { id: number; pais: string; simbolo: Simbolo; tactica: Tactica; usada: boolean }
 
 export interface Territorio {
   dueno: number
@@ -70,6 +71,8 @@ export interface Turno {
   relanceUsado: boolean
   combate: Combate | null
   pendiente: Pendiente | null
+  /** Cartas levantadas al cerrar este turno. Privado del jugador activo. */
+  levantadas: number[]
   /** Privado del jugador activo. */
   espia: { rival: number; mano: Carta[] } | null
 }
@@ -154,7 +157,9 @@ export type Accion =
   | { tipo: 'terminar_ataque'; jugador: number }
   | { tipo: 'reagrupar'; jugador: number; desde: string; hacia: string; tropas: number; comandante: boolean }
   | { tipo: 'terminar_turno'; jugador: number }
-  | { tipo: 'descartar'; jugador: number; carta: number }
+  | { tipo: 'levantar_carta'; jugador: number }
+  /** Suma tropas en el país de la carta, que sigue en la mano. */
+  | { tipo: 'usar_bono'; jugador: number; carta: number }
   | { tipo: 'deshacer'; jugador: number }
 
 export type Evento =
@@ -170,7 +175,7 @@ export type Evento =
   | { tipo: 'viento_cambio'; ronda: number; viento: Viento; pronostico: Viento }
   | { tipo: 'turno_iniciado'; jugador: number; ronda: number; base: number; bonos: { region: string; tropas: number }[] }
   | { tipo: 'fase_cambio'; jugador: number; fase: Fase }
-  | { tipo: 'cartas_canjeadas'; jugador: number; cartas: Carta[]; tropas: number }
+  | { tipo: 'canje_realizado'; jugador: number; cartas: Carta[]; tropas: number }
   | {
       tipo: 'tactica_jugada'; jugador: number; tactica: Tactica
       territorio?: string; ruta?: string; rival?: number; tropas?: number
@@ -190,7 +195,7 @@ export type Evento =
   | { tipo: 'region_completada'; jugador: number; region: string }
   | { tipo: 'jugador_eliminado'; jugador: number; por: number; cartas: number }
   | { tipo: 'tropas_movidas'; jugador: number; desde: string; hacia: string; tropas: number; comandante: boolean; motivo: 'ocupar' | 'reagrupar' }
-  | { tipo: 'carta_robada'; jugador: number; carta: Carta | null }
-  | { tipo: 'carta_descartada'; jugador: number; carta: Carta }
+  | { tipo: 'carta_levantada'; jugador: number; carta: Carta | null }
+  | { tipo: 'bono_pais_usado'; jugador: number; carta: Carta; territorio: string; tropas: number }
   | { tipo: 'deshecho'; jugador: number; inversa: Inversa }
   | { tipo: 'partida_terminada'; ganador: number; motivo: MotivoVictoria; objetivo: string | null }

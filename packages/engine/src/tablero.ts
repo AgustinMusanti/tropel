@@ -1,7 +1,7 @@
 /** Consultas sobre lo que está a la vista. Sirven igual para el estado completo y para una vista. */
 import { CONFIG } from './config.ts'
 import { IDS, MAPA, existe, nombre, otraPunta, region, ruta, rutasDesde, territorio, type RutaMapa } from './mapa.ts'
-import { NEUTRAL, type Tablero } from './tipos.ts'
+import { NEUTRAL, type Carta, type Tablero } from './tipos.ts'
 import { NOMBRE_VIENTO, vientoAbre } from './viento.ts'
 
 export const jugadorActivo = (t: Tablero): number => t.orden[t.puesto]!
@@ -103,3 +103,14 @@ export function motivoNoElegir(t: Tablero, j: number, id: string): string | null
 }
 export const elegibles = (t: Tablero, j: number): string[] => IDS.filter((id) => motivoNoElegir(t, j, id) === null)
 export const cupoDe = (t: Tablero): number => CONFIG.preparacion[t.jugadores.length]!.territorios
+
+/** Por qué esa carta no da hoy sus tropas de país. null si las da. */
+export function motivoNoBono(t: Tablero, j: number, c: Carta): string | null {
+  if (c.usada) return `${nombre(c.pais)} ya te dio sus tropas. Todavía sirve para canjear.`
+  if (t.fase !== 'refuerzos' && t.fase !== 'carta') return 'Las tropas de país se suman al levantar la carta o en tus refuerzos.'
+  if (t.fase === 'carta' && !t.turno.levantadas.includes(c.id)) return 'Ahora solo podés usar la carta que levantaste.'
+  if (t.territorios[c.pais]!.dueno !== j) return `${nombre(c.pais)} no es tuyo.`
+  return null
+}
+/** Mano llena al empezar el turno: hay que canjear antes que nada. */
+export const debeCanjear = (t: Tablero, cartas: number): boolean => t.fase === 'refuerzos' && cartas >= CONFIG.manoMaxima

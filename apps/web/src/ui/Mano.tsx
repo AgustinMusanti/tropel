@@ -1,15 +1,8 @@
-import { CONFIG, INFO_TACTICA, avanceObjetivo, objetivo, textoCondicion, type Carta, type Vista } from '@vendaval/engine'
+import { avanceObjetivo, objetivo, textoCondicion, type Vista } from '@vendaval/engine'
 import { useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
 import { comparten, turnoDe } from '../juego.ts'
-
-const SIMBOLO = { faro: 'Faro', ancla: 'Ancla', brujula: 'Brújula', comodin: 'Comodín' } as const
-
-export function CaraNaipe({ carta, tacticas }: { carta: Carta; tacticas: boolean }): ReactNode {
-  if (!tacticas) return <><Icono de={carta.simbolo} className="figura" /><strong>{SIMBOLO[carta.simbolo]}</strong></>
-  const t = INFO_TACTICA[carta.tactica]
-  return <><span className="simbolo" title={SIMBOLO[carta.simbolo]}><Icono de={carta.simbolo} /></span><Icono de={carta.tactica} className="figura" /><strong>{t.nombre}</strong><span>{t.texto}</span></>
-}
+import { CaraNaipe, claseNaipe } from './Naipe.tsx'
 
 /** Cartas y objetivo. Si el dispositivo se comparte, se ven solo mientras se mantiene apretado. */
 export function Secretos({ vista, alUsarCartas }: { vista: Vista; alUsarCartas: () => void }): ReactNode {
@@ -18,7 +11,7 @@ export function Secretos({ vista, alUsarCartas }: { vista: Vista; alUsarCartas: 
   if (!j?.mano || !j.objetivo) return null
   const o = objetivo(j.objetivo, vista.jugadores.length), sostener = comparten(vista), tacticas = vista.opciones.tacticas
   const usar = turnoDe(vista) === j.id && j.mano.length > 0 && !vista.turno.pendiente
-    && ((tacticas && vista.fase !== 'eleccion' && vista.fase !== 'ubicacion' && vista.fase !== 'fin') || (vista.fase === 'descarte' && j.mano.length > CONFIG.manoMaxima))
+    && (vista.fase === 'refuerzos' || vista.fase === 'carta' || (tacticas && (vista.fase === 'ataque' || vista.fase === 'reagrupar')))
   const reparto = vista.fase === 'eleccion'
   const tecla = (abre: boolean) => (ev: React.KeyboardEvent) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) setVer(abre) } }
   const gestos = sostener ? {
@@ -39,8 +32,8 @@ export function Secretos({ vista, alUsarCartas }: { vista: Vista; alUsarCartas: 
               })}
             </ul>
           </div>
-          {j.mano.length > 0 && <ul className={`mano ${tacticas ? 'con-tacticas' : ''}`}>{j.mano.map((c) => <li key={c.id} className={`naipe ${tacticas ? '' : 'simple'}`}><CaraNaipe carta={c} tacticas={tacticas} /></li>)}</ul>}
-          {!reparto && <p className="aclaracion">{j.mano.length === 0 ? 'Todavía no tenés cartas: robás una por turno si conquistás.' : 'Tres iguales o tres distintas se canjean por tropas.'}{!sostener && ' Tocá acá para tapar.'}</p>}
+          {j.mano.length > 0 && <ul className={`mano ${tacticas ? 'con-tacticas' : ''}`}>{j.mano.map((c) => <li key={c.id} className={claseNaipe(c, vista)}><CaraNaipe carta={c} vista={vista} /></li>)}</ul>}
+          {!reparto && <p className="aclaracion">{j.mano.length === 0 ? 'Todavía no tenés cartas: levantás una al terminar un turno en el que conquistes.' : 'Tres iguales o tres distintas se canjean por tropas. Si el país es tuyo, la carta le suma 3 una vez.'}{!sostener && ' Tocá acá para tapar.'}</p>}
         </div>
       )}
       <button type="button" className="boton espiar" aria-pressed={ver} {...gestos}>

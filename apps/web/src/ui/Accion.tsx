@@ -1,12 +1,12 @@
 import {
-  condicionesDe, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Fase, type Vista,
+  CONFIG, condicionesDe, debeCanjear, motivoNoBono, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Fase, type Vista,
 } from '@vendaval/engine'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Emblema } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
-import { elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
+import { comparten, elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
 
-const FASES: [Fase, string][] = [['refuerzos', 'Refuerzos'], ['ataque', 'Ataque'], ['reagrupar', 'Reagrupar']]
+const FASES: [Fase, string][] = [['refuerzos', 'Refuerzos'], ['ataque', 'Ataque'], ['reagrupar', 'Reagrupar'], ['carta', 'Carta']]
 const cuantas = (n: number): string => `${n} ${n === 1 ? 'tropa' : 'tropas'}`
 
 function Fases({ fase }: { fase: Fase }): ReactNode {
@@ -15,7 +15,7 @@ function Fases({ fase }: { fase: Fase }): ReactNode {
   const i = FASES.findIndex(([f]) => f === fase)
   return (
     <ol className="fases" aria-label="Fases del turno">
-      {FASES.map(([f, n], k) => <li key={f} className={k === i ? 'actual' : k < i ? 'hecha' : ''} aria-current={k === i ? 'step' : undefined}>{n}</li>)}
+      {FASES.filter(([f]) => f !== 'carta' || fase === 'carta').map(([f, n], k) => <li key={f} className={k === i ? 'actual' : k < i ? 'hecha' : ''} aria-current={k === i ? 'step' : undefined}>{n}</li>)}
     </ol>
   )
 }
@@ -31,14 +31,14 @@ function Cantidad({ texto, valor, min, max, alCambiar }: { texto: string; valor:
 }
 
 /** El único panel de jugada: dice qué toca hacer y tiene los botones para hacerlo. */
-export function PanelAccion({ vista, desde, hacia, modo }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null }): ReactNode {
+export function PanelAccion({ vista, desde, hacia, modo, alCanjear }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null; alCanjear: (trio: number[]) => void }): ReactNode {
   const animando = usarJuego((j) => j.animando), aviso = usarJuego((j) => j.aviso)
   const quien = vista.jugadores[turnoDe(vista)]!, mio = vista.yo === quien.id
   return (
     <section className="papel panel-accion" aria-label={mio ? 'Tu jugada' : `Juega ${quien.nombre}`} data-animando={animando}>
       <Fases fase={vista.fase} />
       {vista.fase === 'eleccion' ? <Eleccion vista={vista} /> : mio
-        ? <Contenido key={`${vista.fase}${desde}${hacia}${vista.turno.pendiente?.tipo}${modo?.tipo}`} vista={vista} desde={desde} hacia={hacia} modo={modo} />
+        ? <Contenido key={`${vista.fase}${desde}${hacia}${vista.turno.pendiente?.tipo}${modo?.tipo}`} vista={vista} desde={desde} hacia={hacia} modo={modo} alCanjear={alCanjear} />
         : <div className="jugada"><p className="indicacion">Juega <strong>{quien.nombre}</strong>. <span className="detalle">Tocá el mapa para apurar.</span></p></div>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
       {animando && mio && vista.fase !== 'eleccion' && <button type="button" className="tapa" onClick={saltear}><span>Saltear</span></button>}
@@ -60,7 +60,7 @@ function Eleccion({ vista: v }: { vista: Vista }): ReactNode {
   )
 }
 
-function Contenido({ vista: v, desde, hacia, modo }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null }): ReactNode {
+function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null; alCanjear: (trio: number[]) => void }): ReactNode {
   const yo = turnoDe(v), j = v.jugadores[yo]!, p = v.turno.pendiente
   const maximo = p?.tipo === 'ocupar' ? p.maximo : desde ? Math.max(1, v.territorios[desde]!.tropas - 1) : 1
   const alInicio = p?.tipo === 'ocupar' || v.fase === 'reagrupar' ? maximo : 1
@@ -106,15 +106,37 @@ function Contenido({ vista: v, desde, hacia, modo }: { vista: Vista; desde: stri
       </div>
     )
   }
-  if (v.fase === 'refuerzos' || v.fase === 'descarte') {
-    const trio = mejorTrio(v), valor = trio ? valorCanje(j.mano!.filter((c) => trio.includes(c.id)), v.canjes) : null
+  if (v.fase === 'refuerzos') {
+    const trio = mejorTrio(v), valor = trio ? valorCanje(j.mano!.filter((c) => trio.includes(c.id)), v.canjes) : null, obligado = debeCanjear(v, j.cantidadCartas)
     return (
       <div className="jugada">
-        <p className="indicacion">{j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> Tocá un país tuyo por cada una.</> : v.fase === 'descarte' ? 'Tenés 6 cartas: canjeá tres para seguir.' : <>Listo, {j.nombre}. Ya podés atacar.</>}</p>
+        <p className="indicacion">{obligado ? <><strong>Tenés {CONFIG.manoMaxima} cartas.</strong> Canjeá tres para empezar el turno.</> : j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> Tocá un país tuyo por cada una.</> : <>Listo, {j.nombre}. Ya podés atacar.</>}</p>
         <div className="botones">
-          {v.fase === 'refuerzos' && boton('Pasar al ataque', () => void jugar({ tipo: 'terminar_refuerzos', jugador: yo }), 'principal', j.porUbicar > 0)}
-          {trio && boton(`Canjear 3 cartas (+${valor})`, () => void jugar({ tipo: 'canjear', jugador: yo, cartas: trio }), v.fase === 'descarte' ? 'principal' : '')}
+          {!obligado && boton('Pasar al ataque', () => void jugar({ tipo: 'terminar_refuerzos', jugador: yo }), 'principal', j.porUbicar > 0)}
+          {trio && boton(`Canjear por ${valor} tropas`, () => alCanjear(trio), obligado ? 'principal' : '')}
           {deshacer}{mover}
+        </div>
+      </div>
+    )
+  }
+  if (v.fase === 'carta') {
+    const nueva = j.mano!.find((c) => v.turno.levantadas.includes(c.id))
+    if (!nueva) {
+      return (
+        <div className="jugada levantar">
+          <p className="indicacion"><strong>Conquistaste: te toca una carta.</strong> <span className="detalle">Tocá el mazo.</span></p>
+          <button type="button" className="mazo" aria-label="Levantar una carta" onClick={() => void jugar({ tipo: 'levantar_carta', jugador: yo })}><Rosa /></button>
+        </div>
+      )
+    }
+    // Si el dispositivo se comparte, el botón no puede delatar qué país salió: se usa desde "Usar cartas".
+    const sostener = comparten(v)
+    return (
+      <div className="jugada">
+        <p className="indicacion">{sostener ? <><strong>Carta nueva.</strong> <span className="detalle">Mirala manteniendo apretado. Si el país es tuyo, te da {CONFIG.bonoPais} tropas.</span></> : <>Levantaste <strong>{nombre(nueva.pais)}</strong>.</>}</p>
+        <div className="botones">
+          {!sostener && motivoNoBono(v, yo, nueva) === null && boton(`+${CONFIG.bonoPais} en ${nombre(nueva.pais)}`, () => void jugar({ tipo: 'usar_bono', jugador: yo, carta: nueva.id }), 'principal')}
+          {boton('Terminar turno', () => void jugar({ tipo: 'terminar_turno', jugador: yo }), !sostener && motivoNoBono(v, yo, nueva) === null ? '' : 'principal')}
         </div>
       </div>
     )
@@ -167,3 +189,6 @@ function Ataque({ v, desde, hacia, queda, maximo, alFrenar }: { v: Vista; desde:
     </>
   )
 }
+
+/** El dorso de las cartas: la rosa de los vientos del atlas. */
+const Rosa = (): ReactNode => <svg viewBox="0 0 40 56" aria-hidden="true"><use href="#dorso" /></svg>

@@ -1,4 +1,5 @@
 import { CONFIG } from './config.ts'
+import { MAPA } from './mapa.ts'
 import type { Carta, Simbolo, Tactica } from './tipos.ts'
 
 export const TACTICAS: readonly Tactica[] = [
@@ -15,23 +16,20 @@ export const INFO_TACTICA: Record<Tactica, { nombre: string; texto: string }> = 
   muralla: { nombre: 'Muralla', texto: 'Un territorio tuyo suma 1 dado de defensa hasta tu próximo turno.' },
 }
 
-/** 8 tácticas × 5 copias; los símbolos van rotando para que ninguna táctica quede atada a uno solo. */
+/** Una carta por país. Los símbolos rotan de continente en continente: quedan 12 de cada uno y parejos en todos. */
 export function crearMazo(): Carta[] {
   const simbolos: Simbolo[] = ['faro', 'ancla', 'brujula']
-  return Array.from({ length: 40 }, (_, id) => ({
-    id,
-    tactica: TACTICAS[id % 8]!,
-    simbolo: id === 39 ? 'comodin' : simbolos[id % 3]!,
+  return MAPA.regiones.flatMap((r) => r.territorios).map((pais, id) => ({
+    id, pais, simbolo: simbolos[id % 3]!, tactica: TACTICAS[id % 8]!, usada: false,
   }))
 }
 
-/** Tropas que da un trío, o null si las cartas no combinan. El comodín vale por cualquier símbolo. */
+/** Tropas que da un trío, o null si las cartas no combinan. */
 export function valorCanje(cartas: readonly Carta[], canjesHechos: number): number | null {
   if (cartas.length !== 3 || new Set(cartas.map((c) => c.id)).size !== 3) return null
-  const comunes = cartas.filter((c) => c.simbolo !== 'comodin').map((c) => c.simbolo)
-  const tipos = new Set(comunes).size
+  const tipos = new Set(cartas.map((c) => c.simbolo)).size
   const { iguales, distintas, incremento, tope } = CONFIG.canje
-  const base = tipos === comunes.length ? distintas : tipos === 1 ? iguales : null
+  const base = tipos === 3 ? distintas : tipos === 1 ? iguales : null
   return base === null ? null : Math.min(tope, base + incremento * canjesHechos)
 }
 

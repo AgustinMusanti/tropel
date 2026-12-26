@@ -8,7 +8,7 @@ import { CONFIG } from './config.ts'
 import { otraPunta, region, rutasDesde, territorio } from './mapa.ts'
 import { avanceObjetivo, objetivo, progreso, type Objetivo } from './objetivos.ts'
 import {
-  alcanzables, cadenaPropia, cuantosTiene, elegibles, motivoNoSabotear, objetivosDeAtaque, rutaAbierta, territoriosDe,
+  alcanzables, cadenaPropia, cuantosTiene, debeCanjear, elegibles, motivoNoBono, motivoNoSabotear, objetivosDeAtaque, rutaAbierta, territoriosDe,
 } from './tablero.ts'
 import type { Accion, Carta, Tactica, Vista } from './tipos.ts'
 
@@ -94,16 +94,16 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
     return { tipo: 'ocupar', jugador: yo, tropas: n, comandante: n > p.maximo / 2 }
   }
 
-  if (v.fase === 'descarte') {
-    if (j.porUbicar) return reforzar(m, j.porUbicar)
-    const trio = mejorCanje(mano, v.canjes)
-    if (trio) return { tipo: 'canjear', jugador: yo, cartas: trio.map((c) => c.id) }
-    return { tipo: 'descartar', jugador: yo, carta: mano[0]!.id }
+  const bono = mano.find((c) => motivoNoBono(v, yo, c) === null)
+  if (v.fase === 'carta') {
+    if (bono) return { tipo: 'usar_bono', jugador: yo, carta: bono.id }
+    return v.turno.levantadas.length ? { tipo: 'terminar_turno', jugador: yo } : { tipo: 'levantar_carta', jugador: yo }
   }
 
   if (v.fase === 'refuerzos') {
+    if (bono) return { tipo: 'usar_bono', jugador: yo, carta: bono.id }
     const trio = mejorCanje(mano, v.canjes)
-    if (trio && (nivel === 'picante' || mano.length >= 4)) return { tipo: 'canjear', jugador: yo, cartas: trio.map((c) => c.id) }
+    if (trio && (nivel === 'picante' || debeCanjear(v, mano.length))) return { tipo: 'canjear', jugador: yo, cartas: trio.map((c) => c.id) }
     const t = tactica(m, mano)
     if (t) return t
     return j.porUbicar ? reforzar(m, j.porUbicar) : { tipo: 'terminar_refuerzos', jugador: yo }

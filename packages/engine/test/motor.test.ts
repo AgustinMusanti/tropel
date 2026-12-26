@@ -3,7 +3,7 @@ import {
   aplicar, AccionInvalida, CONFIG, crearMazo, crearPartida, cuantosTiene, IDS, jugadorActivo, MAPA, NEUTRAL, puntosDe, refuerzosDe, region,
   territoriosDe, type Accion, type Estado, type Simbolo,
 } from '../src/index.ts'
-import { CASAS, cartaDe, conComandante, conSuerte, correr, darCartas, de, escena, motivo, nueva, tropasTotales } from './ayuda.ts'
+import { CASAS, cartaDe, cartaDePais, conComandante, conSuerte, correr, darCartas, de, escena, motivo, nueva, pasarTurno, tropasTotales } from './ayuda.ts'
 
 const A = 0, B = 1
 const porSimbolo = (s: Simbolo, n = 1) => crearMazo().filter((c) => c.simbolo === s).slice(0, n)
@@ -225,7 +225,7 @@ describe('comandante', () => {
     const pasar = (x: Estado): Estado => {
       const j = jugadorActivo(x)
       if (x.fase === 'refuerzos') x = correr(x, { tipo: 'ubicar', jugador: j, territorio: territoriosDe(x, j)[0]!, cantidad: x.jugadores[j]!.porUbicar }, { tipo: 'terminar_refuerzos', jugador: j }).e
-      return correr(x, { tipo: 'terminar_turno', jugador: j }).e
+      return pasarTurno(x)
     }
     s = pasar(s) // primer turno de B: sigue sin comandante
     expect(s.jugadores[B]!.comandante.territorio).toBeNull()
@@ -397,43 +397,92 @@ describe('modo tranquilo', () => {
   })
 })
 
+describe('cartas de países', () => {
+  const con = (pais: string, fase: Estado['fase'] = 'refuerzos') => { const e = darCartas(escena({ brasil: [A, 2], nigeria: [B, 2] }), A, cartaDePais(pais)); e.fase = fase; return e }
+  const bono = (pais: string): Accion => ({ tipo: 'usar_bono', jugador: A, carta: cartaDePais(pais).id })
+  it('dan 3 tropas en un país propio, una sola vez, y la carta sigue en la mano', () => {
+    const r = correr(con('brasil'), bono('brasil'))
+    expect(r.e.territorios.brasil!.tropas).toBe(2 + CONFIG.bonoPais)
+    expect(r.e.jugadores[A]!.mano).toEqual([{ ...cartaDePais('brasil'), usada: true }])
+    expect(de(r.ev, 'bono_pais_usado')).toEqual([{ tipo: 'bono_pais_usado', jugador: A, carta: { ...cartaDePais('brasil'), usada: true }, territorio: 'brasil', tropas: 3 }])
+    expect(motivo(r.e, bono('brasil'))).toContain('ya te dio sus tropas')
+  })
+  it('no sirven en un país ajeno, sin la carta ni atacando', () => {
+    expect(motivo(con('nigeria'), bono('nigeria'))).toBe('Nigeria no es tuyo.')
+    expect(motivo(con('brasil'), bono('chile'))).toBe('No tenés esa carta.')
+    for (const fase of ['ataque', 'reagrupar'] as const) expect(motivo(con('brasil', fase), bono('brasil'))).toContain('al levantar la carta o en tus refuerzos')
+  })
+  it('al levantar se puede usar esa, y no las que ya estaban', () => {
+    const e = con('brasil', 'ataque')
+    Object.assign(e.territorios.chile!, { dueno: A })
+    e.turno.conquistas = 1
+    e.mazo.push(...e.mazo.splice(e.mazo.findIndex((c) => c.pais === 'chile'), 1))
+    const r = correr(e, { tipo: 'terminar_turno', jugador: A }, { tipo: 'levantar_carta', jugador: A }).e
+    expect(motivo(r, bono('brasil'))).toContain('la carta que levantaste')
+    expect(correr(r, bono('chile')).e.territorios.chile!.tropas).toBe(1 + CONFIG.bonoPais)
+  })
+  it('usada también se canjea, y al volver al mazo pierde la marca', () => {
+    const [a, b, c] = porSimbolo('faro', 3)
+    const e = darCartas(escena({ [a!.pais]: [A, 1], nigeria: [B, 1] }), A, a!, b!, c!)
+    e.fase = 'refuerzos'
+    const r = correr(e, { tipo: 'usar_bono', jugador: A, carta: a!.id }, { tipo: 'canjear', jugador: A, cartas: [a!.id, b!.id, c!.id] })
+    expect(r.e.descarte).toEqual([a, b, c])
+    expect(de(r.ev, 'canje_realizado')[0]!.cartas[0]!.usada).toBe(true)
+  })
+  it('con 5, el canje es obligatorio antes de cualquier otra cosa', () => {
+    const e = darCartas(escena({ rd_congo: [A, 2], nigeria: [B, 1] }), A, ...crearMazo().slice(0, 5))
+    e.fase = 'refuerzos'
+    e.jugadores[A]!.porUbicar = 3
+    const poner: Accion = { tipo: 'ubicar', jugador: A, territorio: 'rd_congo', cantidad: 3 }
+    expect(motivo(e, poner)).toBe('Tenés 5 cartas: primero canjeá tres.')
+    expect(motivo(e, { tipo: 'terminar_refuerzos', jugador: A })).toContain('primero canjeá')
+    expect(motivo(e, { tipo: 'jugar_tactica', jugador: A, carta: 0, territorio: 'rd_congo' })).toContain('primero canjeá')
+    const r = correr(e, { tipo: 'canjear', jugador: A, cartas: [0, 1, 2] }).e
+    expect(motivo(r, poner)).toBeNull()
+  })
+  it('no se canjea después de pasar al ataque', () => {
+    const e = darCartas(escena({ rd_congo: [A, 2], nigeria: [B, 1] }), A, ...porSimbolo('ancla', 3))
+    expect(motivo(e, { tipo: 'canjear', jugador: A, cartas: porSimbolo('ancla', 3).map((c) => c.id) })).toContain('antes de atacar')
+  })
+})
+
 describe('cierre de turno', () => {
   const ganoUno = () => { const e = escena({ rd_congo: [A, 5], nigeria: [B, 2] }); e.turno.conquistas = 1; return e }
   const fin: Accion = { tipo: 'terminar_turno', jugador: A }
-  it('solo se roba carta si hubo conquista', () => {
-    expect(correr(ganoUno(), fin).e.jugadores[A]!.mano).toHaveLength(1)
-    expect(correr({ ...ganoUno(), turno: { ...ganoUno().turno, conquistas: 0 } }, fin).e.jugadores[A]!.mano).toHaveLength(0)
+  it('solo se levanta carta si hubo conquista', () => {
+    const r = correr(ganoUno(), fin)
+    expect(r.e.fase).toBe('carta')
+    expect(motivo(r.e, fin)).toBe('Primero levantá tu carta.')
+    const l = correr(r.e, { tipo: 'levantar_carta', jugador: A })
+    expect(l.e.jugadores[A]!.mano).toHaveLength(1)
+    expect(l.ev).toEqual([{ tipo: 'carta_levantada', jugador: A, carta: l.e.jugadores[A]!.mano[0] }])
+    expect(motivo(l.e, { tipo: 'levantar_carta', jugador: A })).toBe('Ya levantaste tu carta.')
+    expect(jugadorActivo(correr(l.e, fin).e)).toBe(B)
+    const nada = correr({ ...ganoUno(), turno: { ...ganoUno().turno, conquistas: 0 } }, fin).e
+    expect(nada.jugadores[A]!.mano).toHaveLength(0)
+    expect(jugadorActivo(nada)).toBe(B)
+    expect(motivo(ganoUno(), { tipo: 'levantar_carta', jugador: A })).toContain('al terminar un turno')
   })
-  it('sin mazo, se mezcla el descarte; sin nada, no se roba', () => {
+  it('conquistar varios países da una sola carta', () => {
+    const e = ganoUno()
+    e.turno.conquistas = 6
+    expect(pasarTurno(e).jugadores[A]!.mano).toHaveLength(CONFIG.cartasPorTurno)
+  })
+  it('sin mazo, se mezclan las devueltas; sin nada, no se levanta', () => {
     const e = ganoUno()
     e.descarte = e.mazo
     e.mazo = []
-    const x = correr(e, fin).e
-    expect(x.mazo).toHaveLength(39)
+    const x = pasarTurno(e)
+    expect(x.mazo).toHaveLength(35)
     expect(x.descarte).toHaveLength(0)
     e.descarte = []
-    expect(correr(e, fin).e.jugadores[A]!.mano).toHaveLength(0)
+    expect(jugadorActivo(correr(e, fin).e)).toBe(B)
   })
-  it('con más de 5 hay que descartar', () => {
-    const e = darCartas(ganoUno(), A, ...[0, 1, 2, 3, 4].map((i) => cartaDe('leva', i)))
+  it('con 5 en la mano no se levanta', () => {
+    const e = darCartas(ganoUno(), A, ...crearMazo().slice(0, 5))
     const x = correr(e, fin).e
-    expect(x.fase).toBe('descarte')
-    expect(motivo(x, fin)).toContain('más de 5 cartas')
-    expect(motivo(x, { tipo: 'descartar', jugador: A, carta: 999 })).toContain('No tenés')
-    const y = correr(x, { tipo: 'descartar', jugador: A, carta: cartaDe('leva').id }).e
-    expect(y.fase).toBe('refuerzos')
-    expect(jugadorActivo(y)).toBe(B)
-    expect(motivo(e, { tipo: 'descartar', jugador: A, carta: 0 })).toContain('No hace falta')
-  })
-  it('o canjear: se ubican las tropas y recién ahí termina', () => {
-    const trio = [...porSimbolo('faro'), ...porSimbolo('ancla'), ...porSimbolo('brujula')]
-    const resto = crearMazo().filter((c) => !trio.some((t) => t.id === c.id)).slice(0, 2)
-    let x = correr(darCartas(ganoUno(), A, ...trio, ...resto), fin).e
-    x = correr(x, { tipo: 'canjear', jugador: A, cartas: trio.map((c) => c.id) }).e
-    expect(x.fase).toBe('descarte')
-    x = correr(x, { tipo: 'ubicar', jugador: A, territorio: 'rd_congo', cantidad: CONFIG.canje.distintas }).e
+    expect(x.jugadores[A]!.mano).toHaveLength(5)
     expect(jugadorActivo(x)).toBe(B)
-    expect(x.territorios.rd_congo!.tropas).toBe(5 + CONFIG.canje.distintas)
   })
   it('al dar la vuelta cambia el viento por el que estaba pronosticado', () => {
     const e = escena({ rd_congo: [A, 1], nigeria: [B, 1] })
@@ -484,8 +533,8 @@ describe('victoria', () => {
     expect(r.e.jugadores[B]).toMatchObject({ vivo: false, mano: [] })
     expect(de(r.ev, 'jugador_eliminado')).toEqual([{ tipo: 'jugador_eliminado', jugador: B, por: A, cartas: 2 }])
     r.e.jugadores[A]!.mano = []
-    const f = correr(r.e, { tipo: 'ocupar', jugador: A, tropas: 1, comandante: false }, fin).e
-    expect(jugadorActivo(f)).toBe(2)
+    const f = correr(r.e, { tipo: 'ocupar', jugador: A, tropas: 1, comandante: false }).e
+    expect(jugadorActivo(pasarTurno(f))).toBe(2)
   })
   describe('partida corta', () => {
     const ultima = (puesta: Parameters<typeof escena>[0]) => {

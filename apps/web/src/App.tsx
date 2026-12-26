@@ -31,6 +31,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const desde = usarJuego((j) => j.desde), hacia = usarJuego((j) => j.hacia), modo = usarJuego((j) => j.modo)
   const animando = usarJuego((j) => j.animando), presente = usarJuego((j) => j.presente), vieron = usarJuego((j) => j.vieron)
   const [ventana, setVentana] = useState<'opciones' | 'cartas' | null>(null)
+  const [propuesta, setPropuesta] = useState<number[]>([])
   const vista = useMemo(() => vistaDe(estado, mesa, presente, clima), [estado, mesa, presente, clima])
   const objetivos = useMemo(() => (animando && estado.fase !== 'eleccion' ? [] : posibles(vista, desde, modo)), [vista, desde, modo, animando, estado.fase])
   // El registro cuenta el final recién cuando se terminó de ver.
@@ -51,14 +52,14 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
       <Franja vista={vista} registro={contado} alAbrirOpciones={() => setVentana('opciones')} />
       {vista.opciones.viento && <PanelViento viento={vista.viento} pronostico={vista.pronostico} ronda={vista.ronda} />}
       {barra ?? <div className="pie">
-        {!pasar && !fin && mira === null && <Secretos vista={vista} alUsarCartas={() => setVentana('cartas')} />}
-        {!pasar && !fin && mira === null && <PanelAccion vista={vista} desde={desde} hacia={hacia} modo={modo} />}
+        {!pasar && !fin && mira === null && <Secretos vista={vista} alUsarCartas={() => { setPropuesta([]); setVentana('cartas') }} />}
+        {!pasar && !fin && mira === null && <PanelAccion vista={vista} desde={desde} hacia={hacia} modo={modo} alCanjear={(trio) => { setPropuesta(trio); setVentana('cartas') }} />}
       </div>}
       {mira !== null && (presente === mira ? <Objetivo estado={estado} quien={mira} /> : <Traspaso vista={vista} quien={mira} novedades={[]} />)}
       {pasar && <Traspaso vista={vista} quien={turnoDe(vista)} novedades={eventos.slice(marcas[turnoDe(vista)] ?? 0)} />}
       {fin && <Final vista={vista} />}
       {ventana === 'opciones' && <Opciones alCerrar={() => setVentana(null)} />}
-      {ventana === 'cartas' && !pasar && vista.yo === turnoDe(vista) && <Cartas vista={vista} alCerrar={() => setVentana(null)} />}
+      {ventana === 'cartas' && !pasar && vista.yo === turnoDe(vista) && <Cartas vista={vista} propuesta={propuesta} alCerrar={() => setVentana(null)} />}
     </main>
   )
 }

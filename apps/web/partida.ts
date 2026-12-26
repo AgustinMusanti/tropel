@@ -23,7 +23,7 @@ const turnoDe = (e: Estado): number => (e.fase === 'ubicacion' ? e.orden.find((i
 const navegador = await chromium.launch({ channel: 'chrome' })
 
 async function jugarEntera(c: Caso): Promise<void> {
-  const fallas: string[] = [], hechas: Record<string, number> = {}
+  const fallas: string[] = [], hechas: Record<string, number> = {}, vistos = new Set<string>()
   const contexto = await navegador.newContext({ viewport: { width: c.ancho, height: c.alto } })
   const p: Page = await contexto.newPage()
   p.setDefaultTimeout(8000)
@@ -91,10 +91,9 @@ async function jugarEntera(c: Caso): Promise<void> {
       case 'terminar_turno':
         if (e.fase === 'ataque') { await boton('Terminar ataque').click(); return [{ tipo: 'terminar_ataque', jugador: a.jugador }] }
         await boton('Terminar turno').click(); return [a]
-      case 'canjear':
-        if (e.opciones.tacticas) { await carta(e, a.cartas); await boton(/^Canjear por/).click() } else await boton(/^Canjear 3/).click()
-        return [a]
-      case 'descartar': await carta(e, [a.carta]); await boton('Descartar esta').click(); return [a]
+      case 'canjear': await carta(e, a.cartas); if (!vistos.has('canje')) { vistos.add('canje'); await mirar('canje') } await p.locator('.cartas').getByRole('button', { name: /^Canjear por/ }).click(); return [a]
+      case 'levantar_carta': if (!vistos.has('mazo')) { vistos.add('mazo'); await mirar('mazo') } await boton('Levantar una carta').click(); return [a]
+      case 'usar_bono': await carta(e, [a.carta]); await p.locator('.cartas').getByRole('button', { name: /^\+3 en/ }).click(); return [a]
       case 'jugar_tactica': {
         await carta(e, [a.carta])
         const t = j.mano.find((x) => x.id === a.carta)!.tactica

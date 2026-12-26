@@ -12,6 +12,7 @@ export function mostrar(mesa: Mesa, ev: Evento): Mesa {
     case 'eleccion_deshecha': return mas(ev.territorio, -1, NEUTRAL)
     case 'neutrales_ubicados': return ev.territorios.reduce((m, id) => ({ ...m, [id]: { ...m[id]!, tropas: ev.tropas } }), mesa)
     case 'tropas_ubicadas': return mas(ev.territorio, ev.cantidad)
+    case 'bono_pais_usado': return mas(ev.territorio, ev.tropas)
     case 'dados_tirados':
       mesa = mas(ev.desde, -ev.bajasAtaque)
       return mas(ev.hacia, -ev.bajasDefensa)

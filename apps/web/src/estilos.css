@@ -202,12 +202,27 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .objetivo b { font-weight: 800; }
 .objetivo .cumplida { color: var(--tinta-2); text-decoration: line-through; }
 .mano { display: flex; gap: 8px; margin: 12px 0 8px; }
-.naipe { width: 122px; padding: 9px; border-radius: 6px; border: 1.800px solid var(--tinta); background: #fbf4e0; display: grid; justify-items: center; align-content: start; text-align: center; line-height: 1.12; font-size: 15px; }
-.naipe .simbolo { justify-self: start; }
-.naipe .figura { width: 42px; height: 42px; margin: -6px 0 4px; }
-.naipe strong { font: 700 17px/1.1 var(--atlas); margin-bottom: 4px; }
-.naipe.simple { width: 84px; min-height: 108px; align-content: center; }
-.naipe.simple .figura { margin: 0 0 8px; }
+.naipe { position: relative; width: 132px; padding: 8px; border-radius: 6px; border: 1.800px solid var(--tinta); background: #fbf4e0; display: grid; justify-items: center; align-content: start; text-align: center; line-height: 1.12; font-size: 14px; }
+.naipe .simbolo { justify-self: start; display: flex; align-items: center; gap: 3px; font-size: 14px; }
+.naipe .simbolo .icono { width: 18px; height: 18px; }
+.silueta { width: 72px; height: 44px; margin: 5px 0 4px; }
+.silueta path { fill: var(--tierra); stroke: var(--tinta); stroke-width: 1.400px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.naipe strong { font: 700 15px/1.05 var(--atlas); min-height: 32px; display: grid; place-items: center; }
+.naipe.simple { width: 104px; min-height: 146px; }
+.efecto { border-top: 1px solid var(--papel-3); padding-top: 5px; margin-top: 3px; }
+.efecto b { display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 800; }
+.efecto .icono { width: 17px; height: 17px; }
+/* El sello de lacre dice de lejos qué carta da tropas ahora. */
+.con-bono { border-color: var(--lacre); box-shadow: 0 0 0 2px var(--lacre); }
+.sello-bono { margin-top: 4px; padding: 3px 9px; border-radius: 11px; background: var(--lacre); color: #fff7df; font-weight: 800; }
+.usada { margin-top: 4px; padding: 3px 0; color: var(--tinta-2); text-decoration: line-through; }
+.combina { outline: 2px dashed var(--tinta); outline-offset: -6px; }
+.no-combina { opacity: 0.45; }
+.mazo { width: 52px; height: 72px; padding: 0; border: 2px solid var(--tinta); border-radius: 6px; background: var(--lacre); color: var(--papel); box-shadow: 3px 3px 0 -1px var(--papel), 3px 3px 0 0.500px var(--tinta), 6px 6px 0 -1px var(--papel), 6px 6px 0 0.500px var(--tinta); position: relative; margin-right: 6px; }
+.mazo::after { content: ''; position: absolute; inset: 0; border-radius: 4px; box-shadow: 0 0 0 7px var(--casa); animation: mazo-brilla 700ms ease-in-out infinite alternate; }
+.mazo svg { display: block; width: 100%; height: 100%; }
+.levantar { padding-right: 10px; }
+@keyframes mazo-brilla { from { opacity: 0.15; } }
 .aclaracion { color: var(--tinta-2); font-size: 15px; line-height: 1.25; }
 
 /* ---------- Viento (solo si se prende) ---------- */
@@ -252,7 +267,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .ventana section .boton { margin: 8px 0 4px; }
 .cartas { width: min(720px, calc(100vw - 24px)); }
 .cartas .mano { flex-wrap: wrap; }
-.cartas .naipe { height: 100%; font-weight: 500; }
+.cartas .naipe { height: 100%; font-weight: 500; color: inherit; }
+.cartas .ventana-hoja > .boton, .cartas .aclaracion { margin-top: 6px; }
 .cartas .naipe[aria-pressed='true'] { background: var(--casa); color: var(--sobre); outline: 2px solid var(--tinta); outline-offset: 2px; }
 .cartas .espiada { border: 0; }
 .a-quien { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -383,10 +399,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .espiar span { font-size: 16px; max-width: none; white-space: nowrap; }
   .espiar .icono { width: 23px; height: 23px; }
   .a-la-vista { min-width: 0; width: calc(100vw - 16px); bottom: 0; }
-  .mano { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); }
+  .mano { display: grid; grid-template-columns: repeat(3, 1fr); }
   .mano.con-tacticas { grid-template-columns: repeat(3, 1fr); }
-  .naipe, .naipe.simple { width: auto; min-width: 0; padding: 7px; font-size: 14px; }
-  .naipe strong { font-size: 15px; }
+  .naipe, .naipe.simple { width: 100%; min-width: 0; padding: 6px; }
   .panel-viento { right: 60px; padding: 4px 8px 4px 5px; gap: 7px; }
   .barra-demo { max-width: 100vw; width: 100vw; bottom: 0; border-radius: 12px 12px 0 0; padding: 8px 8px 10px; gap: 6px; }
   .barra-demo .botones { gap: 5px; }
@@ -421,8 +436,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .lupa button + button { border-top: 0; }
   .a-la-vista { padding: 10px 12px; }
   .mano { margin: 8px 0 6px; }
-  .naipe { width: 104px; font-size: 13px; padding: 6px; }
-  .naipe.simple { min-height: 84px; width: 72px; }
+  .naipe { width: 122px; font-size: 13px; padding: 5px; }
+  .naipe.simple { min-height: 0; width: 96px; }
+  .silueta { height: 32px; margin: 2px 0; }
+  .mazo { width: 44px; height: 48px; }
   .panel-viento { padding: 3px 8px 3px 5px; }
   .barra-demo { padding: 5px 8px; max-width: calc(100vw - 12px); }
   .barra-demo .botones { flex-wrap: nowrap; }

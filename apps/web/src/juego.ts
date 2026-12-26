@@ -58,6 +58,8 @@ let ensayo = false
 export const conectarEscenario = (e: Escenario | null): void => { escenario = e }
 let salteoEn = -1000
 export const saltear = (): void => { salteoEn = performance.now(); escenario?.saltear() }
+/** Una carta levantada se da vuelta en pantalla solo si quien juega es la única persona del dispositivo. */
+export const seVeLaCarta = (jugador: number): boolean => { const { estado } = leer(); return esHumano(estado, jugador) && !comparten(estado) }
 export const aplicarAMesa = (ev: Evento): void => poner((j) => ({ mesa: mostrar(j.mesa, ev), ...(ev.tipo === 'viento_cambio' && { clima: climaDe(ev) }) }))
 export const bajaEnMesa = (id: string): void => poner((j) => ({ mesa: { ...j.mesa, [id]: { ...j.mesa[id]!, tropas: j.mesa[id]!.tropas - 1 } } }))
 
@@ -246,10 +248,11 @@ export function tocar(id: string): void {
     void jugar(modo.tipo === 'comandante' ? { tipo: 'ubicar_comandante', jugador: yo, territorio: id } : { tipo: 'jugar_tactica', jugador: yo, carta: modo.carta, territorio: id })
     return
   }
-  if (estado.fase === 'ubicacion' || estado.fase === 'refuerzos' || estado.fase === 'descarte') {
+  if (estado.fase === 'ubicacion' || estado.fase === 'refuerzos') {
     if (estado.jugadores[yo]!.porUbicar > 0) void jugar({ tipo: 'ubicar', jugador: yo, territorio: id, cantidad: 1 })
     return
   }
+  if (estado.fase === 'carta') return avisar(estado.turno.levantadas.length ? 'Ya cerraste tus ataques: terminá el turno.' : 'Tocá el mazo para levantar tu carta.')
   // El toque que salteó un combate no elige nada.
   if (estado.turno.pendiente || performance.now() - salteoEn < 350) return
   if (id === desde) return poner({ desde: null, hacia: null })

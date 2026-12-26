@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, type CSSProperties, type MouseEvent, type Reac
 import { Escenario } from '../animacion/escenario.ts'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
-import { aplicarAMesa, bajaEnMesa, conectarEscenario, saltear, tocar, turnoDe, usarJuego } from '../juego.ts'
+import { aplicarAMesa, bajaEnMesa, conectarEscenario, saltear, seVeLaCarta, tocar, turnoDe, usarJuego } from '../juego.ts'
 import { Camara } from './camara.ts'
 import { Lamina, paisEn } from './lamina.ts'
 
@@ -66,6 +66,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
       camara: c, capa: escena.current!, aplicar: aplicarAMesa, baja: bajaEnMesa,
       cerradas: () => { const { estado, clima } = usarJuego.getState(); return MAPA.rutas.filter((r) => !rutaAbierta({ ...estado, ...clima }, r, -1)).map((r) => r.id) },
       deJugador: (j) => { const { mesa } = usarJuego.getState(); return MAPA.territorios.filter((t) => mesa[t.id]!.dueno === j).map((t) => t.id) },
+      seVeLaCarta,
       casaDe: (j) => usarJuego.getState().estado.jugadores[j]?.casa ?? null,
     }))
     const acomodar = (): void => {

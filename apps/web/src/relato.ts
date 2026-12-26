@@ -27,7 +27,9 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
       case 'comandante_cae': lineas.push(`Cayó el comandante de ${quien(e.jugador)} en ${nombre(e.territorio)}.`); break
       case 'region_completada': lineas.push(`${quien(e.jugador)} completó ${region(e.region).nombre}.`); break
       case 'tactica_jugada': lineas.push(e.rival !== undefined ? `${quien(e.jugador)} espió la mano de ${quien(e.rival)}.` : `${quien(e.jugador)} jugó ${INFO_TACTICA[e.tactica].nombre}${e.territorio ? ` en ${nombre(e.territorio)}` : ''}.`); break
-      case 'cartas_canjeadas': lineas.push(`${quien(e.jugador)} canjeó tres cartas por ${e.tropas} tropas.`); break
+      case 'carta_levantada': lineas.push(`${quien(e.jugador)} levantó una carta.`); break
+      case 'bono_pais_usado': lineas.push(`${quien(e.jugador)} usó la carta de ${nombre(e.territorio)}: +${e.tropas} tropas.`); break
+      case 'canje_realizado': lineas.push(`${quien(e.jugador)} canjeó tres cartas por ${e.tropas} tropas.`); break
       case 'jugador_eliminado': lineas.push(`${quien(e.jugador)} se quedó sin países. Buen provecho, ${quien(e.por)}.`); break
       case 'partida_terminada': lineas.push(`Ganó ${quien(e.ganador)}.`); break
       case 'viento_cambio': if (e.ronda > 1) lineas.push(`Ronda ${e.ronda}: ${NOMBRE_VIENTO[e.viento]}.`); break

@@ -2,7 +2,7 @@
  * El director: recibe los eventos del motor y los pone en escena. Nunca decide nada; solo muestra lo que ya pasó.
  * Todo lo que se mueve son elementos sueltos sobre el mapa, animados con transform y opacity.
  */
-import { INFO_TACTICA, MAPA, NOMBRE_VIENTO, region, ruta as rutaDe, territorio, type Casa, type Evento, type Viento } from '@vendaval/engine'
+import { INFO_TACTICA, MAPA, nombre, NOMBRE_VIENTO, region, ruta as rutaDe, territorio, type Carta, type Casa, type Evento, type Viento } from '@vendaval/engine'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import type { Camara } from '../mapa/camara.ts'
 import { almena, bandera, barril, bote, caraDado, galones, ojo, polvo, racha, sol, soldado, type Pose } from './figuras.ts'
@@ -24,6 +24,8 @@ export interface Mesa {
   camara: Camara
   capa: HTMLElement
   casaDe: (jugador: number) => Casa | null
+  /** Si la carta que levanta ese jugador se puede mostrar de frente. */
+  seVeLaCarta: (jugador: number) => boolean
   /** Pasa a la pantalla lo que contó el evento. */
   aplicar: (ev: Evento) => void
   /** Baja de a una mientras los soldados caen; el evento entero ya no se aplica. */
@@ -478,24 +480,66 @@ export class Escenario {
         this.quitar(palo)
         return
       }
-      case 'cartas_canjeadas': {
-        const c = this.m.camara, z = c.zona(), { x, y, k } = c.encuadre
-        const p: P = [(z.x + z.w / 2 - x) / k, (z.y + z.h * 0.6 - y) / k]
+      case 'carta_levantada': {
+        // Sale del mazo boca abajo y va a la mano; el frente lo ve solo quien corresponde.
+        const de = this.enZona(0.5, 0.92), a = this.enZona(0.5, 0.46), mano = this.enZona(0.08, 1.05), k = 1 / cam.encuadre.k
+        const q = this.crear('naipe-suelto', DORSO)
+        const en = (p: P, s: number, g = 0, sx = 1): string => `translate(${p[0]}px, ${p[1]}px) scale(${s * k * sx}, ${s * k}) rotate(${g}deg)`
+        sonar('carta')
+        await this.animar(q, [{ transform: en(de, 0.6, -8), opacity: 0 }, { transform: en(a, 1.5, 0), opacity: 1 }], 380)
+        if (ev.carta && this.m.seVeLaCarta(ev.jugador) && !this.saltado) {
+          await this.animar(q, [{ transform: en(a, 1.5) }, { transform: en(a, 1.5, 0, 0.02) }], 130, { easing: 'ease-in' })
+          q.innerHTML = frente(ev.carta)
+          await this.animar(q, [{ transform: en(a, 1.5, 0, 0.02) }, { transform: en(a, 1.5) }], 150, { easing: 'ease-out' })
+          await this.espera(650)
+        } else await this.espera(180)
+        await this.animar(q, [{ transform: en(a, 1.5), opacity: 1 }, { transform: en(mano, 0.5, -14), opacity: 0 }], 340, { easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)' })
+        this.quitar(q)
+        return
+      }
+      case 'bono_pais_usado': {
+        // La carta vuela a su país y caen los soldaditos.
+        const p = territorio(ev.territorio).ficha
+        cam.asomar([p], 220 * this.factor)
+        cam.volver(1500, 450)
+        await this.espera(120)
+        const k = 1 / cam.encuadre.k, de = this.enZona(0.5, 0.5), z = Math.max(0.42, cam.encuadre.k)
+        const q = this.crear('naipe-suelto', frente(ev.carta))
+        const en = (o: P, s: number, g = 0): string => `translate(${o[0]}px, ${o[1]}px) scale(${s * k}) rotate(${g}deg)`
+        sonar('carta')
+        await this.animar(q, [{ transform: en(de, 0.7, -10), opacity: 0 }, { transform: en(de, 1.5), opacity: 1, offset: 0.3 }, { transform: en(de, 1.5), opacity: 1, offset: 0.58 }, { transform: en([p[0], p[1] - 60 / z], 0.45, 8), opacity: 0.9 }], 820, { easing: 'ease-in-out' })
+        this.quitar(q)
+        await Promise.all([-1, 0, 1].map(async (i) => {
+          const s = this.crear('soldado', soldado(false), this.m.casaDe(ev.jugador)), x = p[0] + (i * 36) / z
+          const a = (dy: number): string => `translate(${x}px, ${p[1] + dy / z}px) scale(${1 / z})`
+          await this.animar(s, [{ transform: a(-100), opacity: 0, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }, { transform: a(30), opacity: 1, offset: 0.55 }, { transform: a(16), opacity: 1, offset: 0.75 }, { transform: a(30), opacity: 1 }], 380, { delay: (i + 1) * 90, fill: 'both' })
+          sonar('refuerzo')
+          void this.animar(s, [{ opacity: 1 }, { opacity: 0 }], 220, { delay: 120 }).then(() => this.quitar(s))
+        }))
+        this.m.aplicar(ev)
+        await this.pulso(ev.territorio)
+        return
+      }
+      case 'canje_realizado': {
+        const c = this.m.camara, p = this.enZona(0.5, 0.5), k = c.encuadre.k, z = c.zona()
         const en = (dx: number, dy: number, g: number, s = 1): string => `translate(${p[0] + dx / k}px, ${p[1] + dy / k}px) scale(${s / k}) rotate(${g}deg)`
-        const cartas = ev.cartas.map((q) => this.crear('naipe-suelto', `<svg viewBox="0 0 24 24"><use href="#simbolo-${q.simbolo}"/></svg>`))
+        const cartas = ev.cartas.map((q) => this.crear('naipe-suelto', frente(q)))
+        sonar('carta')
+        // Se muestran, se juntan y giran...
         await Promise.all(cartas.map((q, i) => this.animar(q, [
-          { transform: en((i - 1) * 96, 130, (i - 1) * 9), opacity: 0 }, { transform: en((i - 1) * 84, 0, (i - 1) * 7), opacity: 1, offset: 0.4 },
-          { transform: en((i - 1) * 84, 0, (i - 1) * 7), opacity: 1, offset: 0.6 }, { transform: en(0, -8, 0, 0.8), opacity: 1 },
-        ], 620)))
+          { transform: en((i - 1) * 110, 130, (i - 1) * 9), opacity: 0 }, { transform: en((i - 1) * 100, 0, (i - 1) * 7, 1.15), opacity: 1, offset: 0.26 },
+          { transform: en((i - 1) * 100, 0, (i - 1) * 7, 1.15), opacity: 1, offset: 0.58 }, { transform: en(0, 0, 200 + i * 30, 0.8), opacity: 1, offset: 0.88 }, { transform: en(0, 0, 360, 0.3), opacity: 0 },
+        ], 1100, { easing: 'ease-in-out' })))
         for (const q of cartas) this.quitar(q)
         sonar('refuerzo')
-        const n = 5
+        // ...y salen los soldaditos, que bajan al contador de tropas por ubicar.
+        const n = 5, abajo = z.h / 2 + 20
         const cartel = this.crear('bono', `<strong>+${ev.tropas}</strong><span>tropas</span>`, this.m.casaDe(ev.jugador))
-        void this.animar(cartel, [{ transform: en(0, -60, 0, 0.6), opacity: 0 }, { transform: en(0, -84, 0), opacity: 1, offset: 0.3 }, { transform: en(0, -92, 0), opacity: 0 }], 760)
+        void this.animar(cartel, [{ transform: en(0, -60, 0, 0.6), opacity: 0 }, { transform: en(0, -84, 0), opacity: 1, offset: 0.25 }, { transform: en(0, -88, 0), opacity: 1, offset: 0.75 }, { transform: en(0, -92, 0), opacity: 0 }], 900)
         await Promise.all(Array.from({ length: n }, (_, i) => {
           const s = this.crear('soldado', soldado(false), this.m.casaDe(ev.jugador))
           this.pose(s, 'festejo')
-          return this.animar(s, [{ transform: en(0, 0, 0, 0.4), opacity: 0 }, { transform: en((i - 2) * 38, 20, 0), opacity: 1, offset: 0.35 }, { transform: en((i - 2) * 38, 20, 0), opacity: 1, offset: 0.75 }, { transform: en((i - 2) * 38, 34, 0), opacity: 0 }], 700)
+          return this.animar(s, [{ transform: en(0, 0, 0, 0.4), opacity: 0 }, { transform: en((i - 2) * 38, 20, 0), opacity: 1, offset: 0.3 }, { transform: en((i - 2) * 38, 20, 0), opacity: 1, offset: 0.55 }, { transform: en((i - 2) * 14, abajo, 0, 0.6), opacity: 0 }], 900, { easing: 'ease-in-out' })
         }))
         return
       }
@@ -681,6 +725,9 @@ export class Escenario {
     await this.espera(ms - 460)
   }
 }
+
+const DORSO = '<div class="cara dorso"><svg viewBox="0 0 40 56"><use href="#dorso"/></svg></div>'
+const frente = (c: Carta): string => `<div class="cara"><svg viewBox="0 0 24 24"><use href="#simbolo-${c.simbolo}"/></svg><b>${nombre(c.pais)}</b></div>`
 
 // ---------- Geometría ----------
 

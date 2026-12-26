@@ -31,7 +31,11 @@ export const CONFIG = {
 
   vientos: { calma: 3, sudestada: 3, pampero: 3, popa: 2, vendaval: 1 },
 
+  /** Con esta cantidad no se levantan más, y al empezar el turno hay que canjear. */
   manoMaxima: 5,
+  cartasPorTurno: 1,
+  /** Tropas que da una carta en su país, una sola vez. */
+  bonoPais: 3,
   canje: { iguales: 6, distintas: 8, incremento: 2, tope: 20 },
   tropasLeva: 3,
   bajasSabotaje: 2,

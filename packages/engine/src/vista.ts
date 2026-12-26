@@ -14,7 +14,8 @@ export function vistaPara(e: Estado, yo: number | null): Vista {
     turno: {
       conquistas: e.turno.conquistas, tacticaJugada: e.turno.tacticaJugada, reagrupesRestantes: e.turno.reagrupesRestantes,
       pasoSecreto: e.turno.pasoSecreto, moralAlta: e.turno.moralAlta, relanceUsado: e.turno.relanceUsado,
-      combate: e.turno.combate, pendiente: e.turno.pendiente, espia: yo !== null && yo === activo ? e.turno.espia : null,
+      combate: e.turno.combate, pendiente: e.turno.pendiente,
+      espia: yo !== null && yo === activo ? e.turno.espia : null, levantadas: yo !== null && yo === activo ? e.turno.levantadas : [],
     },
     jugadores: e.jugadores.map((j) => ({
       id: j.id, nombre: j.nombre, casa: j.casa, control: j.control, vivo: j.vivo, comandante: j.comandante,
@@ -28,7 +29,7 @@ export function vistaPara(e: Estado, yo: number | null): Vista {
 export function eventosPara(eventos: readonly Evento[], yo: number | null): Evento[] {
   return eventos.flatMap((ev): Evento[] => {
     if (ev.tipo === 'mano_revelada') return ev.jugador === yo ? [ev] : []
-    if (ev.tipo === 'carta_robada') return [ev.jugador === yo ? ev : { ...ev, carta: null }]
+    if (ev.tipo === 'carta_levantada') return [ev.jugador === yo ? ev : { ...ev, carta: null }]
     return [ev]
   })
 }

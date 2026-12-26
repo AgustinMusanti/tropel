@@ -96,7 +96,11 @@
 .bono strong { font: 800 66px/1 var(--texto); top: -22px; }
 .bono span { font: 700 25px/1 var(--atlas); top: 26px; }
 .naipe-suelto { z-index: 55; }
-.naipe-suelto svg { width: 68px; height: 94px; margin: -47px 0 0 -34px; padding: 14px; color: var(--tinta); background: #fbf4e0; border: 2px solid var(--tinta); border-radius: 7px; box-shadow: var(--sombra); }
+.naipe-suelto .cara { display: grid; justify-items: center; align-content: center; gap: 7px; width: 82px; height: 112px; margin: -56px 0 0 -41px; padding: 6px 4px; color: var(--tinta); background: #fbf4e0; border: 2px solid var(--tinta); border-radius: 7px; box-shadow: var(--sombra); }
+.naipe-suelto .cara svg { width: 38px; height: 38px; }
+.naipe-suelto b { font: 700 14px/1.05 var(--atlas); text-align: center; }
+.naipe-suelto .dorso { color: var(--papel); background: var(--lacre); }
+.naipe-suelto .dorso svg { width: 72px; height: 100px; }
 
 /* ---------- Viento, tácticas y final ---------- */
 .racha { z-index: 50; }

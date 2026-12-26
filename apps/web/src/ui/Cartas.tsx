@@ -1,13 +1,13 @@
-import { CONFIG, INFO_TACTICA, MAPA, motivoNoPasoSecreto, nombre, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
+import { CONFIG, debeCanjear, INFO_TACTICA, MAPA, motivoNoBono, motivoNoPasoSecreto, nombre, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
 import { elegirModo, jugar, turnoDe } from '../juego.ts'
-import { CaraNaipe } from './Mano.tsx'
+import { CaraNaipe, claseNaipe } from './Naipe.tsx'
 
 /** Para usar una carta hay que verla: se abre a propósito, no por mantener apretado. */
-export function Cartas({ vista: v, alCerrar }: { vista: Vista; alCerrar: () => void }): ReactNode {
+export function Cartas({ vista: v, propuesta = [], alCerrar }: { vista: Vista; propuesta?: number[]; alCerrar: () => void }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null)
-  const [elegidas, setElegidas] = useState<number[]>([])
+  const [elegidas, setElegidas] = useState<number[]>(propuesta)
   const yo = turnoDe(v), mano = v.jugadores[yo]!.mano ?? []
   useEffect(() => { ref.current?.showModal() }, [])
   const cartas = elegidas.flatMap((id) => mano.filter((c) => c.id === id))
@@ -15,7 +15,17 @@ export function Cartas({ vista: v, alCerrar }: { vista: Vista; alCerrar: () => v
   const valor = valorCanje(cartas, v.canjes)
   const espia = v.turno.espia
   const hacer = (a: Accion, sigue = false): void => { setElegidas([]); if (!sigue) alCerrar(); void jugar(a) }
-  const puedeCanjear = v.fase === 'refuerzos' || v.fase === 'descarte'
+  const puedeCanjear = v.fase === 'refuerzos', obligado = debeCanjear(v, mano.length)
+  // Qué cartas cierran un trío con las ya elegidas.
+  const sirve = (id: number): boolean => cartas.length === 3 ? elegidas.includes(id)
+    : elegidas.includes(id) || mano.some((x) => mano.some((y) => {
+      const trio = [...new Set([...elegidas, id, x.id, y.id])]
+      return trio.length === 3 && valorCanje(trio.map((n) => mano.find((c) => c.id === n)!), v.canjes) !== null
+    }))
+  const marca = puedeCanjear && cartas.length > 0 && cartas.length < 3 && mano.some((c) => !elegidas.includes(c.id) && sirve(c.id))
+  const { iguales, distintas, incremento, tope } = CONFIG.canje
+  const hoy = (base: number): number => Math.min(tope, base + incremento * v.canjes)
+  const porque = una ? motivoNoBono(v, yo, una) : null
   return (
     <dialog ref={ref} className="papel ventana cartas" onClose={alCerrar} onClick={(ev) => { if (ev.target === ev.currentTarget) alCerrar() }} aria-labelledby="titulo-cartas">
       <div className="ventana-hoja">
@@ -24,24 +34,28 @@ export function Cartas({ vista: v, alCerrar }: { vista: Vista; alCerrar: () => v
           <ul className={`mano ${v.opciones.tacticas ? 'con-tacticas' : ''}`}>
             {mano.map((c) => (
               <li key={c.id}>
-                <button type="button" className={`naipe ${v.opciones.tacticas ? '' : 'simple'}`} aria-pressed={elegidas.includes(c.id)} onClick={() => setElegidas(elegidas.includes(c.id) ? elegidas.filter((x) => x !== c.id) : [...elegidas, c.id].slice(-3))}>
-                  <CaraNaipe carta={c} tacticas={v.opciones.tacticas} />
+                <button type="button" className={`${claseNaipe(c, v)} ${marca && !elegidas.includes(c.id) ? (sirve(c.id) ? 'combina' : 'no-combina') : ''}`} aria-pressed={elegidas.includes(c.id)} onClick={() => setElegidas(elegidas.includes(c.id) ? elegidas.filter((x) => x !== c.id) : [...elegidas, c.id].slice(-3))}>
+                  <CaraNaipe carta={c} vista={v} />
                 </button>
               </li>
             ))}
           </ul>
         ) : <p>No te quedan cartas.</p>}
-        {una && v.opciones.tacticas && v.fase !== 'descarte' && (v.turno.tacticaJugada
+        {una && (porque === null
+          ? <button type="button" className="boton principal" onClick={() => hacer({ tipo: 'usar_bono', jugador: yo, carta: una.id })}>+{CONFIG.bonoPais} en {nombre(una.pais)}</button>
+          : <p className="aclaracion">{porque}</p>)}
+        {una && v.opciones.tacticas && !obligado && v.fase !== 'carta' && (v.turno.tacticaJugada
           ? <p className="aclaracion">Ya jugaste una táctica este turno.</p>
           : <Tactica v={v} carta={una} hacer={hacer} alCerrar={alCerrar} />)}
-        {una && v.fase === 'descarte' && mano.length > CONFIG.manoMaxima && <button type="button" className="boton" onClick={() => hacer({ tipo: 'descartar', jugador: yo, carta: una.id })}>Descartar esta</button>}
         {valor !== null && puedeCanjear && <button type="button" className="boton principal" onClick={() => hacer({ tipo: 'canjear', jugador: yo, cartas: elegidas })}>Canjear por {valor} tropas</button>}
-        {!cartas.length && mano.length > 0 && <p className="aclaracion">{v.fase === 'descarte' ? 'Te pasaste del máximo: canjeá tres o descartá una.' : `Elegí una para jugar su efecto${puedeCanjear ? ', o tres iguales o distintas para canjearlas por tropas' : ''}.`}</p>}
-        {cartas.length === 3 && valor === null && <p className="aclaracion">Esas tres no combinan: tienen que ser iguales o todas distintas.</p>}
+        {cartas.length === 3 && valor === null && <p className="aclaracion">Esas tres no combinan: tienen que ser tres iguales o tres distintas.</p>}
+        {cartas.length === 3 && valor !== null && !puedeCanjear && <p className="aclaracion">Combinan, pero se canjean en tus refuerzos, antes de atacar.</p>}
+        {mano.length > 0 && cartas.length < 3 && puedeCanjear && <p className="aclaracion">{obligado ? `Con ${CONFIG.manoMaxima} cartas hay que canjear antes de seguir. ` : ''}Tres símbolos iguales valen {hoy(iguales)} tropas; tres distintos, {hoy(distintas)}.{marca && ' Quedan marcadas las que combinan.'}</p>}
+        {!cartas.length && mano.length > 0 && !puedeCanjear && <p className="aclaracion">Tocá una carta para ver qué podés hacer con ella.</p>}
         {espia && (
           <section className="espiada">
             <h3>La mano de {v.jugadores[espia.rival]!.nombre}</h3>
-            {espia.mano.length ? <ul className="mano con-tacticas">{espia.mano.map((c) => <li key={c.id} className="naipe"><CaraNaipe carta={c} tacticas /></li>)}</ul> : <p>No tiene cartas.</p>}
+            {espia.mano.length ? <ul className="mano con-tacticas">{espia.mano.map((c) => <li key={c.id} className="naipe"><CaraNaipe carta={c} vista={{ ...v, yo: null }} /></li>)}</ul> : <p>No tiene cartas.</p>}
           </section>
         )}
       </div>

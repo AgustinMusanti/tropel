@@ -7,7 +7,7 @@ import { CONFIG } from './config.ts'
 import { existe, IDS, MAPA, nombre, territorio } from './mapa.ts'
 import { cumpleObjetivo, IDS_OBJETIVOS, objetivo } from './objetivos.ts'
 import {
-  alcanzables, conexion, cuantosTiene, jugadorActivo, cupoDe, motivoNoAtacar, motivoNoElegir, motivoNoPasoSecreto, motivoNoReagrupar,
+  alcanzables, conexion, cuantosTiene, jugadorActivo, cupoDe, debeCanjear, motivoNoAtacar, motivoNoBono, motivoNoElegir, motivoNoPasoSecreto, motivoNoReagrupar,
   motivoNoSabotear, puntosDe, refuerzosDe, regionCompleta, territoriosDe,
 } from './tablero.ts'
 import {
@@ -36,7 +36,7 @@ export interface Paso { estado: Estado; eventos: Evento[] }
 
 const turnoNuevo = (): Turno => ({
   conquistas: 0, tacticaJugada: false, reagrupesRestantes: 1, pasoSecreto: null, moralAlta: 'no',
-  relanceUsado: false, combate: null, pendiente: null, espia: null,
+  relanceUsado: false, combate: null, pendiente: null, levantadas: [], espia: null,
 })
 
 export function crearPartida(cfg: ConfigPartida): Paso {
@@ -115,7 +115,7 @@ function copiar(e: Estado): Estado {
     jugadores: e.jugadores.map((j) => ({
       ...j, comandante: { ...j.comandante }, deshacer: [...j.deshacer], mano: [...j.mano],
     })),
-    turno: { ...e.turno, combate: e.turno.combate && { ...e.turno.combate } },
+    turno: { ...e.turno, levantadas: [...e.turno.levantadas], combate: e.turno.combate && { ...e.turno.combate } },
     mazo: [...e.mazo], descarte: [...e.descarte],
     resumen: {
       dominio: [...e.resumen.dominio], disputas: { ...e.resumen.disputas },
@@ -166,9 +166,11 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
     refuerzos: 'Primero ubicá tus refuerzos.',
     ataque: 'Estás en la fase de ataque.',
     reagrupar: 'Ya pasaste a reagrupar.',
-    descarte: `Tenés más de ${CONFIG.manoMaxima} cartas: descartá o canjeá.`,
+    carta: 'Ya cerraste tus ataques: solo falta la carta.',
     fin: 'La partida ya terminó.',
   }[e.fase])
+
+  const sinCanjePendiente = (): void => exigir(!debeCanjear(e, j.mano.length), `Tenés ${CONFIG.manoMaxima} cartas: primero canjeá tres.`)
 
   switch (a.tipo) {
     case 'elegir_pais': {
@@ -183,12 +185,12 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       return
     }
     case 'ubicar': {
-      enFase('ubicacion', 'refuerzos', 'descarte')
+      enFase('ubicacion', 'refuerzos')
+      sinCanjePendiente()
       exigir(e.territorios[a.territorio]?.dueno === j.id, 'Solo podés poner tropas en territorios tuyos.')
       exigir(esCantidad(a.cantidad, j.porUbicar), j.porUbicar ? `Te quedan ${j.porUbicar} tropas por ubicar.` : 'No te quedan tropas por ubicar.')
       ubicar(e, ev, j, a.territorio, a.cantidad, 'refuerzo')
       j.deshacer.push({ tipo: 'ubicar', territorio: a.territorio, cantidad: a.cantidad })
-      if (e.fase === 'descarte') cerrarSiPuede(e, ev, j)
       return
     }
     case 'ubicar_comandante': {
@@ -222,25 +224,27 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       return
     }
     case 'canjear': {
-      enFase('refuerzos', 'descarte')
+      exigir(e.fase === 'refuerzos', 'Las cartas se canjean en tus refuerzos, antes de atacar.')
       exigir(Array.isArray(a.cartas), 'Elegí 3 cartas.')
       const trio = j.mano.filter((c) => a.cartas.includes(c.id))
       const tropas = a.cartas.length === 3 ? valorCanje(trio, e.canjes) : null
       exigir(tropas !== null, 'Para canjear necesitás 3 símbolos iguales o 3 distintos.')
       j.mano = j.mano.filter((c) => !trio.includes(c))
-      e.descarte.push(...trio)
+      devolver(e, trio)
       e.canjes++
       j.porUbicar += tropas
-      ev.push({ tipo: 'cartas_canjeadas', jugador: j.id, cartas: trio, tropas })
+      ev.push({ tipo: 'canje_realizado', jugador: j.id, cartas: trio, tropas })
       return
     }
     case 'jugar_tactica': {
       enFase('refuerzos', 'ataque', 'reagrupar')
+      sinCanjePendiente()
       jugarTactica(e, ev, j, a)
       return
     }
     case 'terminar_refuerzos': {
       enFase('refuerzos')
+      sinCanjePendiente()
       exigir(j.porUbicar === 0, `Te quedan ${j.porUbicar} tropas por ubicar.`)
       j.comandante.reubicable = false
       cambiarFase(e, ev, j, 'ataque')
@@ -287,21 +291,30 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       j.deshacer.push({ tipo: 'reagrupar', desde: a.desde, hacia: a.hacia, tropas: a.tropas, comandante: conComandante })
       return
     }
-    case 'terminar_turno': {
-      enFase('ataque', 'reagrupar')
-      j.deshacer = []
-      if (e.turno.conquistas > 0) robarCarta(e, ev, j)
-      if (j.mano.length > CONFIG.manoMaxima) cambiarFase(e, ev, j, 'descarte')
-      else cerrarTurno(e, ev, j)
+    case 'levantar_carta': {
+      exigir(e.fase === 'carta', 'Las cartas se levantan al terminar un turno en el que conquistaste.')
+      exigir(puedeLevantar(e, j), 'Ya levantaste tu carta.')
+      levantar(e, ev, j)
       return
     }
-    case 'descartar': {
-      exigir(e.fase === 'descarte' && j.mano.length > CONFIG.manoMaxima, 'No hace falta que descartes.')
+    case 'usar_bono': {
       const c = j.mano.find((x) => x.id === a.carta)
       exigir(c, 'No tenés esa carta.')
-      soltarCarta(e, j, c)
-      ev.push({ tipo: 'carta_descartada', jugador: j.id, carta: c })
-      cerrarSiPuede(e, ev, j)
+      permitir(motivoNoBono(e, j.id, c))
+      const carta = { ...c, usada: true }
+      j.mano = j.mano.map((x) => (x === c ? carta : x))
+      e.territorios[c.pais]!.tropas += CONFIG.bonoPais
+      ev.push({ tipo: 'bono_pais_usado', jugador: j.id, carta, territorio: c.pais, tropas: CONFIG.bonoPais })
+      return
+    }
+    case 'terminar_turno': {
+      enFase('ataque', 'reagrupar', 'carta')
+      if (e.fase === 'carta') exigir(!puedeLevantar(e, j), 'Primero levantá tu carta.')
+      j.deshacer = []
+      const gano = motivoVictoria(e, j)
+      if (gano) terminar(e, ev, j.id, gano)
+      else if (e.fase !== 'carta' && e.turno.conquistas > 0 && puedeLevantar(e, j)) cambiarFase(e, ev, j, 'carta')
+      else cerrarTurno(e, ev)
       return
     }
     case 'deshacer': {
@@ -478,7 +491,7 @@ function eliminar(e: Estado, ev: Evento[], victima: Jugador, por: Jugador): void
   const cupo = Math.max(0, CONFIG.manoMaxima - por.mano.length)
   const botin = victima.mano.slice(0, cupo)
   por.mano.push(...botin)
-  e.descarte.push(...victima.mano.slice(cupo))
+  devolver(e, victima.mano.slice(cupo))
   victima.mano = []
   ev.push({ tipo: 'jugador_eliminado', jugador: victima.id, por: por.id, cartas: botin.length })
   if (e.jugadores.filter((x) => x.vivo).length === 1) terminar(e, ev, por.id, 'ultimo_en_pie')
@@ -486,20 +499,25 @@ function eliminar(e: Estado, ev: Evento[], victima: Jugador, por: Jugador): void
 
 // ---------- Cartas ----------
 
+/** Al volver al mazo, la carta recupera sus tropas de país. */
+const devolver = (e: Estado, cartas: readonly Carta[]): void => { e.descarte.push(...cartas.map((c) => ({ ...c, usada: false }))) }
 function soltarCarta(e: Estado, j: Jugador, c: Carta): void {
   j.mano = j.mano.filter((x) => x.id !== c.id)
-  e.descarte.push(c)
+  devolver(e, [c])
 }
 
-function robarCarta(e: Estado, ev: Evento[], j: Jugador): void {
+const puedeLevantar = (e: Estado, j: Jugador): boolean =>
+  e.turno.levantadas.length < CONFIG.cartasPorTurno && j.mano.length < CONFIG.manoMaxima && e.mazo.length + e.descarte.length > 0
+
+function levantar(e: Estado, ev: Evento[], j: Jugador): void {
   if (!e.mazo.length) {
     e.mazo = mezclar(e, e.descarte)
     e.descarte = []
   }
-  const carta = e.mazo.pop()
-  if (!carta) return
+  const carta = e.mazo.pop()!
   j.mano.push(carta)
-  ev.push({ tipo: 'carta_robada', jugador: j.id, carta })
+  e.turno.levantadas.push(carta.id)
+  ev.push({ tipo: 'carta_levantada', jugador: j.id, carta })
 }
 
 function jugarTactica(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { tipo: 'jugar_tactica' }>): void {
@@ -581,15 +599,12 @@ function iniciarTurno(e: Estado, ev: Evento[]): void {
   }
 }
 
-function cerrarSiPuede(e: Estado, ev: Evento[], j: Jugador): void {
-  if (j.mano.length <= CONFIG.manoMaxima && j.porUbicar === 0) cerrarTurno(e, ev, j)
+function motivoVictoria(e: Estado, j: Jugador): MotivoVictoria | null {
+  if (cuantosTiene(e, j.id) >= CONFIG.dominio[e.jugadores.length]!) return 'dominio'
+  return cumpleObjetivo(e, j.id, objetivo(j.objetivo, e.jugadores.length)) ? 'objetivo' : null
 }
 
-function cerrarTurno(e: Estado, ev: Evento[], j: Jugador): void {
-  j.deshacer = []
-  if (cuantosTiene(e, j.id) >= CONFIG.dominio[e.jugadores.length]!) return terminar(e, ev, j.id, 'dominio')
-  if (cumpleObjetivo(e, j.id, objetivo(j.objetivo, e.jugadores.length))) return terminar(e, ev, j.id, 'objetivo')
-
+function cerrarTurno(e: Estado, ev: Evento[]): void {
   do {
     e.puesto = (e.puesto + 1) % e.orden.length
     if (e.puesto === 0) {

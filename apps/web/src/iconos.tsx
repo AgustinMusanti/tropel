@@ -15,7 +15,6 @@ const TRAZOS = {
   faro: <><path d="M9 21l1.200-12h3.600L15 21zM9.500 9V5.500h5V9M12 5.500V3" /><path d="M6.500 7 3 5.500M17.500 7 21 5.500" /></>,
   ancla: <><circle cx="12" cy="5" r="2" /><path d="M12 7v13.500M8 10.500h8M4 13.500c.5 4.500 4 7 8 7s7.500-2.500 8-7" /></>,
   brujula: <><circle cx="12" cy="12" r="9" /><path d="m15.500 8.500-2 5-5 2 2-5z" /></>,
-  comodin: <path d="M12 3l2.400 6.600L21 12l-6.600 2.400L12 21l-2.400-6.600L3 12l6.600-2.400z" />,
   // Controles
   mas: <path d="M12 5v14M5 12h14" />,
   menos: <path d="M5 12h14" />,
@@ -42,6 +41,12 @@ export const Icono = ({ de, className = 'icono' }: { de: NombreIcono; className?
 )
 
 /** Los símbolos de las cartas también hacen falta fuera de React. */
-export const DefsSimbolos = (): ReactNode => (['faro', 'ancla', 'brujula', 'comodin'] as const).map((s) => (
+export const DefsSimbolos = (): ReactNode => <>{(['faro', 'ancla', 'brujula'] as const).map((s) => (
   <symbol key={s} id={`simbolo-${s}`} viewBox="0 0 24 24"><g fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round">{TRAZOS[s]}</g></symbol>
-))
+))}
+  <symbol id="dorso" viewBox="0 0 40 56">
+    <rect x="4" y="4" width="32" height="48" rx="2" fill="none" stroke="currentColor" strokeWidth="1.2" />
+    <circle cx="20" cy="28" r="10.5" fill="none" stroke="currentColor" strokeWidth="1" />
+    <path d="M20 12l3.4 12.600L36 28l-12.600 3.400L20 44l-3.400-12.600L4 28l12.600-3.400z" fill="currentColor" />
+  </symbol>
+</>

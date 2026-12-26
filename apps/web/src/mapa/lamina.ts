@@ -9,7 +9,7 @@ import { LINEAS_DE_AGUA } from './relieve.datos.ts'
 import { acuarela } from './texturas.ts'
 
 /** Lavado de cada continente. El dueño no se ve acá: se ve en la ficha y en el filo. */
-const LAVADO: Record<string, string> = {
+export const LAVADO: Record<string, string> = {
   america_norte: '#a7b98a', america_sur: '#d0906c', europa: '#8fa6b8', africa: '#bb9ab2', asia: '#dcb95f', oceania: '#e29a86',
 }
 const SEPIA = '#6b513a', COLUMNAS = 3, FILAS = 2

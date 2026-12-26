@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { IDS, NEUTRAL, type Estado } from '../src/index.ts'
+import { CONFIG, IDS, NEUTRAL, type Estado } from '../src/index.ts'
 import type { Nivel } from '../src/bots.ts'
 import { jugar } from '../sim/partida.ts'
 
 /** Lo que tiene que ser cierto después de cualquier acción. */
 function invariantes(e: Estado): void {
   const cartas = [...e.mazo, ...e.descarte, ...e.jugadores.flatMap((j) => j.mano)].map((c) => c.id)
-  if (cartas.length !== 40 || new Set(cartas).size !== 40) throw new Error(`Hay ${cartas.length} cartas`)
+  if (cartas.length !== 36 || new Set(cartas).size !== 36) throw new Error(`Hay ${cartas.length} cartas`)
+  if ([...e.mazo, ...e.descarte].some((c) => c.usada)) throw new Error('Una carta volvió al mazo marcada como usada')
   for (const id of IDS) {
     const t = e.territorios[id]!
     // En el reparto, un país libre todavía no tiene tropas.
@@ -16,7 +17,7 @@ function invariantes(e: Estado): void {
   for (const j of e.jugadores) {
     const c = j.comandante.territorio
     if (c !== null && e.territorios[c]!.dueno !== j.id) throw new Error(`Comandante de ${j.nombre} en territorio ajeno`)
-    if (j.porUbicar < 0 || j.mano.length > 6) throw new Error(`${j.nombre} fuera de límites`)
+    if (j.porUbicar < 0 || j.mano.length > CONFIG.manoMaxima) throw new Error(`${j.nombre} fuera de límites`)
   }
 }
 

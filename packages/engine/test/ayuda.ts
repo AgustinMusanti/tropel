@@ -33,6 +33,14 @@ export const conComandante = (e: Estado, j: number, territorio: string): Estado 
   e.jugadores[j]!.comandante = { territorio, vuelveEn: 0, reubicable: false }
   return e
 }
+/** Cierra el turno levantando la carta si corresponde, sin usarla. */
+export function pasarTurno(e: Estado): Estado {
+  const jugador = e.orden[e.puesto]!
+  e = aplicar(e, { tipo: 'terminar_turno', jugador }).estado
+  if (e.fase !== 'carta') return e
+  return correr(e, { tipo: 'levantar_carta', jugador }, { tipo: 'terminar_turno', jugador }).e
+}
+export const cartaDePais = (pais: string): Carta => crearMazo().find((c) => c.pais === pais)!
 export const cartaDe = (t: Tactica, copia = 0): Carta => crearMazo().filter((c) => c.tactica === t)[copia]!
 export const darCartas = (e: Estado, j: number, ...cartas: Carta[]): Estado => {
   e.jugadores[j]!.mano.push(...cartas)

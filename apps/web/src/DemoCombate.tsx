@@ -41,6 +41,14 @@ const OTROS: Caso[] = [
   { nombre: 'Refuerzos', estado: () => { const e = mesa({ canada: [0, 2] }); e.fase = 'refuerzos'; e.jugadores[0]!.porUbicar = 5; return e }, accion: { tipo: 'ubicar', jugador: 0, territorio: 'canada', cantidad: 3 } },
   { nombre: 'Reagrupar', estado: () => { const e = mesa({ argentina: [0, 6], brasil: [0, 1] }); e.fase = 'reagrupar'; return e }, accion: { tipo: 'reagrupar', jugador: 0, desde: 'argentina', hacia: 'brasil', tropas: 5, comandante: false } },
   {
+    nombre: 'Levantar carta', accion: { tipo: 'levantar_carta', jugador: 0 },
+    estado: () => { const e = mesa({}); e.fase = 'carta'; e.turno.conquistas = 1; return e },
+  },
+  {
+    nombre: 'Tropas de país', accion: { tipo: 'usar_bono', jugador: 0, carta: crearMazo().find((c) => c.pais === 'brasil')!.id },
+    estado: () => { const e = mesa({ brasil: [0, 2] }), c = e.mazo.find((x) => x.pais === 'brasil')!; e.fase = 'refuerzos'; e.jugadores[0]!.mano = [c]; e.mazo = e.mazo.filter((x) => x !== c); return e },
+  },
+  {
     nombre: 'Canje', accion: { tipo: 'canjear', jugador: 0, cartas: [0, 1, 2] },
     estado: () => { const e = mesa({}); e.fase = 'refuerzos'; e.jugadores[0]!.mano = crearMazo().slice(0, 3); e.mazo = e.mazo.filter((c) => c.id > 2); return e },
   },
