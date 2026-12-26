@@ -37,3 +37,10 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
   })
   return lineas
 }
+
+/** "Agus pierde 1, Valen pierde 1": el resultado de una tirada en una línea. */
+export function resumenTirada(t: Pick<Extract<Evento, { tipo: 'dados_tirados' }>, 'atacante' | 'defensor' | 'bajasAtaque' | 'bajasDefensa'>, nombreDe: (j: number) => string): string {
+  const una = (j: number, n: number): string => (n === 0 ? '' : j === NEUTRAL ? `los neutrales pierden ${n}` : `${nombreDe(j)} pierde ${n}`)
+  const s = [una(t.atacante, t.bajasAtaque), una(t.defensor, t.bajasDefensa)].filter(Boolean).join(', ')
+  return s[0]!.toUpperCase() + s.slice(1)
+}

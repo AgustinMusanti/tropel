@@ -3,7 +3,7 @@ import { memo, useEffect, useRef, type CSSProperties, type MouseEvent, type Reac
 import { Escenario } from '../animacion/escenario.ts'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
-import { aplicarAMesa, bajaEnMesa, conectarEscenario, saltear, seVeLaCarta, tocar, turnoDe, usarJuego } from '../juego.ts'
+import { aplicarAMesa, apurar, bajaEnMesa, conectarEscenario, mostrarTirada, seVeLaCarta, tocar, turnoDe, usarJuego } from '../juego.ts'
 import { Camara } from './camara.ts'
 import { Lamina, paisEn } from './lamina.ts'
 
@@ -66,7 +66,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
       camara: c, capa: escena.current!, aplicar: aplicarAMesa, baja: bajaEnMesa,
       cerradas: () => { const { estado, clima } = usarJuego.getState(); return MAPA.rutas.filter((r) => !rutaAbierta({ ...estado, ...clima }, r, -1)).map((r) => r.id) },
       deJugador: (j) => { const { mesa } = usarJuego.getState(); return MAPA.territorios.filter((t) => mesa[t.id]!.dueno === j).map((t) => t.id) },
-      seVeLaCarta,
+      seVeLaCarta, mostrarTirada, nombreDe: (j) => usarJuego.getState().estado.jugadores[j]?.nombre ?? 'Los neutrales',
       casaDe: (j) => usarJuego.getState().estado.jugadores[j]?.casa ?? null,
     }))
     const acomodar = (): void => {
@@ -95,7 +95,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
   const papel = (id: string): string => (!eligiendo ? '' : id === desde ? 'origen' : id === hacia ? 'destino' : objetivos.includes(id) ? 'posible' : 'ajeno')
   const comandantes = new Map(vista.jugadores.flatMap((j) => (j.comandante.territorio ? [[j.comandante.territorio, CASAS[j.casa].color] as const] : [])))
   return (
-    <div className="mapa" ref={marco} data-reparto={vista.fase === 'eleccion'} data-eligiendo={eligiendo && !animando} onPointerDownCapture={() => { if (animando) saltear() }} onClick={tocarTierra}>
+    <div className="mapa" ref={marco} data-reparto={vista.fase === 'eleccion'} data-eligiendo={eligiendo && !animando} onPointerDownCapture={() => { if (animando) apurar() }} onClick={tocarTierra}>
       <div className="capa" ref={capa} style={{ width: MAPA.ancho, height: MAPA.alto }}>
         <div className="mar"><div className="oleaje" /></div>
         <div className="lamina" ref={papelMapa} />

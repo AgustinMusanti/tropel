@@ -1,10 +1,13 @@
 import {
   CONFIG, condicionesDe, debeCanjear, motivoNoBono, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Fase, type Vista,
 } from '@vendaval/engine'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Emblema } from '../casas.tsx'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { caraDado } from '../animacion/figuras.ts'
+import type { Tirada as TTirada } from '../animacion/escenario.ts'
+import { CASAS, Emblema, PAPEL, TINTA } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { comparten, elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
+import { resumenTirada } from '../relato.ts'
 
 const FASES: [Fase, string][] = [['refuerzos', 'Refuerzos'], ['ataque', 'Ataque'], ['reagrupar', 'Reagrupar'], ['carta', 'Carta']]
 const cuantas = (n: number): string => `${n} ${n === 1 ? 'tropa' : 'tropas'}`
@@ -32,17 +35,33 @@ function Cantidad({ texto, valor, min, max, alCambiar }: { texto: string; valor:
 
 /** El único panel de jugada: dice qué toca hacer y tiene los botones para hacerlo. */
 export function PanelAccion({ vista, desde, hacia, modo, alCanjear }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null; alCanjear: (trio: number[]) => void }): ReactNode {
-  const animando = usarJuego((j) => j.animando), aviso = usarJuego((j) => j.aviso)
+  const animando = usarJuego((j) => j.animando), aviso = usarJuego((j) => j.aviso), tirada = usarJuego((j) => j.tirada)
   const quien = vista.jugadores[turnoDe(vista)]!, mio = vista.yo === quien.id
   return (
-    <section className="papel panel-accion" aria-label={mio ? 'Tu jugada' : `Juega ${quien.nombre}`} data-animando={animando}>
+    <section className="papel panel-accion" aria-label={mio ? 'Tu jugada' : `Juega ${quien.nombre}`} data-animando={animando} data-tirada={tirada !== null}>
+      {tirada && <Tirada t={tirada} vista={vista} />}
       <Fases fase={vista.fase} />
       {vista.fase === 'eleccion' ? <Eleccion vista={vista} /> : mio
         ? <Contenido key={`${vista.fase}${desde}${hacia}${vista.turno.pendiente?.tipo}${modo?.tipo}`} vista={vista} desde={desde} hacia={hacia} modo={modo} alCanjear={alCanjear} />
-        : <div className="jugada"><p className="indicacion">Juega <strong>{quien.nombre}</strong>. <span className="detalle">Tocá el mapa para apurar.</span></p></div>}
+        : <div className="jugada"><p className="indicacion">Juega <strong>{quien.nombre}</strong>.</p><div className="botones"><button type="button" className="boton" disabled={!animando} onClick={saltear}>Saltear</button></div></div>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
       {animando && mio && vista.fase !== 'eleccion' && <button type="button" className="tapa" onClick={saltear}><span>Saltear</span></button>}
     </section>
+  )
+}
+
+/** La última tirada, en chico: por si alguien se la perdió. */
+function Tirada({ t, vista }: { t: TTirada; vista: Vista }): ReactNode {
+  const fila = (xs: number[], jugador: number, otros: number[], defiende: boolean): ReactNode => {
+    const j = vista.jugadores[jugador], c = j ? CASAS[j.casa] : { color: PAPEL, sobre: TINTA }
+    const pierde = (i: number): boolean => otros[i] === undefined || (defiende ? otros[i]! > xs[i]! || (t.moralAlta && otros[i] === xs[i]) : xs[i]! < otros[i]! || (!t.moralAlta && otros[i] === xs[i]))
+    return <span className="fila-dados" style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>{xs.map((n, i) => <span key={i} className={`dado ${pierde(i) ? 'pierde' : ''}`} dangerouslySetInnerHTML={{ __html: caraDado(n) }} />)}</span>
+  }
+  return (
+    <p className="tirada" aria-label={`Última tirada: ${t.dadosAtaque.join(', ')} contra ${t.dadosDefensa.join(', ')}. ${resumenTirada(t, (j) => vista.jugadores[j]!.nombre)}.`}>
+      {fila(t.dadosAtaque, t.atacante, t.dadosDefensa, false)}<span aria-hidden="true">contra</span>{fila(t.dadosDefensa, t.defensor, t.dadosAtaque, true)}
+      <strong>{resumenTirada(t, (j) => vista.jugadores[j]!.nombre)}</strong>
+    </p>
   )
 }
 

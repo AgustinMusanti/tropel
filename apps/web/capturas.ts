@@ -5,12 +5,16 @@
  */
 import { chromium, type Page } from '@playwright/test'
 import { revisar } from './revisar.ts'
+import { DADOS } from './src/animacion/ritmo.ts'
 
 const URL_BASE = process.env.URL_BASE ?? 'http://localhost:5173/'
 const SALIDA = new URL('../../docs/capturas/', import.meta.url)
 const CASOS: [string, number, number, string][] = [
   ['compu', 1440, 900, ''],
   ['compu-6', 1440, 900, '?jugadores=6'],
+  ['compu-6-completo', 1440, 900, '?completo&jugadores=6&viento=popa'],
+  ['compu-ancha', 1920, 945, ''],
+  ['notebook', 1366, 650, '?completo&jugadores=4'],
   ['compu-apaisada', 900, 1440, ''],
   ['tablet', 768, 1024, '?completo&viento=pampero'],
   ['tablet-acostada', 1024, 768, '?completo&jugadores=3'],
@@ -56,7 +60,7 @@ const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Pro
   await pagina.close()
 }
 
-/** Los combates de `/demo-combate`: que terminen como dice el motor, en el tiempo pedido, y que se puedan saltear. */
+/** Los combates de `/demo-combate`: que terminen como dice el motor, que los dados queden quietos lo pedido y que un toque pase al choque. */
 const combates = async (width: number, height: number, foto: string | null, quieto = false, mas = false): Promise<void> => {
   const fallas: string[] = []
   const pagina = await navegador.newPage({ viewport: { width, height }, deviceScaleFactor: width < 1000 ? 2 : 1, reducedMotion: quieto ? 'reduce' : 'no-preference' })
@@ -65,26 +69,66 @@ const combates = async (width: number, height: number, foto: string | null, quie
   await pagina.goto(`${URL_BASE}demo-combate${mas ? '?mas' : ''}`)
   await pagina.waitForSelector('.barra-demo')
   await pagina.evaluate(() => document.fonts.ready.then(() => undefined))
+  // Anota cada pausa de los dados: cuánto duró, si nadie pelea mientras tanto y si se ven enteros.
+  await pagina.evaluate(() => {
+    const w = window as unknown as { pausas: { ms: number; pelea: boolean; tapado: boolean }[] }
+    w.pausas = []
+    let desde = 0, pelea = false, tapado = false
+    new MutationObserver(() => {
+      const d = document.querySelector('.dados[data-quieto]')
+      if (d && !desde) {
+        desde = performance.now()
+        pelea = document.querySelector('.soldado[data-pose="ataque"], .soldado[data-pose="caida"]') !== null
+        // Se mide cuando ya se dibujó: recién creado, todavía no está en su lugar.
+        setTimeout(() => {
+          const t = d.querySelector('.tapete')!.getBoundingClientRect(), barra = document.querySelector('.barra-demo')!.getBoundingClientRect(), franja = document.querySelector('.franja')!.getBoundingClientRect()
+          tapado = t.left < 0 || t.right > innerWidth || t.top < franja.bottom - 1 || t.bottom > barra.top + 1
+        }, 120)
+      } else if (!d && desde) { w.pausas.push({ ms: performance.now() - desde, pelea, tapado }); desde = 0 }
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-quieto'] })
+  })
   const texto = pagina.locator('.barra-demo p span')
   const tiempos: string[] = []
   const correr = async (nombre: string, alEmpezar?: () => Promise<void>): Promise<number> => {
+    await pagina.evaluate(() => { (window as unknown as { pausas: unknown[] }).pausas = [] })
     await pagina.getByRole('button', { name: nombre, exact: true }).click()
-    await pagina.waitForFunction(() => /saltear/.test(document.querySelector('.barra-demo p span')!.textContent!))
+    await pagina.waitForFunction(() => /toque/.test(document.querySelector('.barra-demo p span')!.textContent!))
     await alEmpezar?.()
-    await pagina.waitForFunction(() => /Duró/.test(document.querySelector('.barra-demo p span')!.textContent!), undefined, { timeout: 15_000 })
+    await pagina.waitForFunction(() => /Duró/.test(document.querySelector('.barra-demo p span')!.textContent!), undefined, { timeout: 40_000 })
     if (await pagina.locator('.escena > *').count()) fallas.push(`${nombre}: quedaron figuras en el mapa`)
     return Number((await texto.textContent())!.match(/[\d,]+/)![0].replace(',', '.'))
   }
+  const pausas = (): Promise<{ ms: number; pelea: boolean; tapado: boolean }[]> => pagina.evaluate(() => (window as unknown as { pausas: { ms: number; pelea: boolean; tapado: boolean }[] }).pausas)
   if (await pagina.locator('.barra-demo .boton').first().isVisible()) fallas.push(...(await pagina.evaluate(revisar)))
   const casos = await pagina.locator('.barra-demo .boton:visible').allTextContents().then((xs) => (mas && quieto ? xs.filter((x) => x !== 'Victoria') : xs))
   for (const c of casos) {
-    const t = await correr(c, foto && c === 'Gana el ataque' ? async () => { await pagina.waitForTimeout(1650); await pagina.screenshot({ path: new URL(`${foto}.png`, SALIDA).pathname.slice(1) }) } : undefined)
+    const t = await correr(c, foto && c === 'Gana el ataque' ? async () => { await pagina.waitForSelector('.dados[data-quieto]', { state: 'attached' }); await pagina.waitForTimeout(250); await pagina.screenshot({ path: new URL(`${foto}.png`, SALIDA).pathname.slice(1) }) } : undefined)
     tiempos.push(`${c} ${t}`)
-    if (c === 'A fondo' && t > 3) fallas.push(`a fondo tardó ${t} s`)
-    const tope = mas && !quieto ? (/Pampero|Sudestada|popa|Vendaval|Calma/.test(c) ? 1.95 : c === 'Victoria' ? 3.3 : c === 'Cae un comandante' ? 5.5 : 1.15) : quieto ? 2.2 : 5
-    if (t > tope) fallas.push(`${c} tardó ${t} s`)
+    const ps = await pausas()
+    ps.forEach((p, i) => {
+      const pide = i === ps.length - 1 ? DADOS.quietos : DADOS.quietosMedio
+      if (Math.abs(p.ms - pide) > 150) fallas.push(`${c}: la pausa ${i + 1} duró ${Math.round(p.ms)} ms y tenía que durar ${pide}`)
+      if (p.pelea) fallas.push(`${c}: pelean durante la pausa ${i + 1}`)
+      if (p.tapado) fallas.push(`${c}: los dados quedaron tapados en la pausa ${i + 1}`)
+    })
+    // Lo demás no se alarga: se descuentan los dados.
+    const resto = t - ps.reduce((s, p, i) => s + p.ms + (quieto ? 0 : i === ps.length - 1 ? DADOS.ruedan : DADOS.ruedanMedio + DADOS.choqueMedio), 0) / 1000
+    const tope = mas && !quieto ? (/Pampero|Sudestada|popa|Vendaval|Calma/.test(c) ? 1.95 : c === 'Victoria' ? 3.3 : c === 'Cae un comandante' ? 4.5 : 1.15) : quieto ? 1.2 : 4.4
+    if (resto > tope) fallas.push(`${c}: sin contar los dados tardó ${resto.toFixed(1)} s`)
   }
-  const salteado = await correr(mas ? (quieto ? 'Vendaval' : 'Victoria') : 'A fondo', async () => { await pagina.waitForTimeout(500); await pagina.mouse.click(width / 2, height * 0.35) })
+  if (!mas) {
+    // Un toque corta la pausa y sigue el choque; no termina el combate.
+    await correr('Gana el ataque', async () => {
+      await pagina.waitForSelector('.dados[data-quieto]', { state: 'attached' })
+      await pagina.mouse.click(width - 90, height * 0.32)
+      await pagina.waitForTimeout(120)
+      if (await pagina.locator('.dados[data-quieto]').count()) fallas.push('el toque no cortó la pausa')
+      if (!quieto && !(await pagina.locator('.soldado').count())) fallas.push('el toque salteó el combate entero')
+    })
+  }
+  // "Saltear" sí termina todo: en la demo es tocar un botón durante la animación.
+  const otra = mas ? (quieto ? 'Vendaval' : 'Victoria') : 'A fondo'
+  const salteado = await correr(otra, async () => { await pagina.waitForTimeout(500); await pagina.getByRole('button', { name: otra, exact: true }).click() })
   if (salteado > 1) fallas.push(`al saltear tardó ${salteado} s`)
   mal += fallas.length
   console.log(`${fallas.length ? '✗' : '✓'} ${mas ? 'tácticas' : 'combates'} ${width}×${height}${quieto ? ' sin movimiento' : ''}: ${tiempos.join(' · ')} · salteado ${salteado}${fallas.map((f) => `\n    ${f}`).join('')}`)
@@ -96,16 +140,8 @@ if (!parte || parte === 'pantallas') {
   const cola = [...CASOS]
   await Promise.all(Array.from({ length: 4 }, async () => { for (let c = cola.shift(); c; c = cola.shift()) await caso(c) }))
 }
-// De a uno: en paralelo se frenarían entre sí y los tiempos no dirían nada.
-if (!parte || parte === 'combates') {
-  await combates(1440, 900, 'compu-combate')
-  await combates(390, 844, 'celular-combate')
-  await combates(844, 390, 'celular-acostado-combate', true)
-}
-if (!parte || parte === 'tacticas') {
-  await combates(1440, 900, null, false, true)
-  await combates(390, 844, null, false, true)
-  await combates(390, 844, null, true, true)
-}
+// Los tres tamaños a la vez: casi todo es espera, y las pausas se miden igual.
+if (!parte || parte === 'combates') await Promise.all([combates(1440, 900, 'compu-combate'), combates(390, 844, 'celular-combate'), combates(844, 390, 'celular-acostado-combate', true)])
+if (!parte || parte === 'tacticas') await Promise.all([combates(1440, 900, null, false, true), combates(390, 844, null, false, true), combates(390, 844, null, true, true)])
 await navegador.close()
 process.exitCode = mal ? 1 : 0

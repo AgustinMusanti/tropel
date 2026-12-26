@@ -6,24 +6,27 @@ import { INFO_TACTICA, MAPA, nombre, NOMBRE_VIENTO, region, ruta as rutaDe, terr
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import type { Camara } from '../mapa/camara.ts'
 import { almena, bandera, barril, bote, caraDado, galones, ojo, polvo, racha, sol, soldado, type Pose } from './figuras.ts'
+import { resumenTirada } from '../relato.ts'
+import { DADOS } from './ritmo.ts'
 import { sonar, vibrar } from './sonido.ts'
 
 export type Velocidad = 'normal' | 'rapida' | 'instantanea'
 type P = readonly [number, number]
-type Tirada = Extract<Evento, { tipo: 'dados_tirados' }>
+export type Tirada = Extract<Evento, { tipo: 'dados_tirados' }>
 type Conquista = Extract<Evento, { tipo: 'territorio_conquistado' }>
 
 /** Duraciones en milisegundos a velocidad normal. */
 export const TIEMPOS = {
-  marcha: 500, mar: 700, dados: 600, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, viento: 1800, tactica: 1000, comandante: 1200, victoria: 3000,
-  /** Tope de un ataque a fondo completo. */
-  aFondo: 3000,
+  marcha: 500, mar: 700, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, viento: 1800, tactica: 1000, comandante: 1200, victoria: 3000,
 }
 
 export interface Mesa {
   camara: Camara
   capa: HTMLElement
   casaDe: (jugador: number) => Casa | null
+  nombreDe: (jugador: number) => string
+  /** Los dados ya frenaron: desde acá el resultado queda en el panel. */
+  mostrarTirada: (t: Tirada) => void
   /** Si la carta que levanta ese jugador se puede mostrar de frente. */
   seVeLaCarta: (jugador: number) => boolean
   /** Pasa a la pantalla lo que contó el evento. */
@@ -46,6 +49,9 @@ export class Escenario {
   private readonly m: Mesa
   private factor = 1
   private saltado = false
+  private peleando = false
+  /** Corta la pausa de los dados. null si no hay ninguna. */
+  private seguir: (() => void) | null = null
   private vivas = new Set<Animation>()
   private esperas = new Set<() => void>()
   private sueltos = new Set<Element>()
@@ -59,15 +65,17 @@ export class Escenario {
     try {
       for (let i = 0; i < eventos.length; i++) {
         const ev = eventos[i]!
-        if (this.saltado) { this.m.aplicar(ev); continue }
+        if (this.saltado) { this.pasar(ev); continue }
         if (ev.tipo === 'dados_tirados') {
           const tiradas = [ev]
           for (let n = eventos[i + 1]; n?.tipo === 'dados_tirados' && n.desde === ev.desde && n.hacia === ev.hacia; n = eventos[i + 1]) { tiradas.push(n); i++ }
           const sig = eventos[i + 1]
           const gano = sig?.tipo === 'territorio_conquistado' ? sig : null
           if (gano) i++
+          this.peleando = true
           if (quieto) await this.combateQuieto(tiradas, gano)
           else await this.combate(tiradas, gano)
+          this.peleando = false
         } else if (quieto) await this.quieto(ev)
         else if (ev.tipo === 'tropas_ubicadas' && eventos[i + 1]?.tipo === 'tropas_ubicadas') {
           // Un reparto entero cae como una lluvia corta, sin mover la cámara.
@@ -78,10 +86,20 @@ export class Escenario {
         else await this.uno(ev)
       }
     } finally {
+      this.peleando = false
       this.limpiar()
     }
   }
-  /** Un toque: todo salta al final. */
+  private pasar(ev: Evento): void {
+    if (ev.tipo === 'dados_tirados') this.m.mostrarTirada(ev)
+    this.m.aplicar(ev)
+  }
+  /** Un toque en el mapa: en un combate pasa de los dados al choque; en lo demás, salta al final. */
+  apurar(): void {
+    if (this.peleando) this.seguir?.()
+    else this.saltear()
+  }
+  /** Todo salta al final. */
   saltear(): void {
     this.saltado = true
     for (const a of this.vivas) a.finish()
@@ -101,6 +119,30 @@ export class Escenario {
       const t = setTimeout(fin, ms * this.factor)
       this.esperas.add(fin)
     })
+  }
+  /** Los dados van arriba de la pelea, o abajo si no hay lugar. Nunca salen de lo que dejan libre los controles. */
+  private ubicarDados(el: HTMLElement, x: number, techo: number, piso: number): void {
+    const cam = this.m.camara, z = cam.zona(), { x: cx, y: cy, k } = cam.encuadre
+    const alto = matchMedia('(max-height: 520px)').matches ? 124 : 166
+    const entre = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v))
+    const [px, py] = cam.enPantalla([x, techo]), abajo = cam.enPantalla([x, piso])[1]
+    const y = py - alto - 12 > z.y ? py - alto / 2 : abajo + alto / 2
+    el.style.transform = `translate(${(entre(px, z.x + 130, z.x + z.w - 130) - cx) / k}px, ${(entre(y, z.y + alto / 2 + 6, z.y + z.h - alto / 2 - 6) - cy) / k}px) scale(${1 / k})`
+  }
+  /** Los dados quietos, con el resultado a la vista. Un toque la corta. */
+  private async leerDados(el: HTMLElement, t: Tirada, ms: number): Promise<void> {
+    this.m.mostrarTirada(t)
+    if (this.saltado) return
+    this.marcar(el, t)
+    el.querySelector('.resumen')!.textContent = resumenTirada(t, this.m.nombreDe)
+    el.dataset.quieto = ''
+    await new Promise<void>((ok) => {
+      const fin = (): void => { clearTimeout(reloj); this.esperas.delete(fin); this.seguir = null; ok() }
+      const reloj = setTimeout(fin, ms * this.factor)
+      this.esperas.add(fin)
+      this.seguir = fin
+    })
+    delete el.dataset.quieto
   }
   private async animar(el: Element | null, cuadros: Keyframe[], ms: number, mas: KeyframeAnimationOptions = {}): Promise<void> {
     if (!el || this.saltado) return
@@ -128,9 +170,6 @@ export class Escenario {
 
   private async combate(tiradas: Tirada[], gano: Conquista | null): Promise<void> {
     const { desde, hacia, atacante, defensor, modo } = tiradas[0]!
-    const empezo = performance.now()
-    // Si la compu viene lenta, el tope de 3 segundos se respeta igual: se acorta lo que falta.
-    const queda = (): number => modo === 'a_fondo' ? TIEMPOS.aFondo - 200 - (performance.now() - empezo) / this.factor : Infinity
     const A = territorio(desde).ficha, B = territorio(hacia).ficha
     const r = tiradas[0]!.ruta ? rutaDe(tiradas[0]!.ruta)! : null
     const viaje = r ? puntosDeRuta(r.path, r.entre[0] !== desde) : null
@@ -140,17 +179,7 @@ export class Escenario {
 
     const primera = tiradas[0]!, ultima = tiradas.at(-1)!, medio = tiradas.slice(0, -1)
     const pares = Math.min(ultima.dadosAtaque.length, ultima.dadosDefensa.length)
-    const cierre = gano ? TIEMPOS.conquista : TIEMPOS.defensa
-    const llegada = viaje ? TIEMPOS.mar : TIEMPOS.marcha
-    // A fondo entra todo en 3 segundos: los asaltos del medio se reparten lo que sobra.
-    const plan = { llegada, dados: TIEMPOS.dados, par: TIEMPOS.par, cierre, medio: 0 }
-    if (modo === 'a_fondo') {
-      const libre = TIEMPOS.aFondo - 120
-      const fijo = llegada + TIEMPOS.dados + pares * TIEMPOS.par + cierre
-      const paraMedio = medio.length ? Math.min(medio.length * 190, 800) : 0
-      const f = Math.min(1, (libre - paraMedio) / fijo)
-      Object.assign(plan, { llegada: llegada * f, dados: TIEMPOS.dados * f, par: TIEMPOS.par * f, cierre: cierre * f, medio: medio.length ? paraMedio / medio.length : 0 })
-    }
+    const plan = { llegada: viaje ? TIEMPOS.mar : TIEMPOS.marcha, par: TIEMPOS.par, cierre: gano ? TIEMPOS.conquista : TIEMPOS.defensa }
 
     const k = this.m.camara.acercar(r?.cruzaBorde ? [M, B] : [A, M, B], plan.llegada * 0.9 * this.factor)
     const e = 1 / k
@@ -185,28 +214,30 @@ export class Escenario {
     // Los dados van arriba de todo lo que pelea, fichas incluidas; abajo si no hay lugar.
     const cerca = [A, M, B].filter((p) => Math.abs(p[0] - M[0]) * k < 130 && Math.abs(p[1] - M[1]) * k < 170)
     const techo = Math.min(M[1] - 76 * e, ...cerca.map((p) => p[1] - 22 * e)), piso = Math.max(...cerca.map((p) => p[1]))
-    const arriba = this.m.camara.enPantalla([M[0], techo])[1] - 100 > this.m.camara.zona().y
     const dados = this.crear('dados', '')
-    dados.style.transform = en([M[0], arriba ? techo - 52 * e : piso + 112 * e])
+    this.ubicarDados(dados, M[0], techo, piso + 36 * e)
 
+    const achicar = (t: Tirada): void => { for (const s of [...atacan.splice(t.dadosAtaque.length), ...defienden.splice(Math.min(3, t.dadosDefensa.length))]) this.quitar(s) }
     for (const t of medio) {
-      if (this.saltado) { this.m.aplicar(t); continue }
-      this.ponerDados(dados, t, casaA, casaD, dir)
-      sonar('choque')
-      if (t.bajasAtaque) this.menos(M, -dir, t.bajasAtaque, e, plan.medio)
-      if (t.bajasDefensa) this.menos(M, dir, t.bajasDefensa, e, plan.medio)
-      for (const s of [...atacan, ...defienden]) this.pose(s, 'ataque')
+      if (this.saltado) { this.pasar(t); continue }
+      achicar(t)
+      for (const s of [...atacan, ...defienden]) this.pose(s, 'quieto')
+      await this.rodar(dados, t, casaA, casaD, dir, DADOS.ruedanMedio)
+      await this.leerDados(dados, t, DADOS.quietosMedio)
       this.m.aplicar(t)
-      await this.espera(plan.medio)
+      if (this.saltado) continue
+      sonar('choque')
+      if (t.bajasAtaque) this.menos(M, -dir, t.bajasAtaque, e, 420)
+      if (t.bajasDefensa) this.menos(M, dir, t.bajasDefensa, e, 420)
+      for (const s of [...atacan, ...defienden]) this.pose(s, 'ataque')
+      await this.espera(DADOS.choqueMedio)
     }
-    for (const s of [...atacan.splice(ultima.dadosAtaque.length), ...defienden.splice(Math.min(3, ultima.dadosDefensa.length))]) this.quitar(s)
+    achicar(ultima)
     for (const s of [...atacan, ...defienden]) this.pose(s, 'quieto')
 
     // El último asalto se ve entero.
-    const resto = plan.dados + pares * plan.par + plan.cierre, ajuste = Math.max(0.3, Math.min(1, queda() / resto))
-    plan.dados *= ajuste
-    plan.par *= ajuste
-    await this.rodar(dados, ultima, casaA, casaD, dir, plan.dados)
+    await this.rodar(dados, ultima, casaA, casaD, dir, DADOS.ruedan)
+    await this.leerDados(dados, ultima, DADOS.quietos)
     let quedanBajas = ultima.bajasDefensa
     let restaA = ultima.bajasAtaque, restaD = ultima.bajasDefensa
     for (let i = 0; i < pares; i++) {
@@ -223,7 +254,6 @@ export class Escenario {
 
     void this.animar(dados, [{ opacity: 1 }, { opacity: 0 }], 200)
     const vivos = (xs: HTMLElement[]): HTMLElement[] => xs.filter((s) => s.dataset.pose !== 'caida')
-    plan.cierre = Math.max(250, Math.min(plan.cierre, queda()))
     if (gano) {
       await this.entrar(vivos(atacan), gano, B, e, en, plan.cierre, casaA)
       this.m.camara.volver(700, 450)
@@ -258,15 +288,21 @@ export class Escenario {
   /** Sin movimiento: los dados y el resultado, a la vista el tiempo justo para leerlos. */
   private async combateQuieto(tiradas: Tirada[], gano: Conquista | null): Promise<void> {
     const t = tiradas.at(-1)!, A = territorio(t.desde).ficha, B = territorio(t.hacia).ficha
-    const dados = this.crear('dados', '')
-    const e = 1 / this.m.camara.encuadre.k, dir = Math.sign(B[0] - A[0]) || 1
-    dados.style.transform = `translate(${(A[0] + B[0]) / 2}px, ${(A[1] + B[1]) / 2 - 80 * e}px) scale(${e})`
-    this.ponerDados(dados, t, this.m.casaDe(t.atacante), this.m.casaDe(t.defensor), dir)
-    for (const x of tiradas) this.m.aplicar(x)
+    const dados = this.crear('dados', ''), dir = Math.sign(B[0] - A[0]) || 1
+    this.m.camara.asomar([A, B], 0)
+    const e = 1 / this.m.camara.encuadre.k
+    this.ubicarDados(dados, (A[0] + B[0]) / 2, Math.min(A[1], B[1]) - 24 * e, Math.max(A[1], B[1]) + 44 * e)
+    for (const x of tiradas) {
+      if (this.saltado) { this.pasar(x); continue }
+      this.ponerDados(dados, x, this.m.casaDe(x.atacante), this.m.casaDe(x.defensor), dir)
+      sonar('dado')
+      await this.leerDados(dados, x, x === t ? DADOS.quietos : DADOS.quietosMedio)
+      this.m.aplicar(x)
+    }
     if (gano) this.m.aplicar(gano)
     sonar(gano ? 'conquista' : t.bajasAtaque > t.bajasDefensa ? 'defensa' : 'choque')
-    await this.espera(1100)
     this.quitar(dados)
+    this.m.camara.volver(700, 0)
   }
 
   private pose(s: HTMLElement, p: Pose): void { if (s.dataset.pose !== 'caida') s.dataset.pose = p }
@@ -290,11 +326,10 @@ export class Escenario {
       const c = casa ? CASAS[casa] : { color: PAPEL, sobre: TINTA }
       return `<span class="dado" style="--casa:${c.color};--sobre:${c.sobre}">${caraDado(valor(xs[i]!))}</span>`
     }
-    return `<div class="tapete" data-dir="${dir}">${Array.from({ length: n }, (_, i) => `<div class="par">${cubo(t.dadosAtaque, i, casaA)}${cubo(t.dadosDefensa, i, casaD)}</div>`).join('')}</div>`
+    return `<div class="tapete" data-dir="${dir}">${Array.from({ length: n }, (_, i) => `<div class="par">${cubo(t.dadosAtaque, i, casaA)}${cubo(t.dadosDefensa, i, casaD)}</div>`).join('')}</div><p class="resumen"></p>`
   }
   private ponerDados(el: HTMLElement, t: Tirada, casaA: Casa | null, casaD: Casa | null, dir: number): void {
     el.innerHTML = this.htmlDados(t, casaA, casaD, dir, (n) => n)
-    this.marcar(el, t)
   }
   private marcar(el: HTMLElement, t: Tirada): void {
     el.querySelectorAll('.par').forEach((p, i) => {
@@ -304,6 +339,8 @@ export class Escenario {
       const gana = a > d || (t.moralAlta && a === d)
       ;(gana ? y : x).classList.add('pierde')
       ;(gana ? x : y).classList.add('gana')
+      // En un empate defiende mejor el que defiende: se avisa con un escudo.
+      if (a === d && !gana && !y.querySelector('.escudito')) y.insertAdjacentHTML('beforeend', ESCUDITO)
     })
   }
   /** Giran con caras al azar, que son solo adorno: al frenar muestran lo que dijo el motor. */
@@ -726,6 +763,7 @@ export class Escenario {
   }
 }
 
+const ESCUDITO = '<svg class="escudito" viewBox="0 0 24 26"><path d="M12 2c4 2.500 7 3 10 3 0 9-3 15-10 19C5 20 2 14 2 5c3 0 6-.5 10-3z"/></svg>'
 const DORSO = '<div class="cara dorso"><svg viewBox="0 0 40 56"><use href="#dorso"/></svg></div>'
 const frente = (c: Carta): string => `<div class="cara"><svg viewBox="0 0 24 24"><use href="#simbolo-${c.simbolo}"/></svg><b>${nombre(c.pais)}</b></div>`
 

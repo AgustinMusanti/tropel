@@ -102,7 +102,7 @@ export function BarraDemo(): ReactNode {
       <div className="botones otros">{abajo.map((c) => <button key={c.nombre} type="button" className="boton" onClick={() => mostrarCaso(c)}>{c.nombre}</button>)}</div>
       <p>
         <label>Velocidad <select value={velocidad} onChange={(ev) => cambiarVelocidad(ev.target.value as Velocidad)}><option value="normal">Normal</option><option value="rapida">Rápida</option><option value="instantanea">Instantánea</option></select></label>
-        <span>{animando ? 'Tocá para saltear.' : duracion ? `Duró ${(duracion / 1000).toFixed(1).replace('.', ',')} s.` : 'Elegí una prueba.'}</span>
+        <span>{animando ? 'Un toque pasa los dados.' : duracion ? `Duró ${(duracion / 1000).toFixed(1).replace('.', ',')} s.` : 'Elegí una prueba.'}</span>
         <a href={mas ? '/demo-combate' : '/demo-combate?mas'}>{mas ? 'Combates' : 'Tácticas y viento'}</a>
         <a href="/">Ir al inicio</a>
       </p>

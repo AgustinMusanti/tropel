@@ -8,7 +8,7 @@ import {
   type Accion, type Estado, type Evento, type Tablero, type Tactica, type Vista,
 } from '@vendaval/engine'
 import { create } from 'zustand'
-import type { Escenario, Velocidad } from './animacion/escenario.ts'
+import type { Escenario, Tirada, Velocidad } from './animacion/escenario.ts'
 import { mostrar, type Mesa } from './animacion/mostrar.ts'
 import { despertarSonido, haySonido, ponerSonido } from './animacion/sonido.ts'
 import { borrarPartida, guardarMesa, guardarPartida, partidaGuardada, type Mesa as Configuracion } from './guardado.ts'
@@ -35,6 +35,8 @@ interface Juego {
   modo: Modo | null
   animando: boolean
   aviso: string | null
+  /** La última tirada, a la vista en el panel hasta que una persona juegue otra cosa. */
+  tirada: Tirada | null
   velocidad: Velocidad
   sonido: boolean
   /** Lo que tardó la última animación, para la página de prueba. */
@@ -46,7 +48,7 @@ const vacia = crearPartida({ semilla: 1, jugadores: [{ nombre: '', casa: 'brasa'
 const LIMPIO = { desde: null, hacia: null, modo: null, aviso: null } as const
 
 export const usarJuego = create<Juego>()(() => ({
-  pantalla: 'inicio', estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, vieron: [], ...LIMPIO, animando: false, duracion: 0,
+  pantalla: 'inicio', estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, vieron: [], ...LIMPIO, tirada: null, animando: false, duracion: 0,
   velocidad: guardada === 'rapida' || guardada === 'instantanea' ? guardada : 'normal',
   sonido: haySonido(),
 }))
@@ -58,6 +60,9 @@ let ensayo = false
 export const conectarEscenario = (e: Escenario | null): void => { escenario = e }
 let salteoEn = -1000
 export const saltear = (): void => { salteoEn = performance.now(); escenario?.saltear() }
+/** Un toque en el mapa mientras pasa algo. En un combate, corta la pausa de los dados y nada más. */
+export const apurar = (): void => { if (performance.now() - salteoEn > 350) { salteoEn = performance.now(); escenario?.apurar() } }
+export const mostrarTirada = (tirada: Tirada): void => poner({ tirada })
 /** Una carta levantada se da vuelta en pantalla solo si quien juega es la única persona del dispositivo. */
 export const seVeLaCarta = (jugador: number): boolean => { const { estado } = leer(); return esHumano(estado, jugador) && !comparten(estado) }
 export const aplicarAMesa = (ev: Evento): void => poner((j) => ({ mesa: mostrar(j.mesa, ev), ...(ev.tipo === 'viento_cambio' && { clima: climaDe(ev) }) }))
@@ -92,7 +97,7 @@ export function vistaDe(estado: Estado, mesa: Mesa, presente: number | null, cli
 
 function abrir(estado: Estado, eventos: Evento[], marcas: number[], vieron: number[] = []): void {
   const humanos = estado.jugadores.filter((j) => j.control === 'humano')
-  poner({ pantalla: 'partida', estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas, vieron, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, animando: false })
+  poner({ pantalla: 'partida', estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas, vieron, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, tirada: null, animando: false })
   guardar()
   seguir()
 }
@@ -172,7 +177,7 @@ export async function jugar(accion: Accion): Promise<void> {
     const todos = [...j.eventos, ...paso.eventos], sobran = Math.max(0, todos.length - MEMORIA)
     // Mientras alguien juega, su marca avanza con cada jugada: queda clavada en la última.
     const marcas = estado.jugadores.map((x) => Math.max(0, (x.id === accion.jugador ? todos.length : j.marcas[x.id] ?? 0) - sobran))
-    return { estado: paso.estado, animando: true, aviso: null, modo: null, eventos: todos.slice(sobran), marcas }
+    return { estado: paso.estado, animando: true, aviso: null, modo: null, tirada: esHumano(estado, accion.jugador) ? null : j.tirada, eventos: todos.slice(sobran), marcas }
   })
   // Se guarda antes de animar: cerrar la página en medio de un combate no vuelve a tirar los dados.
   guardar()
@@ -187,12 +192,12 @@ export async function jugar(accion: Accion): Promise<void> {
   if (mia === vuelta) seguir()
 }
 
-/** Lo que un bot les hace a otros pasa rápido. Lo que le hace a una persona se ve completo. */
+/** Lo que hace un bot pasa rápido, salvo los dados: esos se leen siempre igual. */
 function ritmo(e: Estado, a: Accion, eventos: readonly Evento[]): Velocidad {
   const { velocidad } = leer()
   if (velocidad === 'instantanea' || esHumano(e, a.jugador)) return velocidad
   if (e.fase === 'ubicacion') return 'instantanea'
-  return eventos.some((ev) => ev.tipo === 'dados_tirados' && ev.defensor >= 0 && esHumano(e, ev.defensor)) ? velocidad : 'rapida'
+  return eventos.some((ev) => ev.tipo === 'dados_tirados') ? velocidad : 'rapida'
 }
 
 /** Cambia cada vez que se abre o se deja una partida: corta a los bots que quedaron pensando. */
@@ -241,7 +246,7 @@ export function posibles(v: Vista, desde: string | null, modo: Modo | null): str
 
 export function tocar(id: string): void {
   const { estado, desde, animando, modo, vieron } = leer(), presente = quienMira(estado, leer().presente), yo = turnoDe(estado), t = estado.territorios[id]!
-  if (animando) return saltear()
+  if (animando) return apurar()
   if (presente !== yo || estado.fase === 'fin' || leFaltaMirar(estado, vieron) !== null) return
   if (estado.fase === 'eleccion') return void jugar({ tipo: 'elegir_pais', jugador: yo, territorio: id })
   if (modo) {
