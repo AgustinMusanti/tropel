@@ -8,6 +8,8 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
   const caidas = (n: number): string => (n === 1 ? '1 tropa' : `${n} tropas`)
   eventos.forEach((e, i) => {
     switch (e.tipo) {
+      case 'pais_elegido': lineas.push(`${quien(e.jugador)} eligió ${nombre(e.territorio)}.`); break
+      case 'eleccion_deshecha': lineas.push(`${quien(e.jugador)} cambió de idea con ${nombre(e.territorio)}.`); break
       case 'dados_tirados': {
         if (e.asalto === 1) { a = 0; d = 0 }
         a += e.bajasAtaque

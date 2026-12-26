@@ -7,7 +7,7 @@ import { CONFIG } from './config.ts'
 import { existe, IDS, MAPA, nombre, territorio } from './mapa.ts'
 import { cumpleObjetivo, IDS_OBJETIVOS, objetivo } from './objetivos.ts'
 import {
-  alcanzables, conexion, cuantosTiene, jugadorActivo, motivoNoAtacar, motivoNoPasoSecreto, motivoNoReagrupar,
+  alcanzables, conexion, cuantosTiene, jugadorActivo, cupoDe, motivoNoAtacar, motivoNoElegir, motivoNoPasoSecreto, motivoNoReagrupar,
   motivoNoSabotear, puntosDe, refuerzosDe, regionCompleta, territoriosDe,
 } from './tablero.ts'
 import {
@@ -48,23 +48,11 @@ export function crearPartida(cfg: ConfigPartida): Paso {
   const opciones: Opciones = { ...CONFIG.opciones, ...cfg.opciones }
   const orden = mezclar(az, cfg.jugadores.map((_, i) => i))
 
-  let duenos: Map<string, number>
-  do {
-    const fichas = orden.flatMap((j) => Array<number>(prep.territorios).fill(j))
-    fichas.push(...Array<number>(IDS.length - fichas.length).fill(NEUTRAL))
-    const reparto = mezclar(az, fichas)
-    duenos = new Map(IDS.map((id, i) => [id, reparto[i]!]))
-  } while (MAPA.regiones.some((r) => new Set(r.territorios.map((t) => duenos.get(t))).size === 1))
-
   const objetivos = mezclar(az, IDS_OBJETIVOS)
   const jugadores = cfg.jugadores.map((j, id): Jugador => {
-    const propios = IDS.filter((t) => duenos.get(t) === id)
     return {
       id, nombre: j.nombre, casa: j.casa, control: j.control, vivo: true,
-      comandante: opciones.comandante
-        ? { territorio: propios[entero(az, propios.length)]!, vuelveEn: 0, reubicable: true }
-        : { territorio: null, vuelveEn: 0, reubicable: false },
-      porUbicar: prep.tropasExtra + orden.indexOf(id) * CONFIG.compensacionPorPuesto[n]!,
+      comandante: { territorio: null, vuelveEn: 0, reubicable: false }, porUbicar: 0, reserva: 0,
       listo: false, deshacer: [], mano: [], objetivo: objetivos[id]!,
     }
   })
@@ -73,14 +61,11 @@ export function crearPartida(cfg: ConfigPartida): Paso {
   const viento = opciones.viento ? sortearViento(az, null) : 'calma'
   const pronostico = opciones.viento ? sortearViento(az, viento) : 'calma'
   const estado: Estado = {
-    version: 1,
+    version: 2,
     opciones,
     jugadores,
-    territorios: Object.fromEntries(IDS.map((id) => {
-      const dueno = duenos.get(id)!
-      return [id, { dueno, tropas: dueno === NEUTRAL ? CONFIG.tropasNeutrales : 1, niebla: false, muralla: false }]
-    })),
-    orden, puesto: 0, ronda: 1, fase: 'ubicacion', turno: turnoNuevo(), viento, pronostico,
+    territorios: Object.fromEntries(IDS.map((id) => [id, { dueno: NEUTRAL, tropas: 0, niebla: false, muralla: false }])),
+    orden, puesto: 0, ronda: 1, fase: 'eleccion', vuelta: 1, ultimaEleccion: null, turno: turnoNuevo(), viento, pronostico,
     canjes: 0, resultado: null, azar: az.azar, mazo, descarte: [],
     resumen: {
       dominio: [jugadores.map(() => prep.territorios)], disputas: {},
@@ -89,7 +74,36 @@ export function crearPartida(cfg: ConfigPartida): Paso {
   }
   const eventos: Evento[] = [{ tipo: 'partida_iniciada', orden }]
   if (opciones.viento) eventos.push({ tipo: 'viento_cambio', ronda: 1, viento, pronostico })
+  if (opciones.repartoAlAzar) {
+    sortearPaises(estado, prep.territorios)
+    empezarUbicacion(estado, eventos)
+  }
   return { estado, eventos }
+}
+
+/** Mismos cupos que eligiendo, y tampoco nadie arranca con un continente. */
+function sortearPaises(e: Estado, cupo: number): void {
+  const fichas = e.orden.flatMap((j) => Array<number>(cupo).fill(j))
+  fichas.push(...Array<number>(IDS.length - fichas.length).fill(NEUTRAL))
+  do {
+    const reparto = mezclar(e, fichas)
+    IDS.forEach((id, i) => { const dueno = reparto[i]!; Object.assign(e.territorios[id]!, { dueno, tropas: dueno === NEUTRAL ? 0 : 1 }) })
+  } while (MAPA.regiones.some((r) => new Set(r.territorios.map((t) => e.territorios[t]!.dueno)).size === 1))
+}
+
+/** Se ocupan los neutrales y cada uno recibe la mitad de sus tropas extra; la otra mitad, en la segunda vuelta. */
+function empezarUbicacion(e: Estado, ev: Evento[]): void {
+  const n = e.jugadores.length, neutrales = territoriosDe(e, NEUTRAL)
+  for (const id of neutrales) e.territorios[id]!.tropas = CONFIG.tropasNeutrales
+  Object.assign(e, { fase: 'ubicacion', puesto: 0, vuelta: 1, ultimaEleccion: null })
+  for (const j of e.jugadores) {
+    const total = CONFIG.preparacion[n]!.tropasExtra + e.orden.indexOf(j.id) * CONFIG.compensacionPorPuesto[n]!
+    j.porUbicar = Math.ceil(total / 2)
+    j.reserva = total - j.porUbicar
+    const propios = territoriosDe(e, j.id)
+    if (e.opciones.comandante) j.comandante = { territorio: propios[entero(e, propios.length)]!, vuelveEn: 0, reubicable: true }
+  }
+  ev.push({ tipo: 'neutrales_ubicados', territorios: neutrales, tropas: CONFIG.tropasNeutrales })
 }
 
 /** Copia de trabajo: el estado que entra nunca se toca. */
@@ -116,7 +130,10 @@ export function aplicar(previo: Estado, accion: Accion): Paso {
   exigir(e.fase !== 'fin', 'La partida ya terminó.')
   const j = e.jugadores[accion.jugador]
   exigir(j, 'Ese jugador no existe.')
-  if (e.fase === 'ubicacion') {
+  if (e.fase === 'eleccion') {
+    const deshace = accion.tipo === 'deshacer' && e.ultimaEleccion?.jugador === j.id
+    exigir(deshace || jugadorActivo(e) === j.id, `Le toca elegir a ${e.jugadores[jugadorActivo(e)]!.nombre}.`)
+  } else if (e.fase === 'ubicacion') {
     exigir(!j.listo, 'Ya confirmaste tu ubicación. Falta que terminen los demás.')
   } else {
     exigir(jugadorActivo(e) === j.id, `Es el turno de ${e.jugadores[jugadorActivo(e)]!.nombre}.`)
@@ -144,6 +161,7 @@ export function motivoInvalida(e: Estado, a: Accion): string | null {
 
 function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
   const enFase = (...fases: Estado['fase'][]): void => exigir(fases.includes(e.fase), {
+    eleccion: 'Primero se reparten los países.',
     ubicacion: 'Todavía se están ubicando las tropas iniciales.',
     refuerzos: 'Primero ubicá tus refuerzos.',
     ataque: 'Estás en la fase de ataque.',
@@ -153,6 +171,17 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
   }[e.fase])
 
   switch (a.tipo) {
+    case 'elegir_pais': {
+      exigir(e.fase === 'eleccion', 'El reparto ya terminó.')
+      permitir(motivoNoElegir(e, j.id, a.territorio))
+      Object.assign(e.territorios[a.territorio]!, { dueno: j.id, tropas: 1 })
+      const cupo = cupoDe(e), van = cuantosTiene(e, j.id)
+      e.ultimaEleccion = { jugador: j.id, territorio: a.territorio }
+      ev.push({ tipo: 'pais_elegido', jugador: j.id, territorio: a.territorio, van, cupo })
+      e.puesto = (e.puesto + 1) % e.orden.length
+      if (e.puesto === 0 && van === cupo) empezarUbicacion(e, ev)
+      return
+    }
     case 'ubicar': {
       enFase('ubicacion', 'refuerzos', 'descarte')
       exigir(e.territorios[a.territorio]?.dueno === j.id, 'Solo podés poner tropas en territorios tuyos.')
@@ -179,10 +208,17 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       enFase('ubicacion')
       exigir(j.porUbicar === 0, `Te quedan ${j.porUbicar} tropas por ubicar.`)
       j.listo = true
-      j.comandante.reubicable = false
       j.deshacer = []
       ev.push({ tipo: 'ubicacion_confirmada', jugador: j.id })
-      if (e.jugadores.every((x) => x.listo)) iniciarTurno(e, ev)
+      if (!e.jugadores.every((x) => x.listo)) return
+      if (e.vuelta === 1) {
+        e.vuelta = 2
+        for (const x of e.jugadores) Object.assign(x, { listo: false, porUbicar: x.reserva, reserva: 0 })
+        ev.push({ tipo: 'vuelta_iniciada', vuelta: 2 })
+        return
+      }
+      for (const x of e.jugadores) x.comandante.reubicable = false
+      iniciarTurno(e, ev)
       return
     }
     case 'canjear': {
@@ -269,6 +305,15 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       return
     }
     case 'deshacer': {
+      if (e.fase === 'eleccion') {
+        const u = e.ultimaEleccion
+        exigir(u?.jugador === j.id, 'No hay nada para deshacer.')
+        Object.assign(e.territorios[u.territorio]!, { dueno: NEUTRAL, tropas: 0 })
+        e.puesto = e.orden.indexOf(j.id)
+        e.ultimaEleccion = null
+        ev.push({ tipo: 'eleccion_deshecha', jugador: j.id, territorio: u.territorio })
+        return
+      }
       const inv = j.deshacer.pop()
       exigir(inv, 'No hay nada para deshacer.')
       if (inv.tipo === 'ubicar') {

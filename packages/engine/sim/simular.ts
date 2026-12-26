@@ -8,6 +8,7 @@
  *   npm run simular -- 1000 --cfg=refuerzoDivisor=3;dominio.2=26   prueba valores sin tocar config.ts
  *   npm run simular -- 1000 --breve      sin la tabla de objetivos
  *   npm run simular -- 1000 --completo    con viento, tácticas y comandante (sin esto, modo tranquilo)
+ *   npm run simular -- 1000 --azar        con el reparto rápido al azar
  */
 import { writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
@@ -16,7 +17,7 @@ import type { Nivel } from '../src/bots.ts'
 import { CONFIG, IDS_OBJETIVOS, objetivo, textoObjetivo, type MotivoVictoria } from '../src/index.ts'
 import { jugar } from './partida.ts'
 
-interface Tanda { n: number; desde: number; hasta: number; nivel: Nivel; cfg: string; completo: boolean }
+interface Tanda { n: number; desde: number; hasta: number; nivel: Nivel; cfg: string; completo: boolean; azar: boolean }
 /** Pisa valores de CONFIG solo en este proceso, para explorar. */
 function probar(cfg: string): void {
   for (const par of cfg.split(';').filter(Boolean)) {
@@ -32,12 +33,12 @@ interface Fila { puesto: number; motivo: MotivoVictoria; rondas: number; ganador
 interface Salida { n: number; filas: Fila[]; trabadas: number }
 
 if (!isMainThread) {
-  const { n, desde, hasta, nivel, cfg, completo } = workerData as Tanda
+  const { n, desde, hasta, nivel, cfg, completo, azar } = workerData as Tanda
   probar(cfg)
   const filas: Fila[] = []
   let trabadas = 0
   for (let s = desde; s < hasta; s++) {
-    const { estado: e, trabada } = jugar(s * 7919 + n, Array<Nivel>(n).fill(nivel), { viento: completo, tacticas: completo, comandante: completo })
+    const { estado: e, trabada } = jugar(s * 7919 + n, Array<Nivel>(n).fill(nivel), { repartoAlAzar: azar, viento: completo, tacticas: completo, comandante: completo })
     if (trabada || !e.resultado) { trabadas++; continue }
     const g = e.resultado.ganador
     filas.push({
@@ -53,6 +54,7 @@ if (!isMainThread) {
   const cfg = process.argv.find((a) => a.startsWith('--cfg='))?.slice(6) ?? ''
   probar(cfg)
   const completo = process.argv.includes('--completo')
+  const azar = process.argv.includes('--azar')
   const breve = process.argv.includes('--breve')
   const cantidades = arg('solo') ? [Number(arg('solo'))] : [2, 3, 4, 5, 6]
   const hilos = Math.max(1, availableParallelism() - 2)
@@ -60,7 +62,7 @@ if (!isMainThread) {
 
   const paso = Math.ceil(partidas / hilos)
   const cola: Tanda[] = cantidades.flatMap((n) =>
-    Array.from({ length: Math.ceil(partidas / paso) }, (_, i) => ({ n, desde: i * paso, hasta: Math.min(partidas, (i + 1) * paso), nivel, cfg, completo })))
+    Array.from({ length: Math.ceil(partidas / paso) }, (_, i) => ({ n, desde: i * paso, hasta: Math.min(partidas, (i + 1) * paso), nivel, cfg, completo, azar })))
   const salidas: Salida[] = []
   const trabajar = async (): Promise<void> => {
     for (let t = cola.shift(); t; t = cola.shift())

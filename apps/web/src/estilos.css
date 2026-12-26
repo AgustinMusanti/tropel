@@ -114,6 +114,16 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .lejos .neutral .chapa { inset: 2px 12px; }
 .lejos .chapa > *, .lejos .nombre, .lejos .insignia { display: none; }
 
+/* ---------- Reparto ---------- */
+.libre .chapa { inset: 2px 13px; background: #fff7df; }
+.libre .chapa .icono { width: 20px; height: 20px; margin: 0; }
+.lejos .libre .chapa { inset: 0 12px; }
+[data-reparto='true'] .ajeno .chapa { opacity: 0.55; }
+[data-reparto='true'] .realces { display: none; }
+.eleccion .indicacion { display: flex; align-items: center; gap: 10px; animation: aparece 220ms var(--sale); }
+.eleccion .indicacion b { font-weight: 800; white-space: nowrap; }
+.metas { display: grid; gap: 4px; font-size: 18px; }
+
 .lupa { position: absolute; right: var(--borde); top: calc(var(--libre-arriba) + 8px); display: grid; border-radius: 5px; overflow: hidden; box-shadow: var(--sombra); background: var(--papel); border: 1.500px solid var(--tinta-2); }
 .lupa button, .cuadrado, .ajustes button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; }
 .lupa button + button { border-top: 1px solid var(--papel-3); }

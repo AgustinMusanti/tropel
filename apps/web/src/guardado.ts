@@ -1,7 +1,7 @@
 /** La partida local se guarda sola en este dispositivo, después de cada jugada. */
 import { IDS, type Casa, type Control, type Estado, type Evento, type Opciones } from '@vendaval/engine'
 
-export interface Guardada { v: 1; estado: Estado; eventos: Evento[]; marcas: number[] }
+export interface Guardada { v: 1; estado: Estado; eventos: Evento[]; marcas: number[]; vieron?: number[] }
 export interface Mesa { jugadores: { nombre: string; casa: Casa; control: Control }[]; opciones: Opciones }
 const PARTIDA = 'vendaval.partida', MESA = 'vendaval.mesa'
 
@@ -15,13 +15,18 @@ function escribir(clave: string, valor: unknown): boolean {
 export const guardarPartida = (g: Guardada): boolean => escribir(PARTIDA, g)
 export const borrarPartida = (): void => { try { localStorage.removeItem(PARTIDA) } catch { /* no había nada que borrar */ } }
 
+/** Quedó una partida de cuando el juego tenía otras reglas: no se puede seguir, y hay que decirlo. */
+export function hayPartidaVieja(): boolean {
+  const e = (leer(PARTIDA) as Partial<Guardada> | null)?.estado as { version?: unknown; fase?: unknown } | undefined
+  return typeof e?.version === 'number' && e.version < 2 && e.fase !== 'fin'
+}
 /** Una partida de otra versión o dañada se ignora: mejor empezar de nuevo que romperse a mitad de turno. */
 export function partidaGuardada(): Guardada | null {
   const g = leer(PARTIDA) as Partial<Guardada> | null
   const e = g?.estado
-  const sirve = g?.v === 1 && e?.version === 1 && e.fase !== 'fin' && Array.isArray(g.eventos) && Array.isArray(e.jugadores)
+  const sirve = g?.v === 1 && e?.version === 2 && e.fase !== 'fin' && Array.isArray(g.eventos) && Array.isArray(e.jugadores)
     && e.jugadores.length >= 2 && Array.isArray(e.mazo) && !!e.turno && !!e.territorios && IDS.every((id) => Number.isInteger(e.territorios[id]?.tropas))
-  return sirve ? { v: 1, estado: e, eventos: g.eventos!, marcas: Array.isArray(g.marcas) ? g.marcas : [] } : null
+  return sirve ? { v: 1, estado: e, eventos: g.eventos!, marcas: Array.isArray(g.marcas) ? g.marcas : [], vieron: Array.isArray(g.vieron) ? g.vieron : [] } : null
 }
 export const guardarMesa = (m: Mesa): void => { escribir(MESA, m) }
 export function mesaGuardada(): Mesa | null {

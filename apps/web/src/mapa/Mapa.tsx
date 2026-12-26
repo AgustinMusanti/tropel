@@ -29,13 +29,13 @@ const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel,
   const c = casa ? CASAS[casa as keyof typeof CASAS] : { color: PAPEL, sobre: TINTA }
   return (
     <button
-      type="button" className={`ficha ${casa ? '' : 'neutral'} ${papel}`} style={{ left: t.ficha[0], top: t.ficha[1], '--casa': c.color, '--sobre': c.sobre } as CSSProperties}
-      aria-label={`${t.nombre}, ${jugador}, ${tropas} ${tropas === 1 ? 'tropa' : 'tropas'}${marca ? `, con ${marca}` : ''}`} onClick={(ev) => { ev.stopPropagation(); tocarSiFueToque(t.id) }}
+      type="button" className={`ficha ${casa ? '' : 'neutral'} ${tropas ? '' : 'libre'} ${papel}`} style={{ left: t.ficha[0], top: t.ficha[1], '--casa': c.color, '--sobre': c.sobre } as CSSProperties}
+      aria-label={!tropas ? `${t.nombre}, libre` : `${t.nombre}, ${jugador}, ${tropas} ${tropas === 1 ? 'tropa' : 'tropas'}${marca ? `, con ${marca}` : ''}`} onClick={(ev) => { ev.stopPropagation(); tocarSiFueToque(t.id) }}
     >
       <span className="aro-ficha" />
       <span className="chapa" id={`ficha-${t.id}`}>
         {casa && <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`#emblema-${casa}`} /></svg>}
-        <b>{tropas}</b>
+        {tropas > 0 ? <b>{tropas}</b> : <Icono de="mas" />}
       </span>
       {comandante && <svg className="insignia" viewBox="0 0 24 24" style={{ color: comandante }} aria-hidden="true"><path d="M6 23V2l14 5-14 6" /></svg>}
       {marca && <span className="marca"><Icono de={marca} /></span>}
@@ -69,7 +69,9 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
       casaDe: (j) => usarJuego.getState().estado.jugadores[j]?.casa ?? null,
     }))
     const acomodar = (): void => {
-      const { desde: d, hacia: h } = usarJuego.getState()
+      const { desde: d, hacia: h, estado } = usarJuego.getState()
+      // En el reparto todavía no hay nada propio: se arranca por el medio del mapa.
+      if (estado.fase === 'eleccion') return c.inicial([MAPA.territorios.find((t) => t.id === 'italia')!.ficha])
       const foco = [d, h].flatMap((id) => (id ? [MAPA.territorios.find((t) => t.id === id)!.ficha] : []))
       c.inicial(foco.length ? foco : MAPA.territorios.filter((t) => usarJuego.getState().mesa[t.id]!.dueno === turnoDe(usarJuego.getState().estado)).slice(0, 1).map((t) => t.ficha))
     }
@@ -92,7 +94,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
   const papel = (id: string): string => (!eligiendo ? '' : id === desde ? 'origen' : id === hacia ? 'destino' : objetivos.includes(id) ? 'posible' : 'ajeno')
   const comandantes = new Map(vista.jugadores.flatMap((j) => (j.comandante.territorio ? [[j.comandante.territorio, CASAS[j.casa].color] as const] : [])))
   return (
-    <div className="mapa" ref={marco} data-eligiendo={eligiendo && !animando} onPointerDownCapture={() => { if (animando) saltear() }} onClick={tocarTierra}>
+    <div className="mapa" ref={marco} data-reparto={vista.fase === 'eleccion'} data-eligiendo={eligiendo && !animando} onPointerDownCapture={() => { if (animando) saltear() }} onClick={tocarTierra}>
       <div className="capa" ref={capa} style={{ width: MAPA.ancho, height: MAPA.alto }}>
         <div className="mar"><div className="oleaje" /></div>
         <div className="lamina" ref={papelMapa} />

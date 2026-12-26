@@ -1,6 +1,6 @@
 import { aplicar, crearPartida, type Estado } from '@vendaval/engine'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { borrarPartida, guardarPartida, partidaGuardada } from './guardado.ts'
+import { borrarPartida, guardarPartida, hayPartidaVieja, partidaGuardada } from './guardado.ts'
 
 const caja = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => caja.get(k) ?? null, setItem: (k: string, v: string) => caja.set(k, v), removeItem: (k: string) => caja.delete(k) })
@@ -13,7 +13,7 @@ test('lo guardado vuelve idéntico y se sigue jugando igual, dados incluidos', (
   guardar(e)
   const g = partidaGuardada()!.estado
   expect(g).toEqual(e)
-  const a = { tipo: 'repartir_por_mi', jugador: 0 } as const
+  const a = { tipo: 'elegir_pais', jugador: e.orden[0]!, territorio: 'brasil' } as const
   expect(aplicar(g, a)).toEqual(aplicar(e, a))
 })
 test('ignora lo que está dañado, es de otra versión o ya terminó', () => {
@@ -21,6 +21,16 @@ test('ignora lo que está dañado, es de otra versión o ya terminó', () => {
     caja.set('vendaval.partida', malo)
     expect(partidaGuardada()).toBeNull()
   }
+})
+test('una partida del formato viejo no se abre, pero se avisa', () => {
+  expect(hayPartidaVieja()).toBe(false)
+  caja.set('vendaval.partida', JSON.stringify({ v: 1, eventos: [], estado: { ...nueva(), version: 1, fase: 'ataque' } }))
+  expect(partidaGuardada()).toBeNull()
+  expect(hayPartidaVieja()).toBe(true)
+  guardar(nueva())
+  expect(hayPartidaVieja()).toBe(false)
+  caja.set('vendaval.partida', '{')
+  expect(hayPartidaVieja()).toBe(false)
 })
 test('borrar no deja nada y quedarse sin espacio no rompe', () => {
   guardar(nueva())

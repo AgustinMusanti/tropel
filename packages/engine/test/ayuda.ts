@@ -6,8 +6,8 @@ import {
 export const CASAS: Casa[] = ['petrel', 'anzuelo', 'nacar', 'brasa', 'junco', 'nudo']
 export const nueva = (n = 2, semilla = 1, opciones: Partial<Opciones> = {}): Estado =>
   crearPartida({
-    // Los tests cubren las reglas completas; el modo tranquilo tiene los suyos.
-    semilla, opciones: { viento: true, tacticas: true, comandante: true, ...opciones },
+    // Los tests cubren las reglas completas; el modo tranquilo y el reparto por elección tienen los suyos.
+    semilla, opciones: { repartoAlAzar: true, viento: true, tacticas: true, comandante: true, ...opciones },
     jugadores: CASAS.slice(0, n).map((casa, i) => ({ nombre: ['Agus', 'Nico', 'Lola', 'Fede', 'Juana', 'Tito'][i]!, casa, control: 'humano' as const })),
   }).estado
 

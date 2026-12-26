@@ -5,7 +5,7 @@ import { Icono } from '../iconos.tsx'
 import { cambiarVelocidad, irAlInicio, usarJuego } from '../juego.ts'
 
 const VELOCIDADES: [Velocidad, string][] = [['normal', 'Normal'], ['rapida', 'Rápida'], ['instantanea', 'Instantánea']]
-const NOMBRES: Record<keyof TOpciones, string> = { viento: 'viento', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
+const NOMBRES: Record<keyof TOpciones, string> = { repartoAlAzar: 'reparto al azar', viento: 'viento', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
 
 export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null)

@@ -5,10 +5,10 @@
 import { mejorCanje } from './cartas.ts'
 import { pronosticoAtaque, probabilidadConquista, condicionesDe } from './combate.ts'
 import { CONFIG } from './config.ts'
-import { region, rutasDesde, territorio } from './mapa.ts'
+import { otraPunta, region, rutasDesde, territorio } from './mapa.ts'
 import { avanceObjetivo, objetivo, progreso, type Objetivo } from './objetivos.ts'
 import {
-  alcanzables, cadenaPropia, cuantosTiene, motivoNoSabotear, objetivosDeAtaque, rutaAbierta, territoriosDe,
+  alcanzables, cadenaPropia, cuantosTiene, elegibles, motivoNoSabotear, objetivosDeAtaque, rutaAbierta, territoriosDe,
 } from './tablero.ts'
 import type { Accion, Carta, Tactica, Vista } from './tipos.ts'
 
@@ -77,6 +77,7 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
   const m: Mirada = { v, yo, c: CARACTER[nivel], obj, base: progreso(avanceObjetivo(v, yo, obj)), rnd }
   const mano = j.mano!
 
+  if (v.fase === 'eleccion') return { tipo: 'elegir_pais', jugador: yo, territorio: elegir(m) }
   if (v.fase === 'ubicacion') {
     if (j.porUbicar === 0) return { tipo: 'confirmar_ubicacion', jugador: yo }
     return nivel === 'tranquilo' ? { tipo: 'repartir_por_mi', jugador: yo } : reforzar(m, j.porUbicar)
@@ -129,6 +130,27 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
   const t = tactica(m, mano)
   if (t) return t
   return reagrupar(m) ?? { tipo: 'terminar_turno', jugador: yo }
+}
+
+/** Vecinos por tierra o por mar, sople lo que sople: en el reparto se piensa la partida entera. */
+const alrededor = (id: string): string[] => [...territorio(id).vecinos, ...rutasDesde(id).map((r) => otraPunta(r, id))]
+/** Entradas de un continente: cuantas menos, más fácil de sostener. */
+const entradas = (r: string): number => new Set(region(r).territorios.filter((id) => alrededor(id).some((x) => territorio(x).region !== r))).size
+
+function elegir(m: Mirada): string {
+  const { v, yo } = m
+  const puntaje = (id: string): number => {
+    const r = region(territorio(id).region), tam = r.territorios.length
+    const de = (j: number): number => r.territorios.filter((x) => v.territorios[x]!.dueno === j).length
+    const mios = de(yo), rival = Math.max(...v.jugadores.map((j) => (j.id === yo ? 0 : de(j.id))))
+    const cerca = alrededor(id).filter((x) => v.territorios[x]!.dueno === yo).length
+    // Un continente sirve si es defendible y todavía no lo tiene tomado otro.
+    const continente = (r.bono / tam) * (1 + (3 * mios) / tam) * (4 / (2 + entradas(r.id))) * (1 - rival / tam)
+    const bloqueo = mios === 0 && rival >= tam - 2 ? r.bono * 0.35 : 0
+    const meta = m.c.pesoObjetivo * (progreso(avanceObjetivo(v, yo, m.obj, id)) - m.base)
+    return continente * 2 + bloqueo + Math.min(3, cerca) * 0.7 + meta + m.rnd() * m.c.ruido
+  }
+  return elegibles(v, yo).map((id) => [id, puntaje(id)] as const).reduce((a, b) => (b[1] > a[1] ? b : a))[0]
 }
 
 function reforzar(m: Mirada, n: number): Accion {

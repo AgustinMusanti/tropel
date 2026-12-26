@@ -1,7 +1,7 @@
 import { CONFIG, type Casa, type Control, type Opciones } from '@vendaval/engine'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CASAS, Emblema } from '../casas.tsx'
-import { mesaGuardada, partidaGuardada, type Mesa } from '../guardado.ts'
+import { hayPartidaVieja, mesaGuardada, partidaGuardada, type Mesa } from '../guardado.ts'
 import { Icono } from '../iconos.tsx'
 import { continuar, empezar } from '../juego.ts'
 import { Lamina } from '../mapa/lamina.ts'
@@ -10,6 +10,7 @@ import { MAPA } from '@vendaval/engine'
 
 const CONTROLES: [Control, string][] = [['humano', 'Persona'], ['tranquilo', 'Bot tranquilo'], ['picante', 'Bot picante']]
 const OPCIONES: [keyof Opciones, string, string][] = [
+  ['repartoAlAzar', 'Reparto rápido al azar', 'Los países salen sorteados en vez de elegirse de a uno.'],
   ['viento', 'Viento', 'Cambia cada ronda y abre o cierra las rutas por mar.'],
   ['tacticas', 'Cartas tácticas', 'Cada carta tiene además un efecto. Una por turno.'],
   ['comandante', 'Comandante', 'Uno por jugador. Mejora un ataque por turno y la defensa.'],
@@ -21,6 +22,7 @@ const inicial = (): Mesa => mesaGuardada() ?? { jugadores: [0, 1].map((i) => ({ 
 
 export function Inicio(): ReactNode {
   const [guardada] = useState(partidaGuardada)
+  const [vieja] = useState(hayPartidaVieja)
   const [mesa, setMesa] = useState(inicial)
   const { jugadores, opciones } = mesa
   const cambiar = (i: number, c: Partial<Lugar>): void => setMesa({ ...mesa, jugadores: jugadores.map((j, k) => (k === i ? { ...j, ...c } : j)) })
@@ -44,6 +46,7 @@ export function Inicio(): ReactNode {
             <button type="button" className="boton principal" onClick={continuar}>Continuar</button>
           </section>
         )}
+        {vieja && <section className="guardada"><p><strong>Había una partida guardada, pero es de antes.</strong> El juego cambió las reglas y ya no se puede continuar. Empezá otra acá abajo.</p></section>}
         <form onSubmit={(ev) => { ev.preventDefault(); if (!falta) empezar({ ...mesa, jugadores: jugadores.map((j) => ({ ...j, nombre: j.nombre.trim() })) }) }}>
           <h2>Nueva partida</h2>
           <ul className={`lugares ${jugadores.length <= CONFIG.jugadoresMin ? 'justos' : ''}`}>

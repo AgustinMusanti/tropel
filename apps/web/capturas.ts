@@ -91,7 +91,11 @@ const combates = async (width: number, height: number, foto: string | null, quie
   await pagina.close()
 }
 const parte = process.argv[2]
-if (!parte || parte === 'pantallas') await Promise.all(CASOS.map(caso))
+if (!parte || parte === 'pantallas') {
+  // De a cuatro: con doce mapas juntos la compu no da abasto y las capturas se vencen.
+  const cola = [...CASOS]
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let c = cola.shift(); c; c = cola.shift()) await caso(c) }))
+}
 // De a uno: en paralelo se frenarían entre sí y los tiempos no dirían nada.
 if (!parte || parte === 'combates') {
   await combates(1440, 900, 'compu-combate')

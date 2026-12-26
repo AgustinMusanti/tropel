@@ -1,6 +1,7 @@
 /**
  * Juega partidas locales enteras tocando la interfaz, como lo haría una persona.
  *   npm run partida -w @vendaval/web        (con el servidor de desarrollo levantado)
+ *   Una sola: `-- 1` (de 0 a 3).
  * Qué jugar lo decide un bot a partir de la partida guardada; después de cada jugada, lo guardado
  * tiene que ser exactamente lo que da el motor.
  */
@@ -37,9 +38,10 @@ async function jugarEntera(c: Caso): Promise<void> {
   const boton = (n: string | RegExp) => p.getByRole('button', { name: n, exact: typeof n === 'string' })
   const pais = (id: string): Promise<void> => p.evaluate((x) => document.getElementById(`ficha-${x}`)!.closest('button')!.click(), id)
   /** Espera a que sea el momento de una persona: terminó la animación y no hay bots jugando. */
-  const listo = async (): Promise<'juega' | 'pasar' | 'fin'> => {
+  const listo = async (): Promise<'juega' | 'objetivo' | 'pasar' | 'fin'> => {
     const h = await p.waitForFunction(() => {
       if (document.querySelector('.final')) return 'fin'
+      if (document.querySelector('[data-objetivo]')) return 'objetivo'
       if (document.querySelector('.cartel')) return 'pasar'
       const a = document.querySelector<HTMLElement>('.panel-accion')
       return a?.dataset.animando === 'false' && a.getAttribute('aria-label') === 'Tu jugada' ? 'juega' : null
@@ -67,6 +69,7 @@ async function jugarEntera(c: Caso): Promise<void> {
   const tocar = async (e: Estado, a: Accion): Promise<Accion[]> => {
     const j = e.jugadores[a.jugador]!
     switch (a.tipo) {
+      case 'elegir_pais': await pais(a.territorio); return [a]
       case 'ubicar':
         for (let i = 0; i < a.cantidad; i++) { await pais(a.territorio); await p.waitForSelector('[data-animando=false], .cartel') }
         return Array.from({ length: a.cantidad }, () => ({ ...a, cantidad: 1 }))
@@ -120,20 +123,26 @@ async function jugarEntera(c: Caso): Promise<void> {
     for (const o of c.opciones) await p.getByRole('switch', { name: o }).check()
     await boton('Empezar').click()
 
-    let deshizo = false, recargo = false, pases = 0
+    let vio = false, cambio = false, deshizo = false, recargo = false, paso = false
     for (let k = 0; k < 3000; k++) {
       const que = await listo()
       if (que === 'fin') break
       const e = (await guardada())!, yo = turnoDe(e)
       rondas = e.ronda
+      if (que === 'objetivo') {
+        if (!vio) await mirar('objetivo')
+        vio = true
+        await boton(/^(Listo, taparlo|A elegir países)$/).click()
+        continue
+      }
       if (que === 'pasar') {
         // Mientras se pasa el dispositivo no puede haber ningún secreto en la página.
         const html = await p.evaluate(() => document.querySelector('#app')!.innerHTML)
         for (const j of e.jugadores) if (html.includes(objetivo(j.objetivo, e.jugadores.length).titulo)) fallas.push('se lee un objetivo durante el traspaso')
         if (await p.locator('.secretos').count()) fallas.push('se pueden ver cartas durante el traspaso')
-        if (pases === 6 && c.lugares.length === 2 && !(await p.locator('.mientras li').count())) fallas.push('el traspaso no cuenta qué pasó')
-        if (pases++ === 6) await mirar('traspaso')
-        await boton(`Soy ${e.jugadores[yo]!.nombre}`).click()
+        if (e.ronda === 2 && !paso && c.lugares.length === 2 && !(await p.locator('.mientras li').count())) fallas.push('el traspaso no cuenta qué pasó')
+        if (e.ronda === 2 && !paso) { paso = true; await mirar('traspaso') }
+        await boton(/^Soy /).click()
         continue
       }
       // A mitad de partida se cierra y se vuelve a abrir: tiene que seguir igual.
@@ -151,6 +160,16 @@ async function jugarEntera(c: Caso): Promise<void> {
         await boton('Deshacer').click()
         await listo()
         deepStrictEqual(await guardada(), e, 'deshacer no volvió atrás')
+      }
+      if (e.fase === 'eleccion' && !cambio && c.lugares.every((l) => l === 'humano')) {
+        // Se arrepiente: vuelve a quedar libre y le toca a la misma persona.
+        cambio = true
+        await pais('brasil')
+        await listo()
+        await mirar('reparto')
+        await boton('Deshacer Brasil').click()
+        await listo()
+        deepStrictEqual(await guardada(), e, 'deshacer la elección no volvió atrás')
       }
       const a = decidir(vistaPara(e, yo), yo, k % 2 ? 'picante' : 'tranquilo', Math.random)
       ultima = JSON.stringify(a)
@@ -179,5 +198,5 @@ async function jugarEntera(c: Caso): Promise<void> {
   console.log(`${fallas.length ? '✗' : '✓'} ${c.nombre} ${c.ancho}×${c.alto}: ${rondas} rondas en ${Math.round((performance.now() - t0) / 1000)} s · ${Object.entries(hechas).map(([t, n]) => `${t} ${n}`).join(', ')}${[...new Set(fallas)].map((f) => `\n    ${f}`).join('')}`)
   await contexto.close()
 }
-await Promise.all(CASOS.map(jugarEntera))
+await Promise.all(CASOS.filter((_, i) => !process.argv[2] || Number(process.argv[2]) === i).map(jugarEntera))
 await navegador.close()

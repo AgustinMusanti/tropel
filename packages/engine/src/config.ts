@@ -5,14 +5,14 @@ export const CONFIG = {
   jugadoresMin: 2,
   jugadoresMax: 6,
   /** Modo tranquilo: viento, tácticas y comandante se prenden en "Opciones de partida". */
-  opciones: { defensaFerrea: false, partidaCorta: false, viento: false, tacticas: false, comandante: false } as Opciones,
+  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, viento: false, tacticas: false, comandante: false } as Opciones,
 
   preparacion: {
     2: { territorios: 12, neutrales: 12, tropasExtra: 14 },
-    3: { territorios: 12, neutrales: 0, tropasExtra: 12 },
-    4: { territorios: 9, neutrales: 0, tropasExtra: 10 },
-    5: { territorios: 7, neutrales: 1, tropasExtra: 9 },
-    6: { territorios: 6, neutrales: 0, tropasExtra: 8 },
+    3: { territorios: 10, neutrales: 6, tropasExtra: 12 },
+    4: { territorios: 8, neutrales: 4, tropasExtra: 10 },
+    5: { territorios: 6, neutrales: 6, tropasExtra: 9 },
+    6: { territorios: 5, neutrales: 6, tropasExtra: 8 },
   } as Record<number, { territorios: number; neutrales: number; tropasExtra: number }>,
   tropasNeutrales: 4,
   /** Tropas extra acumuladas por cada puesto detrás del primero, según cantidad de jugadores. */

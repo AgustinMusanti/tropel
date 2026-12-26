@@ -1,4 +1,4 @@
-import type { Evento, Territorio } from '@vendaval/engine'
+import { NEUTRAL, type Evento, type Territorio } from '@vendaval/engine'
 
 export type Mesa = Record<string, Territorio>
 /** Lleva a la mesa lo que contó un evento. Así las fichas cambian justo cuando se ve pasar. */
@@ -8,6 +8,9 @@ export function mostrar(mesa: Mesa, ev: Evento): Mesa {
     return { ...mesa, [id]: { ...t, tropas: t.tropas + n, dueno: dueno ?? t.dueno } }
   }
   switch (ev.tipo) {
+    case 'pais_elegido': return mas(ev.territorio, 1, ev.jugador)
+    case 'eleccion_deshecha': return mas(ev.territorio, -1, NEUTRAL)
+    case 'neutrales_ubicados': return ev.territorios.reduce((m, id) => ({ ...m, [id]: { ...m[id]!, tropas: ev.tropas } }), mesa)
     case 'tropas_ubicadas': return mas(ev.territorio, ev.cantidad)
     case 'dados_tirados':
       mesa = mas(ev.desde, -ev.bajasAtaque)

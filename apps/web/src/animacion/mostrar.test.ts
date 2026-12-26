@@ -10,7 +10,7 @@ describe('lo que se muestra', () => {
     })
     let k = semilla
     const rnd = (): number => (k = (k * 16807) % 2147483647) / 2147483647
-    for (let i = 0; i < 700 && estado.fase !== 'fin'; i++) {
+    for (let i = 0; i < 760 && estado.fase !== 'fin'; i++) {
       const yo = estado.fase === 'ubicacion' ? estado.jugadores.find((j) => !j.listo)!.id : jugadorActivo(estado)
       const accion = decidir(vistaPara(estado, yo), yo, 'picante', rnd)
       const paso = aplicar(estado, accion)

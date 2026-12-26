@@ -17,7 +17,10 @@ describe('preparación', () => {
       expect(cuantosTiene(e, NEUTRAL)).toBe(prep.neutrales)
       for (const id of IDS) expect(e.territorios[id]!.tropas).toBe(e.territorios[id]!.dueno === NEUTRAL ? CONFIG.tropasNeutrales : 1)
       for (const r of MAPA.regiones) expect(new Set(r.territorios.map((t) => e.territorios[t]!.dueno)).size).toBeGreaterThan(1)
-      e.orden.forEach((j, i) => expect(e.jugadores[j]!.porUbicar).toBe(prep.tropasExtra + i * CONFIG.compensacionPorPuesto[n]!))
+      e.orden.forEach((j, i) => {
+        const total = prep.tropasExtra + i * CONFIG.compensacionPorPuesto[n]!
+        expect(e.jugadores[j]).toMatchObject({ porUbicar: Math.ceil(total / 2), reserva: Math.floor(total / 2) })
+      })
       expect(new Set(e.jugadores.map((j) => j.objetivo)).size).toBe(n)
       for (const j of e.jugadores) expect(e.territorios[j.comandante.territorio!]!.dueno).toBe(j.id)
     }
@@ -49,7 +52,13 @@ describe('ubicación inicial', () => {
     e = correr(e, { tipo: 'repartir_por_mi', jugador: A }, { tipo: 'ubicar_comandante', jugador: A, territorio: a }, { tipo: 'confirmar_ubicacion', jugador: A }).e
     expect(e.fase).toBe('ubicacion')
     expect(motivo(e, { tipo: 'repartir_por_mi', jugador: A })).toContain('Ya confirmaste')
-    const r = correr(e, { tipo: 'repartir_por_mi', jugador: B }, { tipo: 'confirmar_ubicacion', jugador: B })
+    const v1 = correr(e, { tipo: 'repartir_por_mi', jugador: B }, { tipo: 'confirmar_ubicacion', jugador: B })
+    // Segunda vuelta: llega la otra mitad y todos vuelven a ubicar.
+    expect(de(v1.ev, 'vuelta_iniciada')).toEqual([{ tipo: 'vuelta_iniciada', vuelta: 2 }])
+    expect(v1.e).toMatchObject({ fase: 'ubicacion', vuelta: 2 })
+    expect(v1.e.jugadores.map((j) => [j.porUbicar, j.reserva, j.listo])).toEqual(e.jugadores.map((j) => [j.reserva, 0, false]))
+    expect(motivo(v1.e, { tipo: 'deshacer', jugador: A })).toBe('No hay nada para deshacer.')
+    const r = correr(v1.e, ...[A, B].flatMap((jugador): Accion[] => [{ tipo: 'repartir_por_mi', jugador }, { tipo: 'confirmar_ubicacion', jugador }]))
     expect(r.e.fase).toBe('refuerzos')
     expect(r.e.jugadores[A]!.comandante.territorio).toBe(a)
     expect(de(r.ev, 'turno_iniciado')[0]!.jugador).toBe(r.e.orden[0])
@@ -365,7 +374,7 @@ describe('modo tranquilo', () => {
   const tranquilo = { viento: false, tacticas: false, comandante: false }
   it('es el modo por defecto', () => {
     const { estado, eventos } = crearPartida({ semilla: 3, jugadores: CASAS.slice(0, 2).map((casa) => ({ nombre: casa, casa, control: 'humano' })) })
-    expect(estado.opciones).toEqual({ defensaFerrea: false, partidaCorta: false, ...tranquilo })
+    expect(estado.opciones).toEqual({ repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, ...tranquilo })
     expect(eventos.map((x) => x.tipo)).toEqual(['partida_iniciada'])
   })
   it('sin viento, todas las rutas siguen abiertas ronda tras ronda', () => {

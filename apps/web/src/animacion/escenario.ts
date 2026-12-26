@@ -401,10 +401,19 @@ export class Escenario {
 
   private async uno(ev: Evento, seguir = true): Promise<void> {
     const cam = this.m.camara
-    const donde = ev.tipo === 'tropas_ubicadas' ? [territorio(ev.territorio).ficha] : ev.tipo === 'tropas_movidas' ? [territorio(ev.desde).ficha, territorio(ev.hacia).ficha] : []
+    const donde = ev.tipo === 'tropas_ubicadas' || ev.tipo === 'pais_elegido' ? [territorio(ev.territorio).ficha] : ev.tipo === 'tropas_movidas' ? [territorio(ev.desde).ficha, territorio(ev.hacia).ficha] : []
     if (donde.length && seguir) { cam.asomar(donde, 220 * this.factor); cam.volver(1400, 450) }
     const e = 1 / Math.max(0.42, cam.encuadre.k)
     switch (ev.tipo) {
+      case 'neutrales_ubicados': {
+        this.m.aplicar(ev)
+        // La mesa se dibuja en el cuadro siguiente; recién ahí están las fichas nuevas.
+        await new Promise((ok) => requestAnimationFrame(ok))
+        sonar('refuerzo')
+        await Promise.all(ev.territorios.map((id) => this.animar(this.ficha(id), [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], 480, { fill: 'none' })))
+        return
+      }
+      case 'pais_elegido':
       case 'tropas_ubicadas': {
         const [x, y] = territorio(ev.territorio).ficha
         const s = this.crear('soldado', soldado(false), this.m.casaDe(ev.jugador))
@@ -416,6 +425,7 @@ export class Escenario {
         ], TIEMPOS.refuerzo * 0.72)
         sonar('refuerzo')
         this.m.aplicar(ev)
+        if (ev.tipo === 'pais_elegido') void this.filo(ev.territorio, this.m.casaDe(ev.jugador), 260)
         await this.animar(s, [{ opacity: 1 }, { opacity: 0 }], TIEMPOS.refuerzo * 0.28)
         this.quitar(s)
         return

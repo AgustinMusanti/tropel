@@ -1,7 +1,8 @@
 import {
-  condicionesDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Fase, type Vista,
+  condicionesDe, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Fase, type Vista,
 } from '@vendaval/engine'
 import { useEffect, useState, type ReactNode } from 'react'
+import { Emblema } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
 
@@ -9,6 +10,7 @@ const FASES: [Fase, string][] = [['refuerzos', 'Refuerzos'], ['ataque', 'Ataque'
 const cuantas = (n: number): string => `${n} ${n === 1 ? 'tropa' : 'tropas'}`
 
 function Fases({ fase }: { fase: Fase }): ReactNode {
+  if (fase === 'eleccion') return <p className="fases"><span className="actual">Reparto</span></p>
   if (fase === 'ubicacion') return <p className="fases"><span className="actual">Ubicación inicial</span></p>
   const i = FASES.findIndex(([f]) => f === fase)
   return (
@@ -35,12 +37,26 @@ export function PanelAccion({ vista, desde, hacia, modo }: { vista: Vista; desde
   return (
     <section className="papel panel-accion" aria-label={mio ? 'Tu jugada' : `Juega ${quien.nombre}`} data-animando={animando}>
       <Fases fase={vista.fase} />
-      {mio
+      {vista.fase === 'eleccion' ? <Eleccion vista={vista} /> : mio
         ? <Contenido key={`${vista.fase}${desde}${hacia}${vista.turno.pendiente?.tipo}${modo?.tipo}`} vista={vista} desde={desde} hacia={hacia} modo={modo} />
         : <div className="jugada"><p className="indicacion">Juega <strong>{quien.nombre}</strong>. <span className="detalle">Tocá el mapa para apurar.</span></p></div>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
-      {animando && mio && <button type="button" className="tapa" onClick={saltear}><span>Saltear</span></button>}
+      {animando && mio && vista.fase !== 'eleccion' && <button type="button" className="tapa" onClick={saltear}><span>Saltear</span></button>}
     </section>
+  )
+}
+
+/** Reparto: el turno cambia a cada toque, así que quién elige tiene que saltar a la vista. */
+function Eleccion({ vista: v }: { vista: Vista }): ReactNode {
+  const j = v.jugadores[turnoDe(v)]!, u = v.ultimaEleccion, humano = j.control === 'humano'
+  return (
+    <div className="jugada eleccion">
+      <p className="indicacion" key={j.id}>
+        <span className="sello"><Emblema casa={j.casa} /></span>
+        <span><strong>{j.nombre}</strong>{humano ? ', elegí un país. ' : ' está eligiendo. '}<b>{Math.min(cuantosTiene(v, j.id) + 1, cupoDe(v))} de {cupoDe(v)}</b></span>
+      </p>
+      {u && v.jugadores[u.jugador]!.control === 'humano' && <div className="botones"><button type="button" className="boton" onClick={() => void jugar({ tipo: 'deshacer', jugador: u.jugador })}>Deshacer {nombre(u.territorio)}</button></div>}
+    </div>
   )
 }
 
@@ -82,7 +98,7 @@ function Contenido({ vista: v, desde, hacia, modo }: { vista: Vista; desde: stri
   if (v.fase === 'ubicacion') {
     return (
       <div className="jugada">
-        <p className="indicacion">{j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> Tocá tus países: cada toque suma una.</> : <>Listo, {j.nombre}. ¿Quedó como querías?</>}</p>
+        <p className="indicacion">{j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> Tocá tus países: cada toque suma una.{j.reserva > 0 && ` En la segunda vuelta recibís ${j.reserva} más.`}</> : <>Listo, {j.nombre}. ¿Quedó como querías?</>}</p>
         <div className="botones">
           {j.porUbicar > 0 ? boton('Repartir por mí', () => void jugar({ tipo: 'repartir_por_mi', jugador: yo })) : boton('Confirmar', () => void jugar({ tipo: 'confirmar_ubicacion', jugador: yo }), 'principal')}
           {deshacer}{mover}

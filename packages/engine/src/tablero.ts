@@ -91,3 +91,15 @@ export function motivoNoSabotear(t: Tablero, j: number, id: string): string | nu
   return d.tropas < 2 ? `En ${nombre(id)} queda una sola tropa: no hay nada que sabotear.` : null
 }
 export const nombreDueno = (t: Tablero, j: number): string => (j === NEUTRAL ? 'neutral' : t.jugadores[j]!.nombre)
+
+/** Por qué no se puede elegir ese país en el reparto inicial. */
+export function motivoNoElegir(t: Tablero, j: number, id: string): string | null {
+  if (!existe(id)) return 'Ese territorio no existe.'
+  const d = t.territorios[id]!.dueno
+  if (d !== NEUTRAL) return d === j ? `${nombre(id)} ya es tuyo.` : `${nombre(id)} ya es de ${t.jugadores[d]!.nombre}.`
+  const r = region(territorio(id).region)
+  if (r.territorios.every((x) => x === id || t.territorios[x]!.dueno === j)) return `Con ese completás ${r.nombre}. En el reparto no se puede.`
+  return null
+}
+export const elegibles = (t: Tablero, j: number): string[] => IDS.filter((id) => motivoNoElegir(t, j, id) === null)
+export const cupoDe = (t: Tablero): number => CONFIG.preparacion[t.jugadores.length]!.territorios

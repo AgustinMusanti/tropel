@@ -9,7 +9,7 @@ export function vistaPara(e: Estado, yo: number | null): Vista {
   const activo = e.orden[e.puesto]
   return {
     version: e.version, yo, opciones: e.opciones, territorios: e.territorios, orden: e.orden, puesto: e.puesto,
-    ronda: e.ronda, fase: e.fase, viento: e.viento, pronostico: e.pronostico, canjes: e.canjes,
+    ronda: e.ronda, fase: e.fase, vuelta: e.vuelta, ultimaEleccion: e.ultimaEleccion, viento: e.viento, pronostico: e.pronostico, canjes: e.canjes,
     resultado: e.resultado, resumen: e.resumen, cartasEnMazo: e.mazo.length,
     turno: {
       conquistas: e.turno.conquistas, tacticaJugada: e.turno.tacticaJugada, reagrupesRestantes: e.turno.reagrupesRestantes,
@@ -18,7 +18,7 @@ export function vistaPara(e: Estado, yo: number | null): Vista {
     },
     jugadores: e.jugadores.map((j) => ({
       id: j.id, nombre: j.nombre, casa: j.casa, control: j.control, vivo: j.vivo, comandante: j.comandante,
-      porUbicar: j.porUbicar, listo: j.listo, deshacer: j.deshacer, cantidadCartas: j.mano.length,
+      porUbicar: j.porUbicar, reserva: j.reserva, listo: j.listo, deshacer: j.deshacer, cantidadCartas: j.mano.length,
       mano: fin || j.id === yo ? j.mano : null,
       objetivo: fin || j.id === yo ? j.objetivo : null,
     })),

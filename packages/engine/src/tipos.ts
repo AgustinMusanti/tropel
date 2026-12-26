@@ -5,7 +5,8 @@ export type Tactica =
   | 'niebla' | 'paso_secreto' | 'leva' | 'doble_marcha' | 'sabotaje' | 'espia' | 'moral_alta' | 'muralla'
 export type Casa = 'petrel' | 'anzuelo' | 'nacar' | 'brasa' | 'junco' | 'nudo'
 export type Control = 'humano' | 'tranquilo' | 'picante'
-export type Fase = 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupar' | 'descarte' | 'fin'
+/** `eleccion`: se reparten los países de a uno. `ubicacion`: las tropas extra, en dos vueltas. */
+export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupar' | 'descarte' | 'fin'
 
 /** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
@@ -36,7 +37,9 @@ export interface JugadorBase {
   vivo: boolean
   comandante: Comandante
   porUbicar: number
-  /** Ya confirmó la ubicación inicial. */
+  /** Tropas extra que recibe en la segunda vuelta de la ubicación inicial. */
+  reserva: number
+  /** Ya confirmó esta vuelta de la ubicación inicial. */
   listo: boolean
   deshacer: Inversa[]
 }
@@ -72,6 +75,8 @@ export interface Turno {
 }
 
 export interface Opciones {
+  /** Reparto rápido: los países salen sorteados en vez de elegirse. */
+  repartoAlAzar: boolean
   defensaFerrea: boolean
   partidaCorta: boolean
   /** Los tres sistemas opcionales. Apagados, el juego es el clásico y no aparecen en pantalla. */
@@ -92,7 +97,8 @@ export interface Resumen {
 
 /** Lo que está a la vista sobre la mesa. Lo comparten el estado completo y la vista de cada jugador. */
 export interface Tablero {
-  version: 1
+  /** 2: reparto por elección y cartas de países. */
+  version: 2
   opciones: Opciones
   jugadores: JugadorBase[]
   territorios: Record<string, Territorio>
@@ -100,6 +106,10 @@ export interface Tablero {
   puesto: number
   ronda: number
   fase: Fase
+  /** Vuelta de la ubicación inicial: 1 o 2. */
+  vuelta: number
+  /** La última elección, que se puede deshacer hasta que elija el siguiente. */
+  ultimaEleccion: { jugador: number; territorio: string } | null
   turno: Turno
   viento: Viento
   pronostico: Viento
@@ -124,6 +134,7 @@ export interface Vista extends Tablero {
 }
 
 export type Accion =
+  | { tipo: 'elegir_pais'; jugador: number; territorio: string }
   | { tipo: 'ubicar'; jugador: number; territorio: string; cantidad: number }
   | { tipo: 'ubicar_comandante'; jugador: number; territorio: string }
   | { tipo: 'repartir_por_mi'; jugador: number }
@@ -148,6 +159,11 @@ export type Accion =
 
 export type Evento =
   | { tipo: 'partida_iniciada'; orden: number[] }
+  /** `van` de `cupo`: cuántos lleva ese jugador. */
+  | { tipo: 'pais_elegido'; jugador: number; territorio: string; van: number; cupo: number }
+  | { tipo: 'eleccion_deshecha'; jugador: number; territorio: string }
+  | { tipo: 'neutrales_ubicados'; territorios: string[]; tropas: number }
+  | { tipo: 'vuelta_iniciada'; vuelta: number }
   | { tipo: 'tropas_ubicadas'; jugador: number; territorio: string; cantidad: number; motivo: 'refuerzo' | 'reparto' }
   | { tipo: 'comandante_ubicado'; jugador: number; territorio: string; regreso: boolean }
   | { tipo: 'ubicacion_confirmada'; jugador: number }

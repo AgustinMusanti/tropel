@@ -18,7 +18,8 @@ export function Secretos({ vista, alUsarCartas }: { vista: Vista; alUsarCartas: 
   if (!j?.mano || !j.objetivo) return null
   const o = objetivo(j.objetivo, vista.jugadores.length), sostener = comparten(vista), tacticas = vista.opciones.tacticas
   const usar = turnoDe(vista) === j.id && j.mano.length > 0 && !vista.turno.pendiente
-    && ((tacticas && vista.fase !== 'ubicacion' && vista.fase !== 'fin') || (vista.fase === 'descarte' && j.mano.length > CONFIG.manoMaxima))
+    && ((tacticas && vista.fase !== 'eleccion' && vista.fase !== 'ubicacion' && vista.fase !== 'fin') || (vista.fase === 'descarte' && j.mano.length > CONFIG.manoMaxima))
+  const reparto = vista.fase === 'eleccion'
   const tecla = (abre: boolean) => (ev: React.KeyboardEvent) => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (!ev.repeat) setVer(abre) } }
   const gestos = sostener ? {
     onPointerDown: (ev: React.PointerEvent<HTMLButtonElement>) => { ev.currentTarget.setPointerCapture(ev.pointerId); setVer(true) },
@@ -39,11 +40,11 @@ export function Secretos({ vista, alUsarCartas }: { vista: Vista; alUsarCartas: 
             </ul>
           </div>
           {j.mano.length > 0 && <ul className={`mano ${tacticas ? 'con-tacticas' : ''}`}>{j.mano.map((c) => <li key={c.id} className={`naipe ${tacticas ? '' : 'simple'}`}><CaraNaipe carta={c} tacticas={tacticas} /></li>)}</ul>}
-          <p className="aclaracion">{j.mano.length === 0 ? 'Todavía no tenés cartas: robás una por turno si conquistás.' : 'Tres iguales o tres distintas se canjean por tropas.'}{!sostener && ' Tocá acá para tapar.'}</p>
+          {!reparto && <p className="aclaracion">{j.mano.length === 0 ? 'Todavía no tenés cartas: robás una por turno si conquistás.' : 'Tres iguales o tres distintas se canjean por tropas.'}{!sostener && ' Tocá acá para tapar.'}</p>}
         </div>
       )}
       <button type="button" className="boton espiar" aria-pressed={ver} {...gestos}>
-        <Icono de="cartas" /><span>Cartas y objetivo<small>{sostener ? 'Mantené apretado' : ver ? 'Tocá para tapar' : 'Tocá para ver'}</small></span>
+        <Icono de="cartas" /><span>{reparto ? sostener ? `Objetivo de ${j.nombre}` : 'Tu objetivo' : 'Cartas y objetivo'}<small>{sostener ? 'Mantené apretado' : ver ? 'Tocá para tapar' : 'Tocá para ver'}</small></span>
       </button>
       {usar && <button type="button" className="boton usar" onClick={() => { setVer(false); alUsarCartas() }}>Usar cartas</button>}
     </section>

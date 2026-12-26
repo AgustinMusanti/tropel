@@ -9,7 +9,8 @@ function invariantes(e: Estado): void {
   if (cartas.length !== 40 || new Set(cartas).size !== 40) throw new Error(`Hay ${cartas.length} cartas`)
   for (const id of IDS) {
     const t = e.territorios[id]!
-    if (!(Number.isInteger(t.tropas) && t.tropas >= 1)) throw new Error(`${id} tiene ${t.tropas} tropas`)
+    // En el reparto, un país libre todavía no tiene tropas.
+    if (!(Number.isInteger(t.tropas) && t.tropas >= (e.fase === 'eleccion' && t.dueno === NEUTRAL ? 0 : 1))) throw new Error(`${id} tiene ${t.tropas} tropas`)
     if (t.dueno !== NEUTRAL && !e.jugadores[t.dueno]!.vivo) throw new Error(`${id} es de un eliminado`)
   }
   for (const j of e.jugadores) {
