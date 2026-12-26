@@ -1,0 +1,28 @@
+{
+  "name": "Vendaval",
+  "short_name": "Vendaval",
+  "lang": "es-AR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#e3d2ab",
+  "theme_color": "#f3e8cd",
+  "icons": [
+    {
+      "src": "/icono-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icono.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

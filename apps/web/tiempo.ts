@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { manosDe } from './manos.ts'
+import { como, manosDe } from './manos.ts'
 import { revisar } from './revisar.ts'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url)), PUERTO = 5187, BASE = `http://localhost:${PUERTO}/`
@@ -19,7 +19,7 @@ const servidor = spawn(process.execPath, ['dev.ts'], { cwd: RAIZ, env: { ...proc
 await new Promise<void>((ok, mal) => { servidor.stdout.on('data', (x) => { if (String(x).includes('está andando')) ok() }); servidor.on('exit', () => mal(new Error('el servidor no arrancó'))) })
 const navegador = await chromium.launch({ channel: 'chrome' })
 const abrir = async (width: number, height: number): Promise<Page> => {
-  const p = await (await navegador.newContext({ viewport: { width, height } })).newPage()
+  const p = await (await navegador.newContext(como(width, height))).newPage()
   p.setDefaultTimeout(15_000)
   p.on('pageerror', (e) => fallas.push(e.message))
   await p.goto(BASE)
@@ -90,7 +90,7 @@ async function porSala(): Promise<void> {
   await b.getByLabel('Unirme a una partida').fill(codigo)
   await mb.boton('Unirme').click()
   await b.getByLabel('Tu nombre').fill('Valen')
-  await mb.boton('Entrar').click()
+  await mb.boton('Entrar a la sala').click()
   await b.waitForSelector('text=Hay 2:30 por turno.')
   await a.locator('.sentados li').nth(1).waitFor()
   await a.getByText('1:30', { exact: true }).click()

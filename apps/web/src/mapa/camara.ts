@@ -1,4 +1,5 @@
 import { MAPA } from '@vendaval/engine'
+import { puntoEn } from '../pantalla.ts'
 
 export interface Encuadre { x: number; y: number; k: number }
 export interface Zona { x: number; y: number; w: number; h: number }
@@ -27,6 +28,8 @@ export class Camara {
     this.capa = capa
     this.escuchar()
   }
+  /** Alto de la interfaz, que con el giro no es el de la pantalla. */
+  get alto(): number { return this.marco.clientHeight }
   get encuadre(): Encuadre { return this.e }
   /** Para no confundir un arrastre con un toque. */
   fueToque(): boolean { return !this.arrastro }
@@ -74,6 +77,13 @@ export class Camara {
     this.minimo = Math.min(e.k, 0.6)
     this.previo = null
     this.poner(e, ms)
+  }
+  /** Cambió el lugar que dejan los controles: si se veía todo, se sigue viendo todo; si no, se corre lo justo. */
+  reacomodar(ms: number): void {
+    const todo = this.e.k <= this.minimo * 1.02
+    if (todo) return this.todo(ms)
+    this.minimo = Math.min(this.entero().k, 0.6)
+    this.poner(this.e, ms)
   }
   /** Encuadre inicial: todo el mapa, o cerca de la acción si a escala completa no se podría tocar. */
   inicial(foco: readonly Punto[]): void {
@@ -142,27 +152,27 @@ export class Camara {
       this.soltar.push(() => el.removeEventListener(t, f, o))
     }
     oir('pointerdown', (ev) => {
-      dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+      dedos.set(ev.pointerId, puntoEn(el, ev))
       if (dedos.size === 1) { recorrido = 0; this.arrastro = false }
     })
     oir('pointermove', (ev) => {
       const antes = dedos.get(ev.pointerId)
       if (!antes) return
-      const dx = ev.clientX - antes.x, dy = ev.clientY - antes.y
+      const ahora = puntoEn(el, ev), dx = ahora.x - antes.x, dy = ahora.y - antes.y
       recorrido += Math.hypot(dx, dy)
       if (recorrido > 6 && !this.arrastro) { this.arrastro = true; this.tomarControl(); el.setPointerCapture(ev.pointerId) }
       const otro = [...dedos].find(([id]) => id !== ev.pointerId)?.[1]
-      dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+      dedos.set(ev.pointerId, ahora)
       if (otro) {
-        const d0 = Math.hypot(antes.x - otro.x, antes.y - otro.y), d1 = Math.hypot(ev.clientX - otro.x, ev.clientY - otro.y)
-        if (d0 > 0) this.zoomEn(d1 / d0, (ev.clientX + otro.x) / 2, (ev.clientY + otro.y) / 2)
+        const d0 = Math.hypot(antes.x - otro.x, antes.y - otro.y), d1 = Math.hypot(ahora.x - otro.x, ahora.y - otro.y)
+        if (d0 > 0) this.zoomEn(d1 / d0, (ahora.x + otro.x) / 2, (ahora.y + otro.y) / 2)
         this.poner({ ...this.e, x: this.e.x + dx / 2, y: this.e.y + dy / 2 })
       } else if (this.arrastro) this.poner({ ...this.e, x: this.e.x + dx, y: this.e.y + dy })
     })
     const sube = (ev: PointerEvent): void => { dedos.delete(ev.pointerId) }
     oir('pointerup', sube)
     oir('pointercancel', sube)
-    oir('wheel', (ev) => { ev.preventDefault(); this.zoomEn(Math.exp(-ev.deltaY * 0.0014), ev.clientX, ev.clientY) }, { passive: false })
+    oir('wheel', (ev) => { ev.preventDefault(); const { x, y } = puntoEn(el, ev); this.zoomEn(Math.exp(-ev.deltaY * 0.0014), x, y) }, { passive: false })
   }
   cerrar(): void { this.soltar.forEach((f) => f()); clearTimeout(this.quieta); clearTimeout(this.regreso) }
 }

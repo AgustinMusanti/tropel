@@ -20,7 +20,7 @@ related_targets: []
 
 **STORY:** Veo de quién es cada país por las fichas; elijo uno mío y a quién atacar; veo la probabilidad; aprieto y miro el combate; decido si sigo.
 
-**FIRST VIEWPORT:** El mapa ocupa casi todo. Arriba, una franja: jugadores, registro en una línea, sonido y opciones. Abajo, un solo panel con la jugada y al lado las cartas tapadas. En celular el panel es una hoja inferior.
+**FIRST VIEWPORT:** El mapa ocupa casi todo. Arriba, una franja: jugadores, registro en una línea, sonido y opciones. Abajo, un solo panel con la jugada y al lado las cartas tapadas. En celular se juega acostado, con el panel en una columna a la izquierda.
 
 **MOTION:** Todo sale de eventos del motor. Marcha, dados, choque por pares y desenlace; a fondo, 3 segundos como máximo; un toque saltea; con movimiento reducido solo quedan los dados y el resultado.
 

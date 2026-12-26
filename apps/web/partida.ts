@@ -8,7 +8,7 @@
 import { chromium, type Page } from '@playwright/test'
 import { aplicar, decidir, objetivo, vistaPara, type Estado, type Evento } from '@vendaval/engine'
 import { deepStrictEqual } from 'node:assert'
-import { manosDe } from './manos.ts'
+import { como, manosDe } from './manos.ts'
 import { revisar } from './revisar.ts'
 import { relatar } from './src/relato.ts'
 
@@ -26,7 +26,7 @@ const navegador = await chromium.launch({ channel: 'chrome' })
 
 async function jugarEntera(c: Caso): Promise<void> {
   const fallas: string[] = [], hechas: Record<string, number> = {}, vistos = new Set<string>()
-  const contexto = await navegador.newContext({ viewport: { width: c.ancho, height: c.alto } })
+  const contexto = await navegador.newContext(como(c.ancho, c.alto))
   const p: Page = await contexto.newPage()
   p.setDefaultTimeout(8000)
   p.on('console', (m) => { if (m.type() === 'error') fallas.push(`consola: ${m.text()}`) })

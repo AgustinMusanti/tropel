@@ -5,6 +5,7 @@ import { renderSVG } from 'uqr'
 import { CASAS, Emblema } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { despertarSonido } from '../animacion/sonido.ts'
+import { acostar } from '../pantalla.ts'
 import { ORDEN } from '../nombres.ts'
 import { dejarSala, enSala, entrarASala, linkDe, usarSala } from '../sala.ts'
 import { prendidas, Reglas, tiempoDe } from './Reglas.tsx'
@@ -13,8 +14,10 @@ const colores = (casa: Casa): CSSProperties => ({ '--casa': CASAS[casa].color, '
 const YO = 'vendaval.nombre'
 
 /** Nombre, color y emblema de quien está con este dispositivo. */
-export function MiLugar({ titulo, boton, ocupados, alListo, alVolver }: {
+export function MiLugar({ titulo, boton, ocupados, alListo, alVolver, entra = false }: {
   titulo: string; boton: string; ocupados: readonly { nombre: string; casa: Casa }[]; alListo: (nombre: string, casa: Casa) => void; alVolver: () => void
+  /** Desde acá se pasa a jugar sin otro toque de por medio. */
+  entra?: boolean
 }): ReactNode {
   const [nombre, setNombre] = useState(() => localStorage.getItem(YO) ?? '')
   const [elegida, setElegida] = useState<Casa | null>(null)
@@ -27,6 +30,7 @@ export function MiLugar({ titulo, boton, ocupados, alListo, alVolver }: {
       ev.preventDefault()
       if (!listo) return
       despertarSonido()
+      if (entra) void acostar()
       try { localStorage.setItem(YO, nombre.trim()) } catch { /* la próxima lo escribe de nuevo */ }
       alListo(nombre.trim(), casa)
     }}>
@@ -67,7 +71,7 @@ export function EnSala(): ReactNode {
   if (sala.yo === null) {
     const lleno = sala.empezada ? 'Esa partida ya empezó: no se puede entrar.' : sala.lugares.length >= CONFIG.jugadoresMax ? 'La sala está llena.' : null
     if (lleno) return <><p className="indicacion" role="status">{lleno}</p><div className="arrancar"><button type="button" className="boton" onClick={dejarSala}>Volver</button></div></>
-    return <MiLugar titulo={`Sala ${sala.codigo}, con ${new Intl.ListFormat('es').format(sala.lugares.map((l) => l.nombre))}`} boton="Entrar" ocupados={sala.lugares} alListo={entrarASala} alVolver={dejarSala} />
+    return <MiLugar titulo={`Sala ${sala.codigo}, con ${new Intl.ListFormat('es').format(sala.lugares.map((l) => l.nombre))}`} boton="Entrar a la sala" entra ocupados={sala.lugares} alListo={entrarASala} alVolver={dejarSala} />
   }
   return <Espera sala={sala} yo={sala.yo} conectado={conectado} error={error} />
 }
@@ -101,7 +105,7 @@ function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; c
           {!creador && <p role="status">Esperando a que {sala.lugares[0]!.nombre} empiece.</p>}
           {creador && faltan && <p role="status">Falta alguien más.</p>}
           <button type="button" className="boton callado" onClick={dejarSala}>{creador ? 'Cerrar la sala' : 'Salir'}</button>
-          {creador && <button type="button" className="boton principal" disabled={faltan || !conectado} onClick={() => { despertarSonido(); enSala({ t: 'empezar' }) }}>Empezar</button>}
+          {creador && <button type="button" className="boton principal" disabled={faltan || !conectado} onClick={() => { despertarSonido(); void acostar(); enSala({ t: 'empezar' }) }}>Empezar</button>}
         </div>
       </div>
     </div>

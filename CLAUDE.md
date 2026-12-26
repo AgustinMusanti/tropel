@@ -2,7 +2,7 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Lo último que se pidió (Kamchatka, ruta Chile – Nueva Zelanda, objetivos más claros, reloj, música y balance) está resumido en las decisiones de acá abajo y manda sobre las tres. Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: correcciones después de jugarlo (mapa, objetivos, reloj, música, balance) terminadas; ✋ punto de control: esperar los comentarios del usuario después de probarlo con otro celular.** No está publicado en internet: no hacerlo sin pedido.
+**Hito actual: parte A (celular acostado, pantalla completa y sonido) terminada; ✋ punto de control: esperar que el usuario confirme que anda en su celular antes de empezar la parte B (condiciones del campo de batalla, pactos, misiles).** No está publicado en internet: no hacerlo sin pedido.
 
 ## Comandos
 - `npm run dev`: compila la web y levanta el juego con sus salas en un solo proceso y puerto (5173 o `PORT`), y muestra la dirección para el celular. No se actualiza al tocar el código. `npm run build` y `npm start` hacen lo mismo por separado, para publicarlo (variables en `apps/server/src/index.ts`).
@@ -10,7 +10,8 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
 - `npm run mapa`: regenera `packages/engine/src/mapa.datos.ts` y las líneas de agua de la web a partir de Natural Earth. Países, fichas y rutas se editan en `packages/engine/scripts/mundo.ts`.
 - `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, viento, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?completo&viento=pampero`).
-- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 15 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
+- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 19 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
+- `npm run celular -w @vendaval/web`: con el servidor levantado, los cuatro tamaños de celular acostados y girados con gestos de dedo (arrastre, pellizco, toques, ventanas), la entrada, un iPhone simulado y el sonido entrando por la IP.
 - `npm run partida -w @vendaval/web`: juega 4 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor. Una sola: `-- 0` a `-- 3`.
 - `npm run en-linea -w @vendaval/web`: partidas por sala con varios navegadores, recarga, reinicio del servidor y reemplazo por bot. Levanta su propio servidor. Una sola: `-- 0` o `-- 1`.
 - `npm run tiempo -w @vendaval/web`: el reloj en el navegador, compartido y por sala, con los segundos acortados (`VENDAVAL_SEGUNDO`). Levanta su propio servidor.
@@ -21,7 +22,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
   - Una acción inválida lanza `AccionInvalida` con un mensaje listo para mostrar.
 - `sim/`: partidas entre bots y simulador en paralelo.
 - `apps/server`: `salas.ts` quién está, turnos, bots y qué ve cada uno · `servidor.ts` HTTP (sirve la web compilada) y WebSocket en `/ws` · `leer.ts` arma de nuevo todo lo que llega de afuera · `guardado.ts` un archivo por sala en `~/.vendaval/salas` · `protocolo.ts` los mensajes · `red.ts` la IP de la casa.
-- `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `reloj.ts` el tiempo por turno · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `musica.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
+- `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `pantalla.ts` celular: pantalla completa, bloqueo, giro y `puntoEn` · `reloj.ts` el tiempo por turno · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `musica.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
 
 ## Decisiones
 - `opciones.viento/tacticas/comandante` vienen apagadas; apagadas no aparecen en pantalla y el motor rechaza sus acciones.
@@ -62,6 +63,16 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - El objetivo está a la vista durante todo el reparto, así que no hay pantalla previa. En el reparto el cartel dice "está eligiendo".
 - `npm run dev` sirve la web compilada: la de Vite abre su propio WebSocket y, apagado, le trababa la conexión al juego.
 
+### Celular
+- "Celular" es una pantalla con dedo y un lado de hasta 520 px (`pantalla.ts`). La partida va siempre acostada; la entrada y la sala, como esté.
+- Entrar a la sala, Empezar y Volver a la partida piden pantalla completa y bloquean la orientación. Si no se puede y el celular está parado, `.marco[data-girado]` gira todo 90° por CSS.
+- Los tamaños se consultan con `@container marco`, nunca con `@media`, y se miden en `cqw`/`cqh`: girado, el ancho de la pantalla no es el de la interfaz. Todo toque que use coordenadas pasa por `puntoEn`. Las ventanas `<dialog>` quedan fuera del marco y se giran aparte.
+- Notch y barras: variables `--seg-*`, que rotan con el giro.
+- La jugada va en la columna de la izquierda, igual que en pantallas anchas. Se pliega con el botón de al lado de "ver todo", y vuelve sola cuando hay que decidir. Lo propio es un renglón que se abre sobre el mapa y se cierra al elegir un país o al pelear.
+- iPhone no tiene pantalla completa: se ofrece una vez agregarlo a inicio. Desde el ícono es otro navegador, sin el lugar guardado: se entra con el código.
+- La música no se oía en el celular porque el arreglo vive entre 50 y 450 Hz y su parlante no llega. `Musica` recibe `chico` y toca la misma partitura con más armónicos; el de la compu no cambia. No era el contexto seguro: el juego no usa nada que lo pida, salvo el portapapeles, que ya tenía alternativa.
+- El audio se rearma si el navegador lo corta (llamada, bloqueo, reloj clavado); mientras no suena, un cartel lo avisa. En iPhone se declara como reproducción para que no lo calle el interruptor.
+
 ### Visual
 - El sistema visual está en `DESIGN.md`; el contrato de dirección, en `apps/web/.impeccable/surfaces/`. Los fija `CAMBIO-MAPA.md`.
 - El color del país es del continente; el dueño se ve en la ficha (color y emblema) y en el filo interior de la frontera.
@@ -72,6 +83,6 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - La música (`animacion/musica.ts`) está compuesta en el código y tocada con osciladores: un ciclo de 40 compases con partes que cambian. Qué intensidad suena sale de `nivel.ts`, que mira solo la fase y los países de cada uno: la tensión reacciona a Dominio, nunca a un objetivo secreto.
 - Música y efectos tienen volumen y silencio propios, guardados por dispositivo (`vendaval.audio`). El botón de la franja calla todo.
 - Un toque durante la pausa de los dados pasa al choque; "Saltear" termina el combate. La última tirada queda en el panel hasta que una persona juegue otra cosa.
-- En pantallas anchas (15/8 o más) la jugada va en una columna a la izquierda: abajo le quitaba alto al mapa. El viento va dentro de la franja.
+- En pantallas anchas (15/8 o más) y en el celular la jugada va en una columna a la izquierda: abajo le quitaba alto al mapa. El viento va dentro de la franja.
 - Con `prefers-reduced-motion`, tácticas y viento se avisan con un cartel quieto.
 - Los controles le dicen al mapa cuánto espacio ocupan con las variables CSS `--libre-*`.

@@ -1,6 +1,8 @@
 /**
  * La música de fondo: compuesta para el juego y tocada con osciladores, sin archivos.
  * Va por compases. Un ciclo dura 40 (algo más de dos minutos) y cada vuelta cambia acordes y motivo.
+ * En un celular (`chico`) suena la misma partitura con más armónicos: su parlante casi no reproduce nada por debajo de 500 Hz,
+ * y el arreglo de la compu, que vive entre 50 y 450, ahí no se oía.
  * Tres capas: la base suena siempre; el pulso entra en el ataque; la tensión, cuando alguien está cerca de ganar por Dominio.
  */
 export type Nivel = 'calma' | 'ataque' | 'tension'
@@ -30,6 +32,8 @@ const MOTIVO: readonly (readonly [number, number, number])[] = [[0, 1.5, 0], [1.
 const VARIANTES: ((m: typeof MOTIVO) => typeof MOTIVO)[] = [
   (m) => m, (m) => m.slice(0, 3), (m) => m.map(([a, d, n]) => [a, d, n === 5 ? -4 : n === 3 ? -5 : n === -5 ? 0 : n] as const), (m) => m.slice(0, 4).map(([a, d, n]) => [a * 2, d * 2, n] as const),
 ]
+/** Volumen del arreglo para celular: por su parlante sale el mismo nivel que en la compu. */
+const GANANCIA_CHICA = 4
 /** Azar de la partitura: la misma vuelta suena siempre igual en todos los dispositivos. */
 const suerte = (n: number): number => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x) }
 
@@ -41,6 +45,7 @@ export class Musica {
   private readonly capas: Record<'base' | 'pulso' | 'tension' | 'cierre', GainNode>
   private readonly cuerdas: BiquadFilterNode
   private readonly golpe: AudioBuffer
+  private readonly chico: boolean
   private nivel: Nivel | null = null
   private compas = 0
   private proximo = 0
@@ -48,17 +53,27 @@ export class Musica {
   private bajando = 0
   private suena: Nivel = 'calma'
 
-  constructor(c: BaseAudioContext, ruido: AudioBuffer) {
+  constructor(c: BaseAudioContext, ruido: AudioBuffer, chico = false) {
     this.c = c
+    this.chico = chico
     this.golpe = ruido
     this.volumen = c.createGain()
     this.agache = c.createGain()
-    this.agache.connect(this.volumen).connect(c.destination)
+    this.agache.connect(this.volumen)
+    if (chico) {
+      // Lo que el parlante no puede dar solo gasta recorrido: se saca, y un tope evita que sature.
+      const grave = c.createBiquadFilter(), tope = c.createDynamicsCompressor()
+      grave.type = 'highpass'
+      grave.frequency.value = 210
+      tope.threshold.value = -14
+      tope.ratio.value = 6
+      this.volumen.connect(grave).connect(tope).connect(c.destination)
+    } else this.volumen.connect(c.destination)
     const capa = (v: number): GainNode => { const g = c.createGain(); g.gain.value = v; g.connect(this.agache); return g }
     this.capas = { base: capa(0), pulso: capa(0), tension: capa(0), cierre: capa(1) }
     this.cuerdas = c.createBiquadFilter()
     this.cuerdas.type = 'lowpass'
-    this.cuerdas.frequency.value = 720
+    this.cuerdas.frequency.value = chico ? 2300 : 720
     this.cuerdas.Q.value = 0.4
     this.cuerdas.connect(this.capas.base)
     // Un eco corto y apagado da aire por mucho menos que una reverberación.
@@ -67,7 +82,7 @@ export class Musica {
     vuelve.gain.value = 0.34
     entra.gain.value = 0.26
     opaco.type = 'lowpass'
-    opaco.frequency.value = 900
+    opaco.frequency.value = chico ? 2000 : 900
     this.capas.base.connect(entra)
     this.capas.pulso.connect(entra)
     this.capas.cierre.connect(entra)
@@ -76,7 +91,7 @@ export class Musica {
   }
 
   /** De 0 a 1. */
-  ponerVolumen(v: number): void { this.volumen.gain.setTargetAtTime(v * v * 1.5, this.c.currentTime, 0.12) }
+  ponerVolumen(v: number): void { this.volumen.gain.setTargetAtTime(v * v * (this.chico ? GANANCIA_CHICA : 1.5), this.c.currentTime, 0.12) }
   /** Qué tiene que sonar; null la apaga de a poco. */
   pedir(nivel: Nivel | null): void {
     if (nivel === this.nivel) return
@@ -184,16 +199,18 @@ export class Musica {
     g.gain.setValueAtTime(vol, t + dura - 0.6)
     g.gain.linearRampToValueAtTime(0, fin)
     g.connect(this.cuerdas)
+    // El bajo sube una octava: la nota es la misma y se llega a oír.
+    if (this.chico && midi < 46) midi += 12
     this.voz(t, fin - t, midi, 'sawtooth', -6, g)
     this.voz(t, fin - t, midi, 'sawtooth', 7, g)
   }
   /** Bronce suave: el brillo entra después que la nota. */
   private corno(t: number, dura: number, midi: number, vol: number, hacia: AudioNode): void {
-    const g = this.c.createGain(), f = this.c.createBiquadFilter(), fin = t + dura + 0.35
+    const g = this.c.createGain(), f = this.c.createBiquadFilter(), fin = t + dura + 0.35, brillo = this.chico ? 1.7 : 1
     f.type = 'lowpass'
-    f.frequency.setValueAtTime(hz(midi) * 1.2, t)
-    f.frequency.linearRampToValueAtTime(hz(midi) * 3, t + Math.min(0.3, dura * 0.5))
-    f.frequency.linearRampToValueAtTime(hz(midi) * 1.5, fin)
+    f.frequency.setValueAtTime(hz(midi) * 1.2 * brillo, t)
+    f.frequency.linearRampToValueAtTime(hz(midi) * 3 * brillo, t + Math.min(0.3, dura * 0.5))
+    f.frequency.linearRampToValueAtTime(hz(midi) * 1.5 * brillo, fin)
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(vol, t + 0.09)
     g.gain.linearRampToValueAtTime(vol * 0.7, t + Math.max(0.12, dura * 0.8))
@@ -204,7 +221,7 @@ export class Musica {
   }
   /** Parche grande y grave. El segundo tono es para los parlantes de celular, que no llegan al primero. */
   private tambor(t: number, vol: number, hacia: AudioNode): void {
-    for (const [de, a, v, dura] of [[92, 46, vol, 0.75], [188, 118, vol * 0.3, 0.28]] as const) {
+    for (const [de, a, v, dura] of [[92, 46, vol, 0.75], [188, 118, vol * 0.3, 0.28], [540, 330, vol * 0.42, 0.16]].slice(0, this.chico ? 3 : 2) as [number, number, number, number][]) {
       const g = this.c.createGain()
       g.gain.setValueAtTime(0.0001, t)
       g.gain.exponentialRampToValueAtTime(v, t + 0.008)
@@ -217,7 +234,7 @@ export class Musica {
     const s = this.c.createBufferSource(), f = this.c.createBiquadFilter(), g = this.c.createGain()
     s.buffer = this.golpe
     f.type = 'lowpass'
-    f.frequency.value = 420
+    f.frequency.value = this.chico ? 1300 : 420
     g.gain.setValueAtTime(vol * 0.5, t)
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09)
     s.connect(f).connect(g).connect(hacia)
@@ -226,8 +243,8 @@ export class Musica {
   private pellizco(t: number, midi: number, vol: number, hacia: AudioNode): void {
     const g = this.c.createGain(), f = this.c.createBiquadFilter()
     f.type = 'lowpass'
-    f.frequency.setValueAtTime(1100, t)
-    f.frequency.exponentialRampToValueAtTime(260, t + 0.2)
+    f.frequency.setValueAtTime(this.chico ? 2600 : 1100, t)
+    f.frequency.exponentialRampToValueAtTime(this.chico ? 700 : 260, t + 0.2)
     g.gain.setValueAtTime(0.0001, t)
     g.gain.exponentialRampToValueAtTime(vol, t + 0.01)
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26)

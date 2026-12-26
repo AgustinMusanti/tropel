@@ -80,7 +80,7 @@
 .dado.gana .taco { stroke: #fff7df; stroke-width: 2.800; }
 .dado.sobra > svg:first-child { opacity: 0.32; }
 .dado .escudito { position: absolute; left: 50%; top: -17px; width: 25px; height: 27px; margin-left: -12.5px; fill: #fff7df; stroke: var(--tinta); stroke-width: 2.200; stroke-linejoin: round; }
-@media (max-height: 520px) { .dados { --dado: 38px; } .tapete { padding: 7px 9px 28px; } .par { gap: 4px; } }
+@container marco (max-height: 520px) { .dados { --dado: 38px; } .tapete { padding: 7px 9px 28px; } .par { gap: 4px; } }
 
 /* ---------- Lo demás ---------- */
 .polvo { z-index: 30; }

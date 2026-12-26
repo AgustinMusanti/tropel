@@ -5,6 +5,7 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { chromium, type Page } from '@playwright/test'
+import { como } from './manos.ts'
 import { revisar } from './revisar.ts'
 import { DADOS } from './src/animacion/ritmo.ts'
 
@@ -26,6 +27,10 @@ const CASOS: [string, number, number, string][] = [
   ['celular-chico-acostado-completo', 667, 375, '?completo&jugadores=4'],
   ['celular-chico', 375, 667, '?jugadores=6'],
   ['celular-chico-acostado', 667, 375, '?jugadores=6'],
+  ['celular-bajo-acostado', 740, 360, '?completo&jugadores=5'],
+  ['celular-bajo', 360, 740, '?completo&jugadores=3'],
+  ['celular-grande-acostado', 932, 430, '?completo&jugadores=6'],
+  ['celular-grande', 430, 932, '?jugadores=4'],
 ]
 
 /** OneDrive a veces tiene tomado el archivo un momento: se vuelve a intentar. */
@@ -37,7 +42,7 @@ async function sacar(pagina: Page, archivo: string): Promise<void> {
 const navegador = await chromium.launch({ channel: 'chrome' })
 let mal = 0
 const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Promise<void> => {
-  const pagina: Page = await navegador.newPage({ viewport: { width, height }, deviceScaleFactor: width < 1000 ? 2 : 1 })
+  const pagina: Page = await navegador.newPage({ ...como(width, height), deviceScaleFactor: width < 1000 ? 2 : 1 })
   const errores: string[] = []
   pagina.on('console', (m) => { if (m.type() === 'error') errores.push(`consola: ${m.text()}`) })
   pagina.on('pageerror', (e) => errores.push(`error: ${e.message}`))
@@ -56,7 +61,7 @@ const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Pro
     const r = e.getBoundingClientRect()
     return [
       ...(e.scrollHeight > e.clientHeight + 1 ? [`se sale el texto de: ${e.textContent}`] : []),
-      ...(r.top < 0 || r.left < 0 || r.right > innerWidth ? [`fuera de pantalla: ${e.textContent}`] : []),
+      ...(r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [`fuera de pantalla: ${e.textContent}`] : []),
     ]
   }))))
   await pagina.mouse.up()
@@ -70,12 +75,14 @@ const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Pro
 /** Los combates de `/demo-combate`: que terminen como dice el motor, que los dados queden quietos lo pedido y que un toque pase al choque. */
 const combates = async (width: number, height: number, foto: string | null, quieto = false, mas = false): Promise<void> => {
   const fallas: string[] = []
-  const pagina = await navegador.newPage({ viewport: { width, height }, deviceScaleFactor: width < 1000 ? 2 : 1, reducedMotion: quieto ? 'reduce' : 'no-preference' })
+  const pagina = await navegador.newPage({ ...como(width, height), deviceScaleFactor: width < 1000 ? 2 : 1, reducedMotion: quieto ? 'reduce' : 'no-preference' })
   pagina.on('console', (m) => { if (m.type() === 'error') fallas.push(`consola: ${m.text()}`) })
   pagina.on('pageerror', (e) => fallas.push(`error: ${e.message}`))
   await pagina.goto(`${URL_BASE}demo-combate${mas ? '?mas' : ''}`)
   await pagina.waitForSelector('.barra-demo')
   await pagina.evaluate(() => document.fonts.ready.then(() => undefined))
+  // Al abrir varias páginas juntas, dibujar los mapas ensucia el primer tiempo.
+  await pagina.waitForTimeout(1500)
   // Anota cada pausa de los dados: cuánto duró, si nadie pelea mientras tanto y si se ven enteros.
   await pagina.evaluate(() => {
     const w = window as unknown as { pausas: { ms: number; pelea: boolean; tapado: boolean }[] }
@@ -89,16 +96,19 @@ const combates = async (width: number, height: number, foto: string | null, quie
         // Se mide cuando ya se dibujó: recién creado, todavía no está en su lugar.
         setTimeout(() => {
           const t = d.querySelector('.tapete')!.getBoundingClientRect(), barra = document.querySelector('.barra-demo')!.getBoundingClientRect(), franja = document.querySelector('.franja')!.getBoundingClientRect()
-          tapado = t.left < 0 || t.right > innerWidth || t.top < franja.bottom - 1 || t.bottom > barra.top + 1
+          const girado = document.querySelector('.marco[data-girado=true]') !== null
+          tapado = girado ? t.top < 0 || t.bottom > innerHeight || t.right > franja.left + 1 || t.left < barra.right - 1 : t.left < 0 || t.right > innerWidth || t.top < franja.bottom - 1 || t.bottom > barra.top + 1
         }, 120)
       } else if (!d && desde) { w.pausas.push({ ms: performance.now() - desde, pelea, tapado }); desde = 0 }
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-quieto'] })
   })
   const texto = pagina.locator('.barra-demo p span')
   const tiempos: string[] = []
+  // En el celular la barra muestra solo la primera fila de botones: los demás se tocan igual.
+  const tocar = (nombre: string): Promise<void> => pagina.locator('.barra-demo .boton', { hasText: new RegExp(`^${nombre}$`) }).evaluate((x) => (x as HTMLElement).click())
   const correr = async (nombre: string, alEmpezar?: () => Promise<void>): Promise<number> => {
     await pagina.evaluate(() => { (window as unknown as { pausas: unknown[] }).pausas = [] })
-    await pagina.getByRole('button', { name: nombre, exact: true }).click()
+    await tocar(nombre)
     await pagina.waitForFunction(() => /toque/.test(document.querySelector('.barra-demo p span')!.textContent!))
     await alEmpezar?.()
     await pagina.waitForFunction(() => /Duró/.test(document.querySelector('.barra-demo p span')!.textContent!), undefined, { timeout: 40_000 })
@@ -107,7 +117,7 @@ const combates = async (width: number, height: number, foto: string | null, quie
   }
   const pausas = (): Promise<{ ms: number; pelea: boolean; tapado: boolean }[]> => pagina.evaluate(() => (window as unknown as { pausas: { ms: number; pelea: boolean; tapado: boolean }[] }).pausas)
   if (await pagina.locator('.barra-demo .boton').first().isVisible()) fallas.push(...(await pagina.evaluate(revisar)))
-  const casos = await pagina.locator('.barra-demo .boton:visible').allTextContents().then((xs) => (mas && quieto ? xs.filter((x) => x !== 'Victoria') : xs))
+  const casos = await pagina.locator(quieto && !mas ? '.barra-demo .botones:not(.otros) .boton' : '.barra-demo .boton').allTextContents().then((xs) => (mas && quieto ? xs.filter((x) => x !== 'Victoria') : xs))
   for (const c of casos) {
     const t = await correr(c, foto && c === 'Gana el ataque' ? async () => { await pagina.waitForSelector('.dados[data-quieto]', { state: 'attached' }); await pagina.waitForTimeout(250); await sacar(pagina, `${foto}.png`) } : undefined)
     tiempos.push(`${c} ${t}`)
@@ -135,7 +145,7 @@ const combates = async (width: number, height: number, foto: string | null, quie
   }
   // "Saltear" sí termina todo: en la demo es tocar un botón durante la animación.
   const otra = mas ? (quieto ? 'Vendaval' : 'Victoria') : 'A fondo'
-  const salteado = await correr(otra, async () => { await pagina.waitForTimeout(500); await pagina.getByRole('button', { name: otra, exact: true }).click() })
+  const salteado = await correr(otra, async () => { await pagina.waitForTimeout(500); await tocar(otra) })
   if (salteado > 1) fallas.push(`al saltear tardó ${salteado} s`)
   mal += fallas.length
   console.log(`${fallas.length ? '✗' : '✓'} ${mas ? 'tácticas' : 'combates'} ${width}×${height}${quieto ? ' sin movimiento' : ''}: ${tiempos.join(' · ')} · salteado ${salteado}${fallas.map((f) => `\n    ${f}`).join('')}`)

@@ -4,6 +4,7 @@ import { Escenario } from '../animacion/escenario.ts'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { aplicarAMesa, apurar, bajaEnMesa, conectarEscenario, mostrarTirada, seVeLaCarta, tocar, turnoDe, usarJuego } from '../juego.ts'
+import { puntoEn } from '../pantalla.ts'
 import { Camara } from './camara.ts'
 import { Lamina, paisEn } from './lamina.ts'
 
@@ -60,11 +61,11 @@ const tocarSiFueToque = (id: string): void => { if (camara?.fueToque() !== false
 /** Tocar la tierra vale igual que tocar la ficha. */
 function tocarTierra(ev: MouseEvent<HTMLElement>): void {
   if (!camara || (ev.target as Element).closest('.lupa')) return
-  const { x, y, k } = camara.encuadre, id = paisEn((ev.clientX - x) / k, (ev.clientY - y) / k)
+  const { x, y, k } = camara.encuadre, p = puntoEn(ev.currentTarget, ev), id = paisEn((p.x - x) / k, (p.y - y) / k)
   if (id) tocarSiFueToque(id)
 }
 
-export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: string | null; hacia: string | null; objetivos: readonly string[] }): ReactNode {
+export function Mapa({ vista, desde, hacia, objetivos, plegado, alPlegar }: { vista: Vista; desde: string | null; hacia: string | null; objetivos: readonly string[]; plegado: boolean; alPlegar: () => void }): ReactNode {
   const marco = useRef<HTMLDivElement>(null), capa = useRef<HTMLDivElement>(null), escena = useRef<HTMLDivElement>(null), papelMapa = useRef<HTMLDivElement>(null), lamina = useRef<Lamina | null>(null)
   const animando = usarJuego((j) => j.animando)
   const activo = turnoDe(vista)
@@ -91,6 +92,9 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
     ro.observe(marco.current!)
     return () => { ro.disconnect(); c.cerrar(); conectarEscenario(null); camara = null }
   }, [])
+
+  const antes = useRef(plegado)
+  useEffect(() => { if (antes.current !== plegado) { antes.current = plegado; camara?.reacomodar(260) } }, [plegado])
 
   const cerradas = MAPA.rutas.filter((r) => !rutaAbierta(vista, r, activo)).map((r) => r.id)
   useEffect(() => {
@@ -139,6 +143,7 @@ export function Mapa({ vista, desde, hacia, objetivos }: { vista: Vista; desde: 
         <button type="button" onClick={() => camara?.zoom(1.4)} aria-label="Acercar"><Icono de="mas" /></button>
         <button type="button" onClick={() => camara?.zoom(1 / 1.4)} aria-label="Alejar"><Icono de="menos" /></button>
         <button type="button" onClick={() => camara?.todo(320)} aria-label="Ver todo el mapa"><Icono de="encuadrar" /></button>
+        <button type="button" className="plegar" onClick={alPlegar} aria-expanded={!plegado} aria-label={plegado ? 'Mostrar el panel' : 'Plegar el panel'}><Icono de={plegado ? 'desplegar' : 'plegar'} /></button>
       </div>
     </div>
   )

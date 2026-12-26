@@ -1,5 +1,7 @@
 /** Sonidos cortos hechos con Web Audio: no hay archivos. */
 import type { Viento } from '@vendaval/engine'
+import { create } from 'zustand'
+import { esCelular } from '../pantalla.ts'
 import { Musica, type Nivel } from './musica.ts'
 
 type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'tactica' | 'victoria' | 'tic'
@@ -36,24 +38,103 @@ function mezclar(): void {
   efectos!.gain.setTargetAtTime(cuanto(audio.efectos) ** 2 / 0.64, ctx.currentTime, 0.05)
   musica!.ponerVolumen(cuanto(audio.musica))
   musicar(nivel)
+  porElParlante()
+  vigilar()
 }
-/** Los navegadores solo dejan sonar después de un toque. */
+// ---------- Conseguir que suene ----------
+
+/** `frenado`: tendría que estar sonando y el navegador no lo deja. */
+export const usarSonido = create<{ frenado: boolean }>()(() => ({ frenado: false }))
+const quiereSonar = (): boolean => cuanto(audio.musica) > 0 || cuanto(audio.efectos) > 0
+/** Un contexto puede decir que anda y tener el reloj clavado: pasa en iPhone después de una llamada. */
+let marca = { t: -1, en: 0 }, clavado = false
+const suena = (): boolean => ctx?.state === 'running' && !clavado
+
+function armar(): void {
+  ctx = new AudioContext()
+  marca = { t: -1, en: 0 }
+  clavado = false
+  ruido = null
+  fondo = null
+  efectos = ctx.createGain()
+  efectos.gain.value = 0
+  efectos.connect(ctx.destination)
+  musica = new Musica(ctx, ruidoBlanco(ctx), esCelular())
+  ctx.onstatechange = vigilar
+  mezclar()
+}
+/** Los navegadores solo dejan sonar después de un toque: esto se llama siempre desde uno. */
 export function despertarSonido(): void {
-  if (!ctx) {
-    ctx = new AudioContext()
-    efectos = ctx.createGain()
-    efectos.gain.value = 0
-    efectos.connect(ctx.destination)
-    musica = new Musica(ctx, ruidoBlanco(ctx))
-    mezclar()
-    setInterval(() => { if (ctx?.state === 'running') musica!.avanzar() }, 400)
-  }
-  if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
+  if (document.hidden) return
+  if (ctx && clavado) { ctx.onstatechange = null; void ctx.close().catch(() => undefined); ctx = null }
+  if (!ctx) armar()
+  porElParlante()
+  // En iPhone, además de "suspended" existe "interrupted": se sale igual.
+  if (ctx!.state !== 'running') void ctx!.resume().then(vigilar, vigilar)
   soplar()
 }
+
+/**
+ * En iPhone el sonido de una página obedece al interruptor de silencio, salvo que se declare como reproducción.
+ * Donde no se puede declarar, un audio mudo en bucle logra lo mismo.
+ */
+let mudo: HTMLAudioElement | null = null
+const esApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+function porElParlante(): void {
+  const sesion = (navigator as Navigator & { audioSession?: { type: string } }).audioSession, si = quiereSonar()
+  // Con todo callado se suelta: si alguien escucha su propia música, no se la corta.
+  if (sesion) { try { sesion.type = si ? 'playback' : 'auto' } catch { /* queda como estaba */ } return }
+  if (!esApple) return
+  if (!si) return mudo?.pause()
+  mudo ??= Object.assign(new Audio(silencio()), { loop: true })
+  if (mudo.paused) void mudo.play().catch(() => undefined)
+}
+/** Medio segundo de nada, en WAV. */
+function silencio(): string {
+  const n = 4000, v = new DataView(new ArrayBuffer(44 + n)), letras = (i: number, x: string): void => [...x].forEach((l, k) => v.setUint8(i + k, l.charCodeAt(0)))
+  letras(0, 'RIFF'); v.setUint32(4, 36 + n, true); letras(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); letras(36, 'data'); v.setUint32(40, n, true)
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128)
+  return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }))
+}
+
+function vigilar(): void {
+  const ahora = performance.now()
+  if (ctx?.state !== 'running') { marca = { t: -1, en: 0 }; clavado = false }
+  else if (ctx.currentTime !== marca.t) { marca = { t: ctx.currentTime, en: ahora }; clavado = false }
+  else if (ahora - marca.en > 1500) clavado = true
+  const frenado = !document.hidden && quiereSonar() && !suena()
+  if (usarSonido.getState().frenado !== frenado) usarSonido.setState({ frenado })
+}
+setInterval(() => { vigilar(); if (suena()) musica!.avanzar() }, 400)
+
 // En segundo plano no suena nada. Al volver, algunos celulares piden otro toque.
-document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx?.suspend(); else void ctx?.resume() })
-for (const ev of ['pointerup', 'keydown'] as const) addEventListener(ev, () => { if (ctx?.state !== 'running') despertarSonido() }, { capture: true, passive: true })
+function alCambiarDePlano(): void {
+  marca = { t: -1, en: 0 }
+  if (document.hidden) { mudo?.pause(); void ctx?.suspend().catch(() => undefined); return }
+  if (!ctx) return
+  porElParlante()
+  void ctx.resume().then(vigilar, vigilar)
+}
+document.addEventListener('visibilitychange', alCambiarDePlano)
+addEventListener('pageshow', alCambiarDePlano)
+// Cada navegador toma un gesto distinto como permiso: se prueba con todos hasta que suene.
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown'] as const) addEventListener(ev, () => { if (!suena()) despertarSonido() }, { capture: true, passive: true })
+
+/** El botón "Probar sonido": tres notas que cualquier parlante reproduce. Dice si salieron. */
+export async function probarSonido(): Promise<'callado' | 'frenado' | 'salio'> {
+  if (!quiereSonar()) return 'callado'
+  despertarSonido()
+  for (let i = 0; i < 12 && ctx?.state !== 'running'; i++) await new Promise((ok) => setTimeout(ok, 60))
+  const c = ctx
+  if (c?.state !== 'running') return 'frenado'
+  const t0 = c.currentTime, g = c.createGain()
+  g.gain.value = Math.max(cuanto(audio.musica), cuanto(audio.efectos))
+  g.connect(c.destination)
+  for (const [i, f] of [659, 784, 1047].entries()) nota(c, t0 + 0.05 + i * 0.16, f, 0.4, 0.5, 'triangle', f, g)
+  await new Promise((ok) => setTimeout(ok, 350))
+  return c.currentTime > t0 ? 'salio' : 'frenado'
+}
 
 /** La música de fondo según lo que pasa; null, sin música. Apagada no se toca nada: tampoco gasta. */
 export function musicar(n: Nivel | null): void { nivel = n; musica?.pedir(cuanto(audio.musica) > 0 ? n : null) }
@@ -113,7 +194,7 @@ function soplo(c: AudioContext, t: number, dura: number, frec: number, vol: numb
   f.connect(filtro).connect(g).connect(efectos!)
   f.start(t, Math.random() * 0.2, dura)
 }
-function nota(c: AudioContext, t: number, frec: number, dura: number, vol: number, tipo: OscillatorType = 'triangle', hasta = frec): void {
+function nota(c: AudioContext, t: number, frec: number, dura: number, vol: number, tipo: OscillatorType = 'triangle', hasta = frec, salida: AudioNode = efectos!): void {
   const o = c.createOscillator(), g = c.createGain()
   o.type = tipo
   o.frequency.setValueAtTime(frec, t)
@@ -121,7 +202,7 @@ function nota(c: AudioContext, t: number, frec: number, dura: number, vol: numbe
   g.gain.setValueAtTime(0.0008, t)
   g.gain.exponentialRampToValueAtTime(vol, t + 0.012)
   g.gain.exponentialRampToValueAtTime(0.0008, t + dura)
-  o.connect(g).connect(efectos!)
+  o.connect(g).connect(salida)
   o.start(t)
   o.stop(t + dura + 0.02)
 }

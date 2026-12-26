@@ -109,7 +109,7 @@ async function jugarEntera(c: Caso): Promise<void> {
       await x.p.getByLabel('Tu nombre').fill(x.quien)
       if (await x.p.getByRole('radio', { name: 'Brasa' }).isEnabled()) fallas.push('se puede elegir un color ocupado')
       if (i === 1) { await x.p.getByRole('radio', { name: 'Anzuelo' }).check({ force: true }); await revisarla(x, 'entrar') }
-      await hacer[i]!.boton('Entrar').click()
+      await hacer[i]!.boton('Entrar a la sala').click()
       await x.p.waitForSelector('.sentados')
     }
     for (let i = 0; i < c.bots; i++) await hacer[0]!.boton('Bot picante').click()
@@ -193,7 +193,7 @@ async function jugarEntera(c: Caso): Promise<void> {
         b.p = await abrirPagina(b.ctx, 'Valen')
         await b.p.goto(new URL(link).origin)
         hacer[1] = manosDe(b.p)
-        await hacer[1]!.boton('Volver').click()
+        await hacer[1]!.boton('Volver a la partida').click()
         await b.p.waitForSelector('.panel-accion')
         if (real().jugadores[1]!.control !== 'humano') fallas.push('al volver no recuperó el lugar')
         continue

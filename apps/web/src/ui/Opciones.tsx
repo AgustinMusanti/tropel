@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import type { Velocidad } from '../animacion/escenario.ts'
 import { Icono } from '../iconos.tsx'
 import { cambiarAudio, cambiarVelocidad, irAlInicio, usarJuego } from '../juego.ts'
+import { ProbarSonido } from './Sonido.tsx'
 import { ComoSeJuega, tiempoDe } from './Reglas.tsx'
 
 const VELOCIDADES: [Velocidad, string][] = [['normal', 'Normal'], ['rapida', 'Rápida'], ['instantanea', 'Instantánea']]
@@ -22,6 +23,7 @@ function Sonido(): ReactNode {
           </div>
         )
       })}
+      <ProbarSonido />
     </section>
   )
 }

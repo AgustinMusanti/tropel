@@ -1,6 +1,9 @@
 /** Hacer una jugada tocando la pantalla, como una persona. La usan las partidas de prueba. */
-import type { Page } from '@playwright/test'
+import type { BrowserContextOptions, Page } from '@playwright/test'
 import { MAPA, nombre, turnoDe, type Accion, type Estado, type Vista } from '@vendaval/engine'
+
+/** Los tamaños de celular se abren como un celular: con dedo. Parados, el juego se gira solo. */
+export const como = (width: number, height: number): BrowserContextOptions => ({ viewport: { width, height }, ...(Math.min(width, height) <= 520 && { hasTouch: true, isMobile: true }) })
 
 export function manosDe(p: Page, alVer: (que: 'canje' | 'mazo') => Promise<void> = async () => undefined) {
   const boton = (n: string | RegExp) => p.getByRole('button', { name: n, exact: typeof n === 'string' })

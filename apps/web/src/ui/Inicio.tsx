@@ -1,5 +1,6 @@
 import { CONFIG, type Casa, type Control } from '@vendaval/engine'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { despertarSonido } from '../animacion/sonido.ts'
 import { CASAS, Emblema } from '../casas.tsx'
 import { hayPartidaVieja, mesaGuardada, partidaGuardada, type Mesa } from '../guardado.ts'
 import { Icono } from '../iconos.tsx'
@@ -7,6 +8,7 @@ import { continuar, empezar } from '../juego.ts'
 import { Lamina } from '../mapa/lamina.ts'
 import { NOMBRES, ORDEN } from '../nombres.ts'
 import { MAPA } from '@vendaval/engine'
+import { acostar, iconoOfrecido, ofrecerIcono } from '../pantalla.ts'
 import { crearSala, mirarSala, pase, usarSala, volverASala } from '../sala.ts'
 import { Reglas } from './Reglas.tsx'
 import { EnSala, MiLugar } from './Sala.tsx'
@@ -25,9 +27,23 @@ export function Inicio(): ReactNode {
       <Fondo />
       <div className="papel hoja-inicio">
         <h1>Vendaval</h1>
+        <AgregarAInicio />
         {codigo ? <EnSala /> : modo === 'local' ? <EsteDispositivo alVolver={volver} /> : modo === 'sala' ? <MiLugar titulo="Tu lugar en la sala" boton="Crear la sala" ocupados={[]} alListo={crearSala} alVolver={volver} /> : <Portada alElegir={setModo} />}
       </div>
     </main>
+  )
+}
+
+/** Donde no hay pantalla completa (iPhone), jugar desde un ícono propio saca las barras del navegador. Sale una sola vez. */
+function AgregarAInicio(): ReactNode {
+  const [donde, setDonde] = useState(ofrecerIcono)
+  useEffect(() => { if (donde) iconoOfrecido() }, [donde])
+  if (!donde) return null
+  return (
+    <section className="guardada icono-propio">
+      <p><strong>Para jugar a pantalla completa, agregalo a inicio.</strong> {donde === 'apple' ? 'En Safari, tocá Compartir y elegí “Agregar a inicio”.' : 'En el menú del navegador, elegí “Agregar a la pantalla principal”.'} Abrilo desde el ícono y ahí entrá a la sala con el código.</p>
+      <button type="button" className="boton" onClick={() => setDonde(null)}>Entendido</button>
+    </section>
   )
 }
 
@@ -44,13 +60,13 @@ function Portada({ alElegir }: { alElegir: (m: 'local' | 'sala') => void }): Rea
       {propia && !error && (
         <section className="guardada">
           <p><strong>Tenés un lugar en la sala {propia.codigo}.</strong> Cada uno juega en el suyo.</p>
-          <button type="button" className="boton principal" onClick={volverASala}>Volver</button>
+          <button type="button" className="boton principal" onClick={() => { despertarSonido(); void acostar(); volverASala() }}>Volver a la partida</button>
         </section>
       )}
       {guardada && (
         <section className="guardada">
           <p><strong>Hay una partida empezada.</strong> {guardada.estado.jugadores.map((j) => j.nombre).join(', ')}, ronda {guardada.estado.ronda}.</p>
-          <button type="button" className="boton principal" onClick={continuar}>Continuar</button>
+          <button type="button" className="boton principal" onClick={() => { despertarSonido(); void acostar(); continuar() }}>Continuar</button>
         </section>
       )}
       {vieja && <section className="guardada"><p><strong>Había una partida guardada, pero es de antes.</strong> El mapa cambió y ya no se puede continuar. Empezá otra acá abajo.</p></section>}
@@ -84,7 +100,7 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
     setMesa({ ...mesa, jugadores: [...jugadores, { nombre, casa: libres[0]!, control: 'tranquilo' }] })
   }
   return (
-    <form onSubmit={(ev) => { ev.preventDefault(); if (!falta) empezar({ ...mesa, jugadores: jugadores.map((j) => ({ ...j, nombre: j.nombre.trim() })) }) }}>
+    <form onSubmit={(ev) => { ev.preventDefault(); if (falta) return; void acostar(); empezar({ ...mesa, jugadores: jugadores.map((j) => ({ ...j, nombre: j.nombre.trim() })) }) }}>
       <h2>Nueva partida</h2>
       <ul className={`lugares ${jugadores.length <= CONFIG.jugadoresMin ? 'justos' : ''}`}>
         {jugadores.map((j, i) => {

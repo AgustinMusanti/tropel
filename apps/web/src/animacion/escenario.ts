@@ -123,7 +123,7 @@ export class Escenario {
   /** Los dados van arriba de la pelea, o abajo si no hay lugar. Nunca salen de lo que dejan libre los controles. */
   private ubicarDados(el: HTMLElement, x: number, techo: number, piso: number): void {
     const cam = this.m.camara, z = cam.zona(), { x: cx, y: cy, k } = cam.encuadre
-    const alto = matchMedia('(max-height: 520px)').matches ? 124 : 166
+    const alto = cam.alto <= 520 ? 124 : 166
     const entre = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v))
     const [px, py] = cam.enPantalla([x, techo]), abajo = cam.enPantalla([x, piso])[1]
     const y = py - alto - 12 > z.y ? py - alto / 2 : abajo + alto / 2

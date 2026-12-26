@@ -13,6 +13,7 @@ import { create } from 'zustand'
 import type { Escenario, Tirada, Velocidad } from './animacion/escenario.ts'
 import { mostrar, type Mesa } from './animacion/mostrar.ts'
 import { audioGuardado, despertarSonido, ponerAudio, type Audio } from './animacion/sonido.ts'
+import { soltarGiro } from './pantalla.ts'
 import { borrarPartida, guardarMesa, guardarPartida, partidaGuardada, type Mesa as Configuracion } from './guardado.ts'
 
 /** Cuando hay que tocar un país para algo que no es atacar ni mover. */
@@ -133,6 +134,7 @@ export function revancha(): void {
 }
 export function irAlInicio(): void {
   vuelta++
+  soltarGiro()
   if (leer().animando) saltear()
   if (leer().enLinea) { cola = []; remoto?.salir() }
   poner({ pantalla: 'inicio', enLinea: false, enviando: false, animando: false, seAcabo: null, ...LIMPIO })

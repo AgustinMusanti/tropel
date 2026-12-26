@@ -3,6 +3,7 @@ import { nivelDe } from './animacion/nivel.ts'
 import { ambientar, cerrarMusica, musicar } from './animacion/sonido.ts'
 import { CASAS, DefsEmblemas } from './casas.tsx'
 import { DefsSimbolos } from './iconos.tsx'
+import { usarPantalla } from './pantalla.ts'
 import { faltaPasar, leFaltaMirar, posibles, turnoDe, usarJuego, vistaDe } from './juego.ts'
 import { Objetivo } from './ui/Objetivo.tsx'
 import { Cumplido } from './ui/Metas.tsx'
@@ -17,15 +18,17 @@ import { Inicio } from './ui/Inicio.tsx'
 import { Secretos } from './ui/Mano.tsx'
 import { Opciones } from './ui/Opciones.tsx'
 import { SeAcabo } from './ui/Reloj.tsx'
+import { SinSonido } from './ui/Sonido.tsx'
 import { Traspaso } from './ui/Traspaso.tsx'
 
 export function App({ barra }: { barra?: ReactNode }): ReactNode {
-  const pantalla = usarJuego((j) => j.pantalla)
+  const pantalla = usarJuego((j) => j.pantalla), vertical = usarPantalla((x) => x.vertical)
+  // Se juega siempre acostado: si el celular quedó parado, se gira todo lo que está adentro.
   return (
-    <>
+    <div className="marco" data-girado={vertical && pantalla === 'partida'}>
       <svg width="0" height="0" aria-hidden="true" className="defs"><defs><DefsEmblemas /><DefsSimbolos /></defs></svg>
       {pantalla === 'inicio' ? <Inicio /> : <Partida barra={barra} />}
-    </>
+    </div>
   )
 }
 
@@ -34,6 +37,10 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const desde = usarJuego((j) => j.desde), hacia = usarJuego((j) => j.hacia), modo = usarJuego((j) => j.modo)
   const animando = usarJuego((j) => j.animando), enLinea = usarJuego((j) => j.enLinea), presente = usarJuego((j) => j.presente), vieron = usarJuego((j) => j.vieron)
   const [ventana, setVentana] = useState<'opciones' | 'cartas' | null>(null)
+  // En el celular el panel se puede plegar para ver más mapa. Vuelve solo cuando hace falta decidir algo.
+  const [plegado, setPlegado] = useState(false), pide = hacia !== null || modo !== null || estado.turno.pendiente !== null || estado.fase === 'carta'
+  const tocaAca = vistaDe(estado, mesa, presente, clima).yo === turnoDe(estado)
+  useEffect(() => { if (tocaAca) setPlegado(false) }, [tocaAca, pide, estado.fase])
   const [propuesta, setPropuesta] = useState<number[]>([])
   const vista = useMemo(() => vistaDe(estado, mesa, presente, clima), [estado, mesa, presente, clima])
   const objetivos = useMemo(() => (animando && estado.fase !== 'eleccion' ? [] : posibles(vista, desde, modo)), [vista, desde, modo, animando, estado.fase])
@@ -55,9 +62,9 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const deQuien = turnoDe(vista)
   useEffect(() => { setVentana((v) => (v === 'cartas' ? null : v)) }, [deQuien])
   return (
-    <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
+    <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} data-plegado={plegado} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
       <h1 className="solo-lector">Vendaval</h1>
-      <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} />
+      <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} plegado={plegado} alPlegar={() => setPlegado(!plegado)} />
       <Franja vista={vista} registro={contado} alAbrirOpciones={() => setVentana('opciones')} />
       {barra ?? <div className="pie">
         {!pasar && !fin && mira === null && <Secretos vista={vista} alUsarCartas={() => { setPropuesta([]); setVentana('cartas') }} />}
@@ -69,6 +76,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
       {pasar && <Traspaso vista={vista} quien={turnoDe(vista)} novedades={eventos.slice(marcas[turnoDe(vista)] ?? 0)} />}
       {fin && <Final vista={vista} />}
       <SeAcabo />
+      {!barra && <SinSonido />}
       {ventana === 'opciones' && <Opciones alCerrar={() => setVentana(null)} />}
       {ventana === 'cartas' && !pasar && vista.yo === turnoDe(vista) && <Cartas vista={vista} propuesta={propuesta} alCerrar={() => setVentana(null)} />}
     </main>

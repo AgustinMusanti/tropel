@@ -1,5 +1,5 @@
 import { CONFIG, motivoNoBono, nombre, type Vista } from '@vendaval/engine'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
 import { comparten, turnoDe, usarJuego } from '../juego.ts'
 import { avisoCumplido, Metas } from './Metas.tsx'
@@ -8,6 +8,9 @@ import { CaraNaipe, claseNaipe } from './Naipe.tsx'
 /** Cartas y objetivo. Si el dispositivo se comparte, se ven solo mientras se mantiene apretado. */
 export function Secretos({ vista, alUsarCartas }: { vista: Vista; alUsarCartas: () => void }): ReactNode {
   const [ver, setVer] = useState(false), enLinea = usarJuego((x) => x.enLinea)
+  // Abierto tapa parte del mapa: cuando se pelea o se elige un país, se cierra solo.
+  const animando = usarJuego((x) => x.animando), desde = usarJuego((x) => x.desde), hacia = usarJuego((x) => x.hacia)
+  useEffect(() => { if (animando || desde) setVer(false) }, [animando, desde, hacia])
   const j = vista.yo === null ? null : vista.jugadores[vista.yo]!
   if (!j?.mano || !j.objetivo) return null
   const sostener = comparten(vista), tacticas = vista.opciones.tacticas
