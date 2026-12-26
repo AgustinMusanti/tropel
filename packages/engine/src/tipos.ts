@@ -7,7 +7,7 @@ export type Casa = 'petrel' | 'anzuelo' | 'nacar' | 'brasa' | 'junco' | 'nudo'
 export type Control = 'humano' | 'tranquilo' | 'picante'
 export type Fase = 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupar' | 'descarte' | 'fin'
 
-/** Dueño de un territorio: índice de jugador o `NEUTRAL` (Clanes Libres). */
+/** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
 
 export interface Carta { id: number; tactica: Tactica; simbolo: Simbolo }
@@ -71,7 +71,14 @@ export interface Turno {
   espia: { rival: number; mano: Carta[] } | null
 }
 
-export interface Opciones { defensaFerrea: boolean; partidaCorta: boolean }
+export interface Opciones {
+  defensaFerrea: boolean
+  partidaCorta: boolean
+  /** Los tres sistemas opcionales. Apagados, el juego es el clásico y no aparecen en pantalla. */
+  viento: boolean
+  tacticas: boolean
+  comandante: boolean
+}
 export type MotivoVictoria = 'dominio' | 'objetivo' | 'ultimo_en_pie' | 'puntos'
 export interface Resultado { ganador: number; motivo: MotivoVictoria }
 

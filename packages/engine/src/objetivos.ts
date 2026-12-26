@@ -20,18 +20,18 @@ const completas = (...regiones: string[]): Condicion => ({ tipo: 'regiones', reg
 /** Los números salen de CONFIG.objetivos, por cantidad de jugadores. */
 type Num = (clave: keyof typeof CONFIG.objetivos) => number
 const PLANTILLAS: { id: string; titulo: string; armar: (n: Num) => Condicion[] }[] = [
-  { id: 'sal_y_bruma', titulo: 'Sal y bruma', armar: (n) => [completas('cardal', 'bruma'), total(n('sal_y_bruma'))] },
-  { id: 'costa_del_poniente', titulo: 'La costa del poniente', armar: (n) => [completas('cardal', 'marejada'), total(n('costa_del_poniente'))] },
-  { id: 'humo_en_el_agua', titulo: 'Humo en el agua', armar: (n) => [completas('bruma', 'ferral'), total(n('humo_en_el_agua'))] },
-  { id: 'hierro_y_marea', titulo: 'Hierro y marea', armar: (n) => [{ tipo: 'entre', regiones: ['ferral', 'marejada'], cantidad: n('hierro_y_marea_entre') }, total(n('hierro_y_marea'))] },
-  { id: 'vidrio_soplado', titulo: 'Vidrio soplado', armar: (n) => [completas('vidrial'), total(n('vidrio_soplado'))] },
-  { id: 'techo_del_viento', titulo: 'El techo del viento', armar: (n) => [completas('corona'), total(n('techo_del_viento'))] },
-  { id: 'nudos_marineros', titulo: 'Nudos marineros', armar: (n) => [{ tipo: 'rutas', cantidad: n('nudos_marineros') }] },
-  { id: 'guardia_alta', titulo: 'Guardia alta', armar: (n) => [{ tipo: 'guarnicion', cantidad: n('guardia_alta'), tropas: 2 }] },
-  { id: 'puno_cerrado', titulo: 'Puño cerrado', armar: (n) => [{ tipo: 'guarnicion', cantidad: n('puno_cerrado'), tropas: 4 }] },
-  { id: 'un_pie_en_cada_isla', titulo: 'Un pie en cada isla', armar: (n) => [{ tipo: 'presencia', porRegion: n('un_pie_por_region') }, total(n('un_pie_en_cada_isla'))] },
-  { id: 'llave_de_los_muelles', titulo: 'La llave de los muelles', armar: (n) => [{ tipo: 'costa', cantidad: n('llave_de_los_muelles') }] },
-  { id: 'fragua_propia', titulo: 'Fragua propia', armar: (n) => [completas('ferral'), { tipo: 'rutas', cantidad: n('fragua_rutas') }, total(n('fragua_propia'))] },
+  { id: 'ruta_de_la_seda', titulo: 'La ruta de la seda', armar: (n) => [completas('asia'), total(n('ruta_de_la_seda'))] },
+  { id: 'gira_europea', titulo: 'Gira europea', armar: (n) => [completas('europa'), total(n('gira_europea'))] },
+  { id: 'vuelta_al_pacifico', titulo: 'Vuelta al Pacífico', armar: (n) => [completas('america_sur', 'oceania'), total(n('vuelta_al_pacifico'))] },
+  { id: 'tango_y_safari', titulo: 'Tango y safari', armar: (n) => [completas('america_sur', 'africa'), total(n('tango_y_safari'))] },
+  { id: 'alaska_a_ushuaia', titulo: 'De Alaska a Ushuaia', armar: (n) => [completas('america_norte', 'america_sur'), total(n('alaska_a_ushuaia'))] },
+  { id: 'orillas_del_atlantico', titulo: 'Las dos orillas', armar: (n) => [{ tipo: 'entre', regiones: ['america_norte', 'africa'], cantidad: n('orillas_del_atlantico_entre') }, total(n('orillas_del_atlantico'))] },
+  { id: 'mesa_mediterranea', titulo: 'Mesa mediterránea', armar: (n) => [{ tipo: 'entre', regiones: ['europa', 'africa'], cantidad: n('mesa_mediterranea_entre') }, total(n('mesa_mediterranea'))] },
+  { id: 'capitan_de_puerto', titulo: 'Capitán de puerto', armar: (n) => [{ tipo: 'rutas', cantidad: n('capitan_de_puerto') }] },
+  { id: 'pasaporte_completo', titulo: 'Pasaporte completo', armar: (n) => [{ tipo: 'presencia', porRegion: n('pasaporte_por_continente') }, total(n('pasaporte_completo'))] },
+  { id: 'muelle_propio', titulo: 'Muelle propio', armar: (n) => [{ tipo: 'costa', cantidad: n('muelle_propio') }] },
+  { id: 'nadie_desprevenido', titulo: 'Nadie desprevenido', armar: (n) => [{ tipo: 'guarnicion', cantidad: n('nadie_desprevenido'), tropas: 2 }] },
+  { id: 'pocos_pero_firmes', titulo: 'Pocos pero firmes', armar: (n) => [{ tipo: 'guarnicion', cantidad: n('pocos_pero_firmes'), tropas: 4 }] },
 ]
 export const IDS_OBJETIVOS: readonly string[] = PLANTILLAS.map((p) => p.id)
 
@@ -55,8 +55,8 @@ export function textoCondicion(c: Condicion): string {
     case 'territorios': return `tener ${c.cantidad} territorios en total`
     case 'guarnicion': return `tener ${c.cantidad} territorios con ${c.tropas} tropas o más cada uno`
     case 'rutas': return `controlar las dos puntas de ${c.cantidad} rutas marítimas`
-    case 'presencia': return `tener al menos ${c.porRegion} ${c.porRegion === 1 ? 'territorio' : 'territorios'} en cada una de las 6 regiones`
-    case 'costa': return `tener ${c.cantidad} territorios donde amarre una ruta marítima`
+    case 'presencia': return `tener al menos ${c.porRegion} ${c.porRegion === 1 ? 'territorio' : 'territorios'} en cada uno de los 6 continentes`
+    case 'costa': return `tener ${c.cantidad} territorios de los que salga una ruta marítima`
   }
 }
 export function textoObjetivo(o: Objetivo): string {

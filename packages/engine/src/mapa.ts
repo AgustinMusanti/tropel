@@ -3,17 +3,24 @@ import type { Eje } from './tipos.ts'
 
 export interface TerritorioMapa {
   id: string; nombre: string; region: string; path: string
-  ficha: [number, number]; radio: number; area: number; vecinos: string[]
+  ficha: [number, number]
+  /** La ficha está en el mar: hasta dónde llega su línea guía. */
+  guia?: [number, number]
+  radio: number; area: number; vecinos: string[]
 }
-export interface RegionMapa { id: string; nombre: string; bono: number; contorno: string; territorios: string[] }
+export interface RegionMapa { id: string; nombre: string; bono: number; rotulo: [number, number]; contorno: string; territorios: string[] }
 export interface RutaMapa {
   id: string; entre: [string, string]; eje: Eje; path: string; medio: [number, number]; largo: number
+  /** Sale por un borde del mapa y entra por el otro: `path` tiene dos tramos. */
+  cruzaBorde?: boolean
 }
 export interface Mapa {
   ancho: number; alto: number
   regiones: RegionMapa[]; territorios: TerritorioMapa[]; rutas: RutaMapa[]
   costas: { masa: string; path: string }[]
   fronteras: { entre: [string, string]; regional: boolean; path: string }[]
+  /** Límites entre países de un mismo territorio y tierra que no se juega: solo se dibujan. */
+  internas: string; fondo: string
 }
 
 export const MAPA = DATOS_MAPA as Mapa

@@ -157,7 +157,7 @@ function reforzar(m: Mirada, n: number): Accion {
 
 function tactica(m: Mirada, mano: readonly Carta[]): Accion | null {
   const { v, yo } = m
-  if (v.turno.tacticaJugada || !mano.length) return null
+  if (!v.opciones.tacticas || v.turno.tacticaJugada || !mano.length) return null
   const tiene = (t: Tactica): Carta | undefined => mano.find((c) => c.tactica === t)
   const jugar = (c: Carta, extra: { territorio?: string; ruta?: string; rival?: number } = {}): Accion =>
     ({ tipo: 'jugar_tactica', jugador: yo, carta: c.id, ...extra })

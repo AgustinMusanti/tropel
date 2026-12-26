@@ -84,24 +84,24 @@ describe('probabilidad exacta', () => {
 
 describe('condiciones en la mesa', () => {
   it('Viento de popa solo cuenta por mar', () => {
-    const e = escena({ sauceda: [0, 5], escoria: [1, 3], velo_alto: [1, 2] })
+    const e = escena({ brasil: [0, 5], nigeria: [1, 3], argentina: [1, 2] })
     e.viento = 'popa'
-    expect(condicionesDe(e, 'sauceda', 'escoria').popa).toBe(true)
-    expect(condicionesDe(e, 'sauceda', 'velo_alto').popa).toBe(false)
+    expect(condicionesDe(e, 'brasil', 'nigeria').popa).toBe(true)
+    expect(condicionesDe(e, 'brasil', 'argentina').popa).toBe(false)
   })
   it('el comandante defensor cuenta solo en el primer asalto del combate', () => {
-    const e = conComandante(escena({ sauceda: [0, 5], velo_alto: [1, 3] }), 1, 'velo_alto')
-    expect(condicionesDe(e, 'sauceda', 'velo_alto').comandanteDefiende).toBe(true)
-    e.turno.combate = { desde: 'sauceda', hacia: 'velo_alto', asaltos: 1, bajasAtaque: 0, bajasDefensa: 0 }
-    expect(condicionesDe(e, 'sauceda', 'velo_alto').comandanteDefiende).toBe(false)
+    const e = conComandante(escena({ brasil: [0, 5], argentina: [1, 3] }), 1, 'argentina')
+    expect(condicionesDe(e, 'brasil', 'argentina').comandanteDefiende).toBe(true)
+    e.turno.combate = { desde: 'brasil', hacia: 'argentina', asaltos: 1, bajasAtaque: 0, bajasDefensa: 0 }
+    expect(condicionesDe(e, 'brasil', 'argentina').comandanteDefiende).toBe(false)
   })
   it('el pronóstico usa el relance solo si el comandante está ahí y no lo gastó', () => {
-    const e = escena({ sauceda: [0, 5], velo_alto: [1, 3] })
-    const base = pronosticoAtaque(e, 'sauceda', 'velo_alto', 1, true)
-    expect(base).toBe(pronosticoAtaque(e, 'sauceda', 'velo_alto'))
-    conComandante(e, 0, 'sauceda')
-    expect(pronosticoAtaque(e, 'sauceda', 'velo_alto', 1, true)).toBeGreaterThan(base)
+    const e = escena({ brasil: [0, 5], argentina: [1, 3] })
+    const base = pronosticoAtaque(e, 'brasil', 'argentina', 1, true)
+    expect(base).toBe(pronosticoAtaque(e, 'brasil', 'argentina'))
+    conComandante(e, 0, 'brasil')
+    expect(pronosticoAtaque(e, 'brasil', 'argentina', 1, true)).toBeGreaterThan(base)
     e.turno.relanceUsado = true
-    expect(pronosticoAtaque(e, 'sauceda', 'velo_alto', 1, true)).toBe(base)
+    expect(pronosticoAtaque(e, 'brasil', 'argentina', 1, true)).toBe(base)
   })
 })

@@ -6,7 +6,8 @@ import {
 export const CASAS: Casa[] = ['petrel', 'anzuelo', 'nacar', 'brasa', 'junco', 'nudo']
 export const nueva = (n = 2, semilla = 1, opciones: Partial<Opciones> = {}): Estado =>
   crearPartida({
-    semilla, opciones,
+    // Los tests cubren las reglas completas; el modo tranquilo tiene los suyos.
+    semilla, opciones: { viento: true, tacticas: true, comandante: true, ...opciones },
     jugadores: CASAS.slice(0, n).map((casa, i) => ({ nombre: ['Agus', 'Nico', 'Lola', 'Fede', 'Juana', 'Tito'][i]!, casa, control: 'humano' as const })),
   }).estado
 
@@ -24,7 +25,7 @@ export function escena(puesta: Puesta, n = 2, opciones: Partial<Opciones> = {}):
   for (const id of IDS) e.territorios[id] = { dueno: NEUTRAL, tropas: 1, niebla: false, muralla: false }
   for (const [id, [dueno, tropas]] of Object.entries(puesta)) Object.assign(e.territorios[id]!, { dueno, tropas })
   for (const j of e.jugadores) {
-    Object.assign(j, { listo: true, porUbicar: 0, objetivo: 'nudos_marineros', comandante: { territorio: null, vuelveEn: 99, reubicable: false } })
+    Object.assign(j, { listo: true, porUbicar: 0, objetivo: 'capitan_de_puerto', comandante: { territorio: null, vuelveEn: 99, reubicable: false } })
   }
   return e
 }

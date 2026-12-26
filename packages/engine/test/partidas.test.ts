@@ -20,10 +20,12 @@ function invariantes(e: Estado): void {
 }
 
 describe('partidas completas entre bots', () => {
+  const completo = { viento: true, tacticas: true, comandante: true }
   const mesas: [string, Nivel[], object][] = [
-    ['2 picantes', ['picante', 'picante'], {}],
+    ['2 picantes, modo tranquilo', ['picante', 'picante'], {}],
+    ['2 picantes, reglas completas', ['picante', 'picante'], completo],
     ['2 tranquilos', ['tranquilo', 'tranquilo'], {}],
-    ['4 mezclados, férrea', ['picante', 'tranquilo', 'picante', 'tranquilo'], { defensaFerrea: true }],
+    ['4 mezclados, férrea', ['picante', 'tranquilo', 'picante', 'tranquilo'], { ...completo, defensaFerrea: true }],
     ['6 picantes', Array<Nivel>(6).fill('picante'), {}],
     ['3 en partida corta', ['tranquilo', 'picante', 'tranquilo'], { partidaCorta: true }],
   ]

@@ -1,7 +1,11 @@
+import type { Opciones } from './tipos.ts'
+
 /** Todos los números del juego. Se balancean con `npm run simular` (ver docs/balance.md). */
 export const CONFIG = {
   jugadoresMin: 2,
   jugadoresMax: 6,
+  /** Modo tranquilo: viento, tácticas y comandante se prenden en "Opciones de partida". */
+  opciones: { defensaFerrea: false, partidaCorta: false, viento: false, tacticas: false, comandante: false } as Opciones,
 
   preparacion: {
     2: { territorios: 12, neutrales: 12, tropasExtra: 14 },
@@ -12,7 +16,7 @@ export const CONFIG = {
   } as Record<number, { territorios: number; neutrales: number; tropasExtra: number }>,
   tropasNeutrales: 4,
   /** Tropas extra acumuladas por cada puesto detrás del primero, según cantidad de jugadores. */
-  compensacionPorPuesto: { 2: 5, 3: 4, 4: 2, 5: 2, 6: 2 } as Record<number, number>,
+  compensacionPorPuesto: { 2: 3, 3: 3, 4: 1, 5: 1, 6: 1 } as Record<number, number>,
 
   refuerzoMinimo: 3,
   refuerzoDivisor: 3,
@@ -37,20 +41,20 @@ export const CONFIG = {
 
   /** Metas de los objetivos secretos para [2, 3, 4, 5, 6] jugadores. Qué pide cada uno está en objetivos.ts. */
   objetivos: {
-    sal_y_bruma: [27, 22, 19, 17, 17],
-    costa_del_poniente: [26, 21, 16, 13, 13],
-    humo_en_el_agua: [27, 21, 15, 14, 13],
-    hierro_y_marea: [25, 20, 15, 13, 12],
-    vidrio_soplado: [26, 22, 18, 16, 16],
-    hierro_y_marea_entre: [11, 10, 9, 8, 8],
-    techo_del_viento: [27, 22, 18, 17, 17],
-    nudos_marineros: [10, 8, 7, 6, 6],
-    guardia_alta: [25, 20, 15, 12, 12],
-    puno_cerrado: [11, 11, 9, 8, 8],
-    un_pie_por_region: [2, 2, 1, 1, 1],
-    un_pie_en_cada_isla: [26, 18, 14, 10, 9],
-    llave_de_los_muelles: [18, 16, 13, 12, 12],
-    fragua_rutas: [6, 4, 3, 2, 3],
-    fragua_propia: [25, 20, 16, 12, 12],
+    ruta_de_la_seda: [27, 20, 16, 13, 12],
+    gira_europea: [26, 19, 14, 13, 12],
+    vuelta_al_pacifico: [25, 20, 15, 11, 10],
+    tango_y_safari: [27, 23, 19, 16, 15],
+    alaska_a_ushuaia: [27, 23, 19, 17, 16],
+    orillas_del_atlantico: [26, 19, 15, 13, 12],
+    orillas_del_atlantico_entre: [10, 9, 8, 7, 7],
+    mesa_mediterranea: [25, 20, 16, 14, 14],
+    mesa_mediterranea_entre: [11, 10, 9, 9, 9],
+    capitan_de_puerto: [11, 11, 10, 9, 9],
+    pasaporte_por_continente: [2, 2, 1, 1, 1],
+    pasaporte_completo: [26, 18, 15, 11, 10],
+    muelle_propio: [19, 16, 14, 13, 13],
+    nadie_desprevenido: [24, 18, 13, 11, 11],
+    pocos_pero_firmes: [9, 11, 10, 8, 9],
   },
 }

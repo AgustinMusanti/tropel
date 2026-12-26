@@ -30,7 +30,7 @@ function revisar(e: Estado): void {
 
 describe('secretos', () => {
   it('ninguna vista muestra manos, objetivos, mazo ni semilla ajenos durante partidas enteras', () => {
-    for (const n of [2, 4]) jugar(77 + n, Array<'picante'>(n).fill('picante'), {}, (e) => { if (e.fase !== 'fin') revisar(e) })
+    for (const n of [2, 4]) jugar(77 + n, Array<'picante'>(n).fill('picante'), { viento: true, tacticas: true, comandante: true }, (e) => { if (e.fase !== 'fin') revisar(e) })
   })
   it('al terminar se revela todo', () => {
     const { estado } = jugar(5, ['picante', 'picante'])
@@ -38,7 +38,7 @@ describe('secretos', () => {
     expect(v.jugadores.every((j) => j.objetivo !== null && j.mano !== null)).toBe(true)
   })
   it('lo espiado y lo robado lo ve solo quien corresponde', () => {
-    const e = darCartas(escena({ yunque: [0, 5], escoria: [1, 1] }), 0, cartaDe('espia'))
+    const e = darCartas(escena({ rd_congo: [0, 5], nigeria: [1, 1] }), 0, cartaDe('espia'))
     darCartas(e, 1, cartaDe('leva'))
     e.turno.conquistas = 1
     const a = correr(e, { tipo: 'jugar_tactica', jugador: 0, carta: cartaDe('espia').id, rival: 1 })

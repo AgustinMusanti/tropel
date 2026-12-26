@@ -27,21 +27,21 @@ describe('objetivos', () => {
     for (const id of IDS_OBJETIVOS) expect(textoObjetivo(objetivo(id, 2))).not.toMatch(/elimin|rival|jugador/i)
   })
   it('cuenta cada tipo de condición', () => {
-    const cardal = region('cardal').territorios
+    const oceania = region('oceania').territorios
     const mide = (p: Puesta, c: Condicion): number => avanceObjetivo(escena(p), 0, suelto(c))[0]!.actual
-    expect(mide(todos(cardal.slice(1)), { tipo: 'regiones', regiones: ['cardal'] })).toBe(3)
-    expect(mide(todos(cardal), { tipo: 'entre', regiones: ['cardal', 'bruma'], cantidad: 6 })).toBe(4)
-    expect(mide(todos(cardal), { tipo: 'territorios', cantidad: 9 })).toBe(4)
-    expect(mide({ ...todos(cardal, 4), yunque: [0, 3] }, { tipo: 'guarnicion', cantidad: 9, tropas: 4 })).toBe(4)
+    expect(mide(todos(oceania.slice(1)), { tipo: 'regiones', regiones: ['oceania'] })).toBe(3)
+    expect(mide(todos(oceania), { tipo: 'entre', regiones: ['oceania', 'africa'], cantidad: 6 })).toBe(4)
+    expect(mide(todos(oceania), { tipo: 'territorios', cantidad: 9 })).toBe(4)
+    expect(mide({ ...todos(oceania, 4), rd_congo: [0, 3] }, { tipo: 'guarnicion', cantidad: 9, tropas: 4 })).toBe(4)
     expect(mide(todos(MAPA.rutas[0]!.entre), { tipo: 'rutas', cantidad: 3 })).toBe(1)
-    expect(mide(todos([...cardal, 'yunque']), { tipo: 'presencia', porRegion: 2 })).toBe(3)
-    expect(mide(todos(['yunque', 'escoria']), { tipo: 'costa', cantidad: 5 })).toBe(1)
+    expect(mide(todos([...oceania, 'rd_congo']), { tipo: 'presencia', porRegion: 2 })).toBe(3)
+    expect(mide(todos(['rd_congo', 'nigeria']), { tipo: 'costa', cantidad: 5 })).toBe(1)
   })
   it('puede suponer un territorio como propio', () => {
-    const e = escena(todos(['yunque']))
+    const e = escena(todos(['rd_congo']))
     const o = suelto({ tipo: 'territorios', cantidad: 2 })
     expect(progreso(avanceObjetivo(e, 0, o))).toBe(0.5)
-    expect(progreso(avanceObjetivo(e, 0, o, 'escoria'))).toBe(1)
+    expect(progreso(avanceObjetivo(e, 0, o, 'nigeria'))).toBe(1)
   })
   it('escribe el singular cuando corresponde', () => {
     expect(textoObjetivo(suelto({ tipo: 'presencia', porRegion: 1 }))).toContain('1 territorio en')

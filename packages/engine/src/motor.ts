@@ -45,6 +45,7 @@ export function crearPartida(cfg: ConfigPartida): Paso {
   exigir(prep, `Se juega de ${CONFIG.jugadoresMin} a ${CONFIG.jugadoresMax}.`)
   exigir(new Set(cfg.jugadores.map((j) => j.casa)).size === n, 'Cada jugador necesita una casa distinta.')
   const az = { azar: cfg.semilla | 0 }
+  const opciones: Opciones = { ...CONFIG.opciones, ...cfg.opciones }
   const orden = mezclar(az, cfg.jugadores.map((_, i) => i))
 
   let duenos: Map<string, number>
@@ -60,17 +61,20 @@ export function crearPartida(cfg: ConfigPartida): Paso {
     const propios = IDS.filter((t) => duenos.get(t) === id)
     return {
       id, nombre: j.nombre, casa: j.casa, control: j.control, vivo: true,
-      comandante: { territorio: propios[entero(az, propios.length)]!, vuelveEn: 0, reubicable: true },
+      comandante: opciones.comandante
+        ? { territorio: propios[entero(az, propios.length)]!, vuelveEn: 0, reubicable: true }
+        : { territorio: null, vuelveEn: 0, reubicable: false },
       porUbicar: prep.tropasExtra + orden.indexOf(id) * CONFIG.compensacionPorPuesto[n]!,
       listo: false, deshacer: [], mano: [], objetivo: objetivos[id]!,
     }
   })
   const mazo = mezclar(az, crearMazo())
-  const viento = sortearViento(az, null)
-  const pronostico = sortearViento(az, viento)
+  // Sin viento es siempre Calma: todas las rutas abiertas.
+  const viento = opciones.viento ? sortearViento(az, null) : 'calma'
+  const pronostico = opciones.viento ? sortearViento(az, viento) : 'calma'
   const estado: Estado = {
     version: 1,
-    opciones: { defensaFerrea: false, partidaCorta: false, ...cfg.opciones },
+    opciones,
     jugadores,
     territorios: Object.fromEntries(IDS.map((id) => {
       const dueno = duenos.get(id)!
@@ -83,7 +87,9 @@ export function crearPartida(cfg: ConfigPartida): Paso {
       jugadores: jugadores.map(() => ({ conquistas: 0, mejorRacha: 0, peorCombate: null })),
     },
   }
-  return { estado, eventos: [{ tipo: 'partida_iniciada', orden }, { tipo: 'viento_cambio', ronda: 1, viento, pronostico }] }
+  const eventos: Evento[] = [{ tipo: 'partida_iniciada', orden }]
+  if (opciones.viento) eventos.push({ tipo: 'viento_cambio', ronda: 1, viento, pronostico })
+  return { estado, eventos }
 }
 
 /** Copia de trabajo: el estado que entra nunca se toca. */
@@ -452,6 +458,7 @@ function robarCarta(e: Estado, ev: Evento[], j: Jugador): void {
 }
 
 function jugarTactica(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { tipo: 'jugar_tactica' }>): void {
+  exigir(e.opciones.tacticas, 'En esta partida las cartas sirven solo para canjearlas por tropas.')
   const c = j.mano.find((x) => x.id === a.carta)
   exigir(c, 'No tenés esa carta.')
   exigir(!e.turno.tacticaJugada, 'Ya jugaste una táctica este turno.')
@@ -521,7 +528,7 @@ function iniciarTurno(e: Estado, ev: Evento[]): void {
   const { base, bonos, total } = refuerzosDe(e, j.id)
   j.porUbicar = total
   ev.push({ tipo: 'turno_iniciado', jugador: j.id, ronda: e.ronda, base, bonos })
-  if (j.comandante.territorio === null && --j.comandante.vuelveEn <= 0) {
+  if (e.opciones.comandante && j.comandante.territorio === null && --j.comandante.vuelveEn <= 0) {
     // Vuelve donde hay más tropas; durante estos refuerzos el jugador puede cambiarlo.
     const destino = territoriosDe(e, j.id).reduce((a, b) => (e.territorios[b]!.tropas > e.territorios[a]!.tropas ? b : a))
     j.comandante = { territorio: destino, vuelveEn: 0, reubicable: true }
@@ -544,9 +551,11 @@ function cerrarTurno(e: Estado, ev: Evento[], j: Jugador): void {
       e.resumen.dominio.push(e.jugadores.map((x) => cuantosTiene(e, x.id)))
       if (e.opciones.partidaCorta && e.ronda >= CONFIG.rondasPartidaCorta) return terminar(e, ev, ganadorPorPuntos(e), 'puntos')
       e.ronda++
-      e.viento = e.pronostico
-      e.pronostico = sortearViento(e, e.viento)
-      ev.push({ tipo: 'viento_cambio', ronda: e.ronda, viento: e.viento, pronostico: e.pronostico })
+      if (e.opciones.viento) {
+        e.viento = e.pronostico
+        e.pronostico = sortearViento(e, e.viento)
+        ev.push({ tipo: 'viento_cambio', ronda: e.ronda, viento: e.viento, pronostico: e.pronostico })
+      }
     }
   } while (!e.jugadores[jugadorActivo(e)]!.vivo)
   iniciarTurno(e, ev)

@@ -90,4 +90,4 @@ export function motivoNoSabotear(t: Tablero, j: number, id: string): string | nu
   if (!alcanzables(t, j, id).some((v) => t.territorios[v]!.dueno === j)) return `${nombre(id)} no limita con ningún territorio tuyo.`
   return d.tropas < 2 ? `En ${nombre(id)} queda una sola tropa: no hay nada que sabotear.` : null
 }
-export const nombreDueno = (t: Tablero, j: number): string => (j === NEUTRAL ? 'Clanes Libres' : t.jugadores[j]!.nombre)
+export const nombreDueno = (t: Tablero, j: number): string => (j === NEUTRAL ? 'neutral' : t.jugadores[j]!.nombre)

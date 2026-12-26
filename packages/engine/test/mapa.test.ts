@@ -6,6 +6,7 @@ const area = (path: string): number => {
   let total = 0
   for (const sub of path.split('M').filter(Boolean)) {
     const p = puntos(`M${sub}`).map((q) => q.split(' ').map(Number) as [number, number])
+    // Con signo: los agujeros van al revés y restan.
     total += p.reduce((s, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]!; return s + x * v - u * y }, 0)
   }
   return Math.abs(total) / 2
@@ -27,11 +28,12 @@ const accesos = (id: string, rutas: RutaMapa[]): number => {
 }
 
 describe('mapa', () => {
-  it('tiene 36 territorios en 6 regiones con sus bonos', () => {
+  it('tiene 36 territorios en 6 continentes con sus bonos', () => {
     expect(IDS).toHaveLength(36)
     expect(new Set(IDS).size).toBe(36)
     expect(MAPA.regiones.map((r) => [r.nombre, r.bono, r.territorios.length])).toEqual([
-      ['Cardal', 2, 4], ['Bruma', 3, 5], ['Ferral', 4, 6], ['Marejada', 4, 6], ['Vidrial', 5, 7], ['Corona', 6, 8],
+      ['América del Norte', 3, 5], ['América del Sur', 4, 6], ['Europa', 6, 8],
+      ['África', 3, 5], ['Asia', 6, 8], ['Oceanía', 2, 4],
     ])
   })
   it('es un grafo conexo', () => expect(alcanzados(MAPA.rutas).size).toBe(36))
@@ -41,35 +43,44 @@ describe('mapa', () => {
       for (const v of t.vecinos) expect(territorio(v).vecinos).toContain(t.id)
     }
   })
-  it('las rutas son entre 10 y 14, unen regiones distintas y no duplican una frontera', () => {
-    expect(MAPA.rutas.length).toBeGreaterThanOrEqual(10)
-    expect(MAPA.rutas.length).toBeLessThanOrEqual(14)
+  it('las rutas son las 17 pedidas, con su eje, y no duplican una frontera', () => {
+    const eje = (e: string): string[] => MAPA.rutas.filter((r) => r.eje === e).map((r) => r.entre.map((t) => territorio(t).nombre).join(' – '))
+    expect(eje('NS')).toEqual([
+      'Canadá – Groenlandia', 'Groenlandia – Reino Unido', 'Estados Unidos – Cuba', 'Reino Unido – Francia', 'Suecia – Alemania',
+      'España – Argelia', 'Grecia – Egipto', 'Rusia – Japón', 'Vietnam – Indonesia', 'Indonesia – Australia',
+    ])
+    expect(eje('EO')).toEqual([
+      'Estados Unidos – Rusia', 'Brasil – Nigeria', 'México – Cuba', 'Reino Unido – Suecia', 'China – Japón', 'India – Indonesia', 'Australia – Nueva Zelanda',
+    ])
     for (const r of MAPA.rutas) {
       const [a, b] = r.entre
-      expect(territorio(a).region).not.toBe(territorio(b).region)
       expect(territorio(a).vecinos).not.toContain(b)
       expect(ruta(r.id)).toBe(r)
       expect(rutasDesde(a)).toContain(r)
       expect(otraPunta(r, a)).toBe(b)
       expect(otraPunta(r, b)).toBe(a)
     }
+    expect(MAPA.rutas.filter((r) => r.cruzaBorde).map((r) => r.id)).toEqual(['estados_unidos-rusia'])
   })
-  it('cada región tiene al menos 2 accesos', () => {
+  it('las fronteras terrestres son las del mundo', () => {
+    const limita = (a: string, b: string): boolean => territorio(a).vecinos.includes(b)
+    for (const [a, b] of [['argentina', 'chile'], ['mexico', 'colombia'], ['espana', 'francia'], ['egipto', 'arabia_saudita'], ['suecia', 'rusia'], ['grecia', 'turquia'], ['indonesia', 'papua'], ['china', 'vietnam']] as const)
+      expect(limita(a, b), `${a}–${b}`).toBe(true)
+    // El ultramar no crea vecinos raros, y las islas dependen del mar.
+    for (const [a, b] of [['francia', 'brasil'], ['espana', 'argelia'], ['estados_unidos', 'rusia']] as const) expect(limita(a, b), `${a}–${b}`).toBe(false)
+    for (const id of ['groenlandia', 'cuba', 'reino_unido', 'japon', 'australia', 'nueva_zelanda']) expect(territorio(id).vecinos, id).toEqual([])
+  })
+  it('cada continente tiene al menos 2 accesos', () => {
     for (const r of MAPA.regiones) expect(accesos(r.id, MAPA.rutas), r.nombre).toBeGreaterThanOrEqual(2)
   })
-  it.each(['NS', 'EO'] as const)('con solo rutas %s ninguna región queda aislada', (eje) => {
+  it.each(['NS', 'EO'] as const)('con solo rutas %s ningún continente queda aislado', (eje) => {
     for (const r of MAPA.regiones) expect(accesos(r.id, MAPA.rutas.filter((x) => x.eje === eje)), r.nombre).toBeGreaterThanOrEqual(1)
-  })
-  it('solo Ferral y Corona comparten masa continental', () => {
-    const cruces = new Set(MAPA.fronteras.filter((f) => f.regional).map((f) => f.entre.map((t) => territorio(t).region).sort().join('-')))
-    expect([...cruces]).toEqual(['corona-ferral'])
-    expect(MAPA.costas).toHaveLength(5)
   })
   it('dos vecinos comparten exactamente los mismos puntos de borde', () => {
     for (const f of MAPA.fronteras) {
-      const borde = puntos(f.path)
+      const borde = f.path.split('M').filter(Boolean).flatMap((x) => x.split('L'))
       for (const id of f.entre) {
-        const contorno = new Set(puntos(territorio(id).path))
+        const contorno = new Set(territorio(id).path.split('M').filter(Boolean).flatMap((x) => x.replace('Z', '').split('L')))
         expect(borde.every((p) => contorno.has(p)), `${f.entre}`).toBe(true)
       }
     }
@@ -82,9 +93,15 @@ describe('mapa', () => {
     const costa = MAPA.costas.reduce((s, c) => s + area(c.path), 0)
     expect(Math.abs(tierra - costa) / costa).toBeLessThan(1e-6)
   })
-  it('cada territorio admite un blanco táctil de 44 px con zoom razonable en 375 px', () => {
-    const zoomMaximo = 4
-    for (const t of MAPA.territorios) expect(2 * t.radio * (375 / MAPA.ancho) * zoomMaximo, t.nombre).toBeGreaterThanOrEqual(44)
+  it('las fichas no se pisan y con zoom razonable dan un blanco táctil de 44 px en 375 px', () => {
+    const zoomMaximo = 5
+    for (const [i, a] of MAPA.territorios.entries()) for (const b of MAPA.territorios.slice(i + 1)) {
+      const d = Math.hypot(a.ficha[0] - b.ficha[0], a.ficha[1] - b.ficha[1])
+      expect(d * (375 / MAPA.ancho) * zoomMaximo, `${a.nombre} – ${b.nombre}`).toBeGreaterThanOrEqual(44)
+    }
+  })
+  it('la ficha está en su tierra, o en el mar con una línea guía hasta ella', () => {
+    for (const t of MAPA.territorios) expect(t.radio > 8 !== (t.guia !== undefined), t.nombre).toBe(true)
   })
   it('avisa si se pide algo que no existe', () => {
     expect(() => territorio('atlantida')).toThrow()
