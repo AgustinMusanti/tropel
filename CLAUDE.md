@@ -2,7 +2,7 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados). Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: 2 rehecho según `CAMBIO-MAPA.md`, a la espera de la aprobación del usuario (✋).** Cerrado: 1. Al aprobarse: correr `document` de Impeccable (genera `DESIGN.md`) y la revisión final del skill, y seguir con el hito 3.
+**Hito actual: 3 (partida local jugable, con guardado).** Cerrados: 1 y 2 (aprobado el 26/12/2026). Después sigue el 4, que termina en un punto de control ✋.
 
 ## Comandos
 - `npm test` · `npm run cobertura` · `npm run tipos`
@@ -31,7 +31,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Último jugador en pie: gana en el acto. Partida corta empatada: más tropas; después, quien jugó más tarde.
 
 ### Visual
-- El contrato de dirección está en `apps/web/.impeccable/surfaces/`. La fija `CAMBIO-MAPA.md`.
+- El sistema visual está en `DESIGN.md`; el contrato de dirección, en `apps/web/.impeccable/surfaces/`. Los fija `CAMBIO-MAPA.md`.
 - El color del país es del continente; el dueño se ve en la ficha (color y emblema) y en el filo interior de la frontera.
 - El mapa va en canvas por baldosas: como SVG, cada zoom congelaba la pantalla medio segundo. Solo se repinta el país que cambia.
 - Las animaciones no deciden nada: muestran eventos. Pase lo que pase, al terminar `mesa` = `estado.territorios`.

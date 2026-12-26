@@ -81,7 +81,7 @@
 .polvo { z-index: 30; }
 .polvo svg { position: absolute; left: -30px; top: -24px; fill: #f3e3bd; stroke: var(--tinta-2); stroke-width: 2; stroke-linecap: round; }
 .polvo .rulo { fill: none; }
-.menos { z-index: 45; white-space: nowrap; font: 800 36px/1 var(--texto); color: var(--lacre); -webkit-text-stroke: 5px #fff7df; paint-order: stroke fill; }
+.menos { z-index: 45; white-space: nowrap; font: 800 36px/1 var(--texto); letter-spacing: 0.06em; color: var(--lacre); -webkit-text-stroke: 5px #fff7df; paint-order: stroke fill; }
 .menos { margin-left: -16px; }
 .bandera { position: absolute; left: -9px; top: -60px; transform: scale(1.25); transform-origin: 9px 60px; fill: var(--casa); stroke: var(--tinta); stroke-width: 2.300; stroke-linecap: round; stroke-linejoin: round; color: var(--sobre); }
 .bandera .palo { stroke-width: 3.500; fill: none; }

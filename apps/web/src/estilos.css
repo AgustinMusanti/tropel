@@ -60,7 +60,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .rotulos span { position: absolute; transform: translate(-50%, -22px); text-align: center; white-space: pre; font-family: var(--atlas); }
 .rotulos .oceano { font-style: italic; font-weight: 400; font-size: 25px; line-height: 27px; letter-spacing: 0.22em; color: #46635c; }
 .rotulos .region { font-weight: 650; font-size: 25px; line-height: 26px; letter-spacing: 0.045em; }
-.rotulos .region small { display: block; font: 500 16.500px/21px var(--texto); letter-spacing: 0; color: #3a514a; }
+.rotulos .region small { display: block; font: 500 19px/22px var(--texto); letter-spacing: 0; color: #3a514a; }
 .rotulos .norte { font-weight: 600; font-size: 17px; transform: translate(-50%, -70%); }
 .fichas { position: absolute; inset: 0; pointer-events: none; }
 .ficha { pointer-events: auto; }
@@ -97,7 +97,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .aro-ficha { position: absolute; inset: -6px; border-radius: 24px; border: 3px solid #fff7df; box-shadow: 0 0 0 1.500px var(--tinta); opacity: 0; transform: scale(0.8); transition: opacity 160ms, transform 200ms var(--sale); }
 .ficha.origen .aro-ficha, .ficha.destino .aro-ficha { opacity: 1; transform: none; }
 .ficha.destino .aro-ficha { border-color: var(--lacre); }
-.ficha.ajeno { opacity: 0.66; }
+/* Lo que no se puede elegir se apaga en la ficha; el nombre se sigue leyendo. */
+.chapa { transition: opacity 160ms ease-out; }
+.ajeno .chapa { opacity: 0.7; }
 .insignia { position: absolute; left: 40px; top: -21px; width: 26px; height: 26px; fill: currentColor; stroke: var(--tinta); stroke-width: 2; stroke-linejoin: round; }
 .ficha:focus-visible { outline: none; }
 .ficha:focus-visible .aro-ficha { opacity: 1; transform: none; border-color: var(--lacre); }
@@ -128,6 +130,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .dato { display: inline-flex; align-items: center; gap: 2px; color: var(--tinta-2); }
 .dato .icono { width: 17px; height: 17px; }
 .registro { flex: 1; min-width: 0; text-align: center; font: italic 500 17px/1.2 var(--atlas); color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.registro:empty { visibility: hidden; }
 .ajustes { display: flex; flex: none; margin-left: auto; }
 .ajustes button { border-radius: 4px; }
 [data-jugadores='5'] .dato, [data-jugadores='6'] .dato { display: none; }

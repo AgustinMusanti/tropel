@@ -1,0 +1,477 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T03:42:54.940Z",
+  "title": "Design System: Vendaval",
+  "extensions": {
+    "colorMeta": {
+      "pergamino": {
+        "role": "neutral",
+        "displayName": "pergamino",
+        "canonical": "#f3e8cd",
+        "tonalRamp": [
+          "#483d31",
+          "#736858",
+          "#9d927f",
+          "#c8bda6",
+          "#f3e8cd",
+          "#f7eed7",
+          "#f9f2df",
+          "#fcf6e6"
+        ]
+      },
+      "pergamino-tostado": {
+        "role": "neutral",
+        "displayName": "pergamino tostado",
+        "canonical": "#e3d2ab",
+        "tonalRamp": [
+          "#45382a",
+          "#6c5f4a",
+          "#94856b",
+          "#bbac8b",
+          "#e3d2ab",
+          "#ecdfc1",
+          "#f3ead2",
+          "#f9f2e1"
+        ]
+      },
+      "pergamino-borde": {
+        "role": "neutral",
+        "displayName": "pergamino borde",
+        "canonical": "#cdb788",
+        "tonalRamp": [
+          "#403323",
+          "#63543c",
+          "#877556",
+          "#aa966f",
+          "#cdb788",
+          "#deceaa",
+          "#ebdfc5",
+          "#f6eedb"
+        ]
+      },
+      "sepia": {
+        "role": "neutral",
+        "displayName": "sepia",
+        "canonical": "#3d2a1b",
+        "tonalRamp": [
+          "#23170d",
+          "#2a1c11",
+          "#302014",
+          "#372518",
+          "#3d2a1b",
+          "#807263",
+          "#b4aa9b",
+          "#e0d9cb"
+        ]
+      },
+      "sepia-claro": {
+        "role": "neutral",
+        "displayName": "sepia claro",
+        "canonical": "#6b513a",
+        "tonalRamp": [
+          "#2d1f14",
+          "#3c2b1d",
+          "#4c3827",
+          "#5b4430",
+          "#6b513a",
+          "#9e8b78",
+          "#c6b9a7",
+          "#e7dfd0"
+        ]
+      },
+      "mar-verde-agua": {
+        "role": "neutral",
+        "displayName": "mar verde agua",
+        "canonical": "#b4c6bd",
+        "tonalRamp": [
+          "#3b362e",
+          "#595a52",
+          "#787e75",
+          "#96a299",
+          "#b4c6bd",
+          "#ced8cd",
+          "#e1e5d9",
+          "#f2f1e3"
+        ]
+      },
+      "mar-hondo": {
+        "role": "neutral",
+        "displayName": "mar hondo",
+        "canonical": "#8fa79f",
+        "tonalRamp": [
+          "#343028",
+          "#4b4e46",
+          "#616b63",
+          "#788981",
+          "#8fa79f",
+          "#b6c3b9",
+          "#d3d9ce",
+          "#edecdf"
+        ]
+      },
+      "lacre": {
+        "role": "secondary",
+        "displayName": "lacre",
+        "canonical": "#9c2f22",
+        "tonalRamp": [
+          "#36180f",
+          "#501e14",
+          "#692318",
+          "#83291d",
+          "#9c2f22",
+          "#be7568",
+          "#d8ac9e",
+          "#eedacc"
+        ]
+      },
+      "casa-brasa": {
+        "role": "primary",
+        "displayName": "casa brasa",
+        "canonical": "#f3b52f",
+        "tonalRamp": [
+          "#483311",
+          "#735319",
+          "#9d7420",
+          "#c89428",
+          "#f3b52f",
+          "#f7cc70",
+          "#f9dfa3",
+          "#fceece"
+        ]
+      },
+      "casa-petrel": {
+        "role": "primary",
+        "displayName": "casa petrel",
+        "canonical": "#2f62b5",
+        "tonalRamp": [
+          "#21222c",
+          "#24324e",
+          "#284271",
+          "#2b5293",
+          "#2f62b5",
+          "#7797c8",
+          "#afbfd6",
+          "#dee2e2"
+        ]
+      },
+      "casa-anzuelo": {
+        "role": "primary",
+        "displayName": "casa anzuelo",
+        "canonical": "#c93a20",
+        "tonalRamp": [
+          "#3f1a0e",
+          "#622213",
+          "#842a17",
+          "#a7321c",
+          "#c93a20",
+          "#db7d67",
+          "#e9b09d",
+          "#f5dccc"
+        ]
+      },
+      "casa-nacar": {
+        "role": "primary",
+        "displayName": "casa nacar",
+        "canonical": "#c3a3ea",
+        "tonalRamp": [
+          "#3e2f37",
+          "#5f4c64",
+          "#816990",
+          "#a286bd",
+          "#c3a3ea",
+          "#d7c1ea",
+          "#e7d8ea",
+          "#f4ebea"
+        ]
+      },
+      "casa-junco": {
+        "role": "primary",
+        "displayName": "casa junco",
+        "canonical": "#7cc49a",
+        "tonalRamp": [
+          "#303627",
+          "#435944",
+          "#567d60",
+          "#69a07d",
+          "#7cc49a",
+          "#a9d6b6",
+          "#cce4cc",
+          "#eaf0de"
+        ]
+      },
+      "casa-nudo": {
+        "role": "primary",
+        "displayName": "casa nudo",
+        "canonical": "#4b3530",
+        "tonalRamp": [
+          "#261912",
+          "#2f2019",
+          "#392721",
+          "#422e28",
+          "#4b3530",
+          "#897971",
+          "#b9aea3",
+          "#e2dbce"
+        ]
+      },
+      "lavado-america-norte": {
+        "role": "tertiary",
+        "displayName": "lavado america norte",
+        "canonical": "#a7b98a",
+        "tonalRamp": [
+          "#393324",
+          "#54553d",
+          "#707657",
+          "#8b9870",
+          "#a7b98a",
+          "#c5cfac",
+          "#dce0c6",
+          "#f0efdc"
+        ]
+      },
+      "lavado-america-sur": {
+        "role": "tertiary",
+        "displayName": "lavado america sur",
+        "canonical": "#d0906c",
+        "tonalRamp": [
+          "#412b1e",
+          "#654431",
+          "#885e45",
+          "#ac7758",
+          "#d0906c",
+          "#e0b498",
+          "#ecd0ba",
+          "#f6e8d7"
+        ]
+      },
+      "lavado-europa": {
+        "role": "tertiary",
+        "displayName": "lavado europa",
+        "canonical": "#8fa6b8",
+        "tonalRamp": [
+          "#34302d",
+          "#4b4d50",
+          "#616b72",
+          "#788895",
+          "#8fa6b8",
+          "#b6c3ca",
+          "#d3d9d7",
+          "#edece3"
+        ]
+      },
+      "lavado-africa": {
+        "role": "tertiary",
+        "displayName": "lavado africa",
+        "canonical": "#bb9ab2",
+        "tonalRamp": [
+          "#3d2d2c",
+          "#5c484d",
+          "#7c646f",
+          "#9b7f90",
+          "#bb9ab2",
+          "#d2bbc6",
+          "#e4d4d5",
+          "#f3eae2"
+        ]
+      },
+      "lavado-asia": {
+        "role": "tertiary",
+        "displayName": "lavado asia",
+        "canonical": "#dcb95f",
+        "tonalRamp": [
+          "#43331b",
+          "#69552c",
+          "#90763d",
+          "#b6984e",
+          "#dcb95f",
+          "#e8cf90",
+          "#f0e0b5",
+          "#f8efd5"
+        ]
+      },
+      "lavado-oceania": {
+        "role": "tertiary",
+        "displayName": "lavado oceania",
+        "canonical": "#e29a86",
+        "tonalRamp": [
+          "#442d23",
+          "#6c483c",
+          "#936454",
+          "#bb7f6d",
+          "#e29a86",
+          "#ebbba9",
+          "#f3d4c4",
+          "#f9eadb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Continentes",
+        "purpose": "Rótulos impresos en el mapa."
+      },
+      "title": {
+        "displayName": "Título",
+        "purpose": "Países y ventanas."
+      },
+      "number": {
+        "displayName": "Número",
+        "purpose": "Tropas y probabilidad."
+      },
+      "body": {
+        "displayName": "Texto",
+        "purpose": "Indicaciones."
+      },
+      "label": {
+        "displayName": "Dato",
+        "purpose": "Datos secundarios."
+      }
+    },
+    "shadows": [
+      {
+        "name": "papel-apoyado",
+        "value": "0 8px 20px -8px rgb(61 42 27 / 0.5), 0 1px 3px rgb(61 42 27 / 0.35)",
+        "purpose": "Paneles sobre el mapa."
+      },
+      {
+        "name": "canto-de-ficha",
+        "value": "0 2.5px 0 rgb(61 42 27 / 0.55)",
+        "purpose": "Espesor de la ficha."
+      }
+    ],
+    "motion": [
+      {
+        "name": "sale",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entradas, cámara y paneles."
+      },
+      {
+        "name": "parejo",
+        "value": "cubic-bezier(0.45, 0.05, 0.55, 0.95)",
+        "purpose": "Marchas."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compacto",
+        "value": "1240px"
+      },
+      {
+        "name": "angosto",
+        "value": "1020px"
+      },
+      {
+        "name": "hoja-inferior",
+        "value": "860px (vertical)"
+      },
+      {
+        "name": "apaisado-bajo",
+        "value": "520px de alto"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "boton-principal",
+      "description": "La única acción principal del momento.",
+      "html": "<button class=\"ds-principal\">A fondo</button>",
+      "css": ".ds-principal{min-height:48px;padding:0 17px 1px;border:2px solid #3d2a1b;border-radius:5px;background:#f3b52f;color:#2b1c10;font:800 17px 'Alegreya Sans','Gill Sans',sans-serif;cursor:pointer}.ds-principal:hover{background:#dda532}.ds-principal:active{transform:translateY(1px)}.ds-principal:focus-visible{outline:3px solid #9c2f22;outline-offset:2px}"
+    },
+    {
+      "name": "Botón",
+      "kind": "button",
+      "refersTo": "boton",
+      "description": "Alternativa a la acción principal.",
+      "html": "<button class=\"ds-boton\">Un asalto</button>",
+      "css": ".ds-boton{min-height:48px;padding:0 17px 1px;border:2px solid #3d2a1b;border-radius:5px;background:#f3e8cd;color:#3d2a1b;font:800 17px 'Alegreya Sans','Gill Sans',sans-serif;cursor:pointer}.ds-boton:hover{background:#e3d2ab}.ds-boton:active{transform:translateY(1px)}.ds-boton:focus-visible{outline:3px solid #9c2f22;outline-offset:2px}"
+    },
+    {
+      "name": "Botón callado",
+      "kind": "button",
+      "description": "Terminar o deshacer.",
+      "html": "<button class=\"ds-callado\">Terminar ataque</button>",
+      "css": ".ds-callado{min-height:48px;padding:0 10px;border:0;background:none;color:#3d2a1b;font:700 17px 'Alegreya Sans','Gill Sans',sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}.ds-callado:hover{background:#e3d2ab}.ds-callado:active{transform:translateY(1px)}.ds-callado:focus-visible{outline:3px solid #9c2f22;outline-offset:2px}"
+    },
+    {
+      "name": "Ficha",
+      "kind": "chip",
+      "refersTo": "ficha",
+      "description": "Dueño y tropas de un país.",
+      "html": "<button class=\"ds-ficha\"><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\"><path d=\"M12 2.5c.6 4 5.8 6 5.8 11.3A5.9 5.9 0 0 1 12 20.5a5.9 5.9 0 0 1-5.8-6.700c0-2 1-3.300 2.200-4.300.2 1.700.9 2.600 1.900 3C10 8.700 10.200 5.300 12 2.500z\" fill=\"currentColor\"/></svg>7</button>",
+      "css": ".ds-ficha{display:flex;align-items:center;justify-content:center;gap:3px;width:60px;height:36px;border-radius:18px;border:2.2px solid #3d2a1b;background:#f3b52f;color:#2b1c10;font:800 25px/1 'Alegreya Sans','Gill Sans',sans-serif;box-shadow:inset 0 0 0 1.6px rgb(255 248 226 / .5),0 2.5px 0 rgb(61 42 27 / .55);cursor:pointer}.ds-ficha:hover{filter:brightness(1.05)}.ds-ficha:active{transform:translateY(1px)}.ds-ficha:focus-visible{outline:3px solid #9c2f22;outline-offset:2px}"
+    },
+    {
+      "name": "Papel",
+      "kind": "card",
+      "refersTo": "papel",
+      "description": "Contenedor de los paneles.",
+      "html": "<section class=\"ds-papel\"><strong>Francia</strong> 7 tropas</section>",
+      "css": ".ds-papel{padding:14px 16px;background:#f3e8cd;color:#3d2a1b;border:1.5px solid #6b513a;border-radius:5px;box-shadow:0 8px 20px -8px rgb(61 42 27 / .5),0 1px 3px rgb(61 42 27 / .35);font:500 17px/1.3 'Alegreya Sans','Gill Sans',sans-serif}"
+    },
+    {
+      "name": "Interruptor",
+      "kind": "input",
+      "description": "Opciones de partida.",
+      "html": "<input class=\"ds-interruptor\" type=\"checkbox\" role=\"switch\" aria-label=\"Viento\">",
+      "css": ".ds-interruptor{appearance:none;width:54px;height:30px;margin:0;border:2px solid #3d2a1b;border-radius:15px;background:#e3d2ab;cursor:pointer}.ds-interruptor::before{content:'';display:block;width:20px;height:20px;margin:3px;border-radius:50%;background:#3d2a1b;transition:transform 160ms}.ds-interruptor:checked{background:#f3b52f}.ds-interruptor:checked::before{transform:translateX(24px)}.ds-interruptor:focus-visible{outline:3px solid #9c2f22;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El atlas sobre la mesa",
+    "overview": "Un atlas antiguo abierto sobre la mesa, con fichas de color encima y muñequitos de tinta que pelean. El papel es cálido y tiene grano; las costas y fronteras están dibujadas en sepia; el mar es verde agua apagado. Nada compite con el mapa.\n\nLa pantalla está quieta hasta que alguien ataca. El movimiento cuenta algo que pasó: una marcha, un choque, una bandera que se clava. Después todo vuelve a la calma.",
+    "keyCharacteristics": [
+      "El mapa ocupa casi todo; los controles son una franja arriba y un solo panel abajo.",
+      "El continente da el color de la tierra; el jugador da el color de la ficha y del filo.",
+      "Papel opaco con borde fino de tinta, nunca vidrio ni tarjetas dentro de tarjetas.",
+      "Piazzolla para lo que está impreso en el mapa, Alegreya Sans para lo que se opera."
+    ],
+    "rules": [
+      {
+        "name": "The La Ficha Manda Rule",
+        "body": "El dueño de un país se lee en la ficha (color y emblema) y en el filo interior de la frontera. Nunca en el relleno.",
+        "section": "colors"
+      },
+      {
+        "name": "The El Color Con Emblema Rule",
+        "body": "Ningún color de jugador aparece sin su emblema al lado cuando hay que distinguir dueños.",
+        "section": "colors"
+      },
+      {
+        "name": "The Un Solo Botón Pleno Rule",
+        "body": "En cada momento hay una única acción principal, pintada con el color de quien juega. El resto va en papel.",
+        "section": "colors"
+      },
+      {
+        "name": "The Impreso o Tocable Rule",
+        "body": "Si está impreso en el mapa, va en Piazzolla. Si se toca o se lee para decidir, va en Alegreya Sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Papel Sobre Papel Rule",
+        "body": "La profundidad sale de una sola sombra sepia, corta y con caída hacia abajo. No hay halos.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** pintar la acción principal con `--casa` y su texto con `--sobre`.",
+      "**Do** dejar 44 px o más de área táctil en todo control.",
+      "**Do** decir por qué cuando algo no se puede.",
+      "**Do** animar solo `transform` y `opacity`, y permitir saltear con un toque.",
+      "**Do** avisarle al mapa cuánto ocupan los paneles con `--libre-*`."
+    ],
+    "donts": [
+      "**Don't** rellenar un país con el color del jugador.",
+      "**Don't** usar degradado violeta, vidrio esmerilado, emojis como iconos ni tarjetas anidadas.",
+      "**Don't** sumar ornamentos: marco fino, rosa chica y dos barquitos alcanzan. Nada de doble hemisferio, sol con cara ni medallones.",
+      "**Don't** mostrar sangre ni estética militar realista en los combates.",
+      "**Don't** mostrar viento, tácticas o comandante si la opción está apagada."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "dbf98c344e729b0b015a0d762823d0e9e3e218c4ebc229faecce692f083e4e3e"
+  }
+}
