@@ -217,6 +217,22 @@ async function jugarEntera(c: Caso): Promise<void> {
     ultima = 'revancha'
     await hacer[0]!.boton('Revancha').click()
     for (const x of todos) await x.p.waitForSelector('.panel-accion')
+
+    // Nunca una pantalla vacía: ni con un servidor de otra versión, ni si algo falla al dibujar.
+    ultima = 'servidor de otra versión'
+    await b.p.routeWebSocket(/\/ws$/, (ws) => { const s = ws.connectToServer(); s.onMessage((m) => ws.send(String(m).replace(/"version":\d+/g, '"version":1'))) })
+    await b.p.reload()
+    if (await manosDe(b.p).boton('Volver a la partida').count()) await manosDe(b.p).boton('Volver a la partida').click()
+    await b.p.waitForSelector('text=El servidor quedó abierto con una versión anterior')
+    await revisarla(b, 'otra-version', false)
+    ultima = 'error al dibujar'
+    a.p.removeAllListeners('console')
+    a.p.removeAllListeners('pageerror')
+    await a.p.evaluate(() => (window as unknown as { vendaval: { usarJuego: { setState: (x: object) => void } } }).vendaval.usarJuego.setState({ mesa: {} }))
+    await a.p.waitForSelector('text=Algo falló y no se puede mostrar la partida')
+    await revisarla(a, 'rescate', false)
+    await a.p.reload()
+    await a.p.waitForSelector('.panel-accion')
   } catch (err) {
     fallas.push(`${(err as Error).message.slice(0, 900)}\n    última jugada: ${ultima}`)
     for (const x of todos) await x.p.screenshot({ path: `${process.env.TEMP}/vendaval-linea-${x.quien}.png` }).catch(() => undefined)

@@ -9,6 +9,7 @@ import './animacion/escena.css'
 import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
+import { Rescate } from './ui/Rescate.tsx'
 import { pergamino } from './mapa/texturas.ts'
 import { encenderReloj } from './reloj.ts'
 
@@ -31,4 +32,4 @@ if (ruta === '/demo-combate') {
 }
 // Las partidas de prueba miran el estado de cada pantalla; en la versión normal esto no existe.
 if (import.meta.env.MODE === 'prueba') Object.assign(window, { vendaval: await import('./juego.ts') })
-createRoot(document.getElementById('app')!).render(<StrictMode><App barra={barra} /></StrictMode>)
+createRoot(document.getElementById('app')!).render(<StrictMode><Rescate><App barra={barra} /></Rescate></StrictMode>)

@@ -61,6 +61,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Un corte se avisa a los 2,5 s, para que recargar no moleste. Sin nadie conectado, los bots esperan.
 - Quien armó la sala es siempre el lugar 0: decide opciones, reemplazos y revancha. Si la cierra antes de empezar, se cierra para todos; salir de una partida empezada no libera el lugar.
 - El objetivo está a la vista durante todo el reparto, así que no hay pantalla previa. En el reparto el cartel dice "está eligiendo".
+- El servidor carga el motor al prender y la web se lee del disco: tras tocar el motor hay que reiniciarlo, y probar la sala empezando una partida. Si las versiones no coinciden (`VERSION`), la web lo avisa y no dibuja la mesa. `ui/Rescate.tsx` evita la pantalla vacía ante cualquier error.
 - `npm run dev` sirve la web compilada: la de Vite abre su propio WebSocket y, apagado, le trababa la conexión al juego.
 
 ### Celular

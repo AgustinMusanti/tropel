@@ -1,7 +1,7 @@
 /**
  * La conexión con la sala: entrar, volver solo después de un corte y pasarle a `juego.ts` lo que manda el servidor.
  */
-import type { Casa } from '@vendaval/engine'
+import { VERSION, type Casa, type Vista } from '@vendaval/engine'
 import type { AlDispositivo, AlServidor, SalaVista } from '@vendaval/server/protocolo'
 import { create } from 'zustand'
 import { avisar, conectarRemoto, frenarReloj, irAlInicio, noSalio, recibirFoto, recibirPaso, recibirReloj, usarJuego } from './juego.ts'
@@ -92,6 +92,16 @@ document.addEventListener('visibilitychange', despertar)
 addEventListener('online', despertar)
 addEventListener('pageshow', despertar)
 
+/** El servidor no se actualiza solo: si quedó prendido desde antes de un cambio de mapa o de reglas, su mesa no se puede mostrar. */
+function otraVersion(v: Vista): boolean {
+  const suya: number = v.version
+  if (suya === VERSION) return false
+  cortar()
+  if (usarJuego.getState().enLinea) irAlInicio()
+  poner({ error: suya < VERSION ? 'El servidor quedó abierto con una versión anterior del juego. Hay que cerrarlo, volver a abrirlo y armar una sala nueva.' : 'Hay una versión nueva del juego. Recargá la página.' })
+  return true
+}
+
 function recibir(m: AlDispositivo): void {
   switch (m.t) {
     case 'latido': return
@@ -102,8 +112,8 @@ function recibir(m: AlDispositivo): void {
       direccionar(m.codigo)
       return poner({ codigo: m.codigo, conectado: true, error: null })
     case 'sala': espera = 300; return poner({ sala: m.sala, codigo: m.sala.codigo, conectado: true })
-    case 'foto': pasos = m.n; return recibirFoto(m.vista, m.eventos)
-    case 'paso': pasos = m.n; return recibirPaso(m)
+    case 'foto': if (otraVersion(m.vista)) return; pasos = m.n; return recibirFoto(m.vista, m.eventos)
+    case 'paso': if (otraVersion(m.vista)) return; pasos = m.n; return recibirPaso(m)
     case 'reloj': return recibirReloj(m.reloj)
     case 'error':
       noSalio()
