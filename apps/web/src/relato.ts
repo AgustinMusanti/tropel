@@ -2,7 +2,7 @@ import { NEUTRAL, nombre, NOMBRE_VIENTO, region, type Evento, type Vista } from 
 
 /** El registro de partida: una línea por hecho. */
 export function relatar(eventos: readonly Evento[], v: Vista): string[] {
-  const quien = (j: number): string => (j === NEUTRAL ? 'los Clanes Libres' : v.jugadores[j]!.nombre)
+  const quien = (j: number): string => (j === NEUTRAL ? 'los neutrales' : v.jugadores[j]!.nombre)
   const lineas: string[] = []
   let a = 0, d = 0
   const caidas = (n: number): string => (n === 1 ? '1 tropa' : `${n} tropas`)
@@ -24,6 +24,9 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
         break
       case 'comandante_cae': lineas.push(`Cayó el comandante de ${quien(e.jugador)} en ${nombre(e.territorio)}.`); break
       case 'region_completada': lineas.push(`${quien(e.jugador)} completó ${region(e.region).nombre}.`); break
+      case 'cartas_canjeadas': lineas.push(`${quien(e.jugador)} canjeó tres cartas por ${e.tropas} tropas.`); break
+      case 'jugador_eliminado': lineas.push(`${quien(e.jugador)} se quedó sin países. Buen provecho, ${quien(e.por)}.`); break
+      case 'partida_terminada': lineas.push(`Ganó ${quien(e.ganador)}.`); break
       case 'viento_cambio': if (e.ronda > 1) lineas.push(`Ronda ${e.ronda}: ${NOMBRE_VIENTO[e.viento]}.`); break
     }
   })

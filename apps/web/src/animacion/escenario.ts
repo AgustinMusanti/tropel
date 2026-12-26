@@ -1,0 +1,497 @@
+/**
+ * El director: recibe los eventos del motor y los pone en escena. Nunca decide nada; solo muestra lo que ya pasó.
+ * Todo lo que se mueve son elementos sueltos sobre el mapa, animados con transform y opacity.
+ */
+import { MAPA, region, ruta as rutaDe, territorio, type Casa, type Evento } from '@vendaval/engine'
+import { CASAS, PAPEL, TINTA } from '../casas.tsx'
+import type { Camara } from '../mapa/camara.ts'
+import { bandera, bote, caraDado, polvo, soldado, type Pose } from './figuras.ts'
+import { sonar } from './sonido.ts'
+
+export type Velocidad = 'normal' | 'rapida' | 'instantanea'
+type P = readonly [number, number]
+type Tirada = Extract<Evento, { tipo: 'dados_tirados' }>
+type Conquista = Extract<Evento, { tipo: 'territorio_conquistado' }>
+
+/** Duraciones en milisegundos a velocidad normal. */
+export const TIEMPOS = {
+  marcha: 500, mar: 700, dados: 600, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100,
+  /** Tope de un ataque a fondo completo. */
+  aFondo: 3000,
+}
+
+export interface Mesa {
+  camara: Camara
+  capa: HTMLElement
+  casaDe: (jugador: number) => Casa | null
+  /** Pasa a la pantalla lo que contó el evento. */
+  aplicar: (ev: Evento) => void
+  /** Baja de a una mientras los soldados caen; el evento entero ya no se aplica. */
+  baja: (territorio: string) => void
+}
+
+const SALE = 'cubic-bezier(0.16, 1, 0.3, 1)', PAREJO = 'cubic-bezier(0.45, 0.05, 0.55, 0.95)'
+
+export class Escenario {
+  private readonly m: Mesa
+  private factor = 1
+  private saltado = false
+  private vivas = new Set<Animation>()
+  private esperas = new Set<() => void>()
+  private sueltos = new Set<Element>()
+  constructor(m: Mesa) { this.m = m }
+
+  /** Muestra los eventos en orden. Termina siempre con la mesa al día, aunque se saltee. */
+  async reproducir(eventos: readonly Evento[], velocidad: Velocidad): Promise<void> {
+    this.saltado = velocidad === 'instantanea'
+    this.factor = velocidad === 'rapida' ? 0.5 : 1
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches
+    try {
+      for (let i = 0; i < eventos.length; i++) {
+        const ev = eventos[i]!
+        if (this.saltado) { this.m.aplicar(ev); continue }
+        if (ev.tipo === 'dados_tirados') {
+          const tiradas = [ev]
+          for (let n = eventos[i + 1]; n?.tipo === 'dados_tirados' && n.desde === ev.desde && n.hacia === ev.hacia; n = eventos[i + 1]) { tiradas.push(n); i++ }
+          const sig = eventos[i + 1]
+          const gano = sig?.tipo === 'territorio_conquistado' ? sig : null
+          if (gano) i++
+          if (quieto) await this.combateQuieto(tiradas, gano)
+          else await this.combate(tiradas, gano)
+        } else if (quieto) this.m.aplicar(ev)
+        else await this.uno(ev)
+      }
+    } finally {
+      this.limpiar()
+    }
+  }
+  /** Un toque: todo salta al final. */
+  saltear(): void {
+    this.saltado = true
+    for (const a of this.vivas) a.finish()
+    for (const f of this.esperas) f()
+  }
+
+  // ---------- Herramientas ----------
+
+  private limpiar(): void {
+    for (const e of this.sueltos) e.remove()
+    this.sueltos.clear()
+  }
+  private espera(ms: number): Promise<void> {
+    if (this.saltado || ms <= 0) return Promise.resolve()
+    return new Promise((ok) => {
+      const fin = (): void => { clearTimeout(t); this.esperas.delete(fin); ok() }
+      const t = setTimeout(fin, ms * this.factor)
+      this.esperas.add(fin)
+    })
+  }
+  private async animar(el: Element | null, cuadros: Keyframe[], ms: number, mas: KeyframeAnimationOptions = {}): Promise<void> {
+    if (!el || this.saltado) return
+    const a = el.animate(cuadros, { fill: 'forwards', easing: SALE, ...mas, duration: ms * this.factor, delay: Number(mas.delay ?? 0) * this.factor })
+    this.vivas.add(a)
+    // Se resuelve igual si el elemento desaparece en el medio.
+    await a.finished.catch(() => undefined)
+    this.vivas.delete(a)
+  }
+  private crear(clase: string, html: string, casa: Casa | null = null): HTMLElement {
+    const el = document.createElement('div')
+    el.className = `actor ${clase}`
+    el.innerHTML = html
+    const c = casa ? CASAS[casa] : { color: PAPEL, sobre: TINTA }
+    el.style.setProperty('--casa', c.color)
+    el.style.setProperty('--sobre', c.sobre)
+    this.m.capa.append(el)
+    this.sueltos.add(el)
+    return el
+  }
+  private quitar(el: Element): void { el.remove(); this.sueltos.delete(el) }
+  private ficha(id: string): HTMLElement | null { return document.getElementById(`ficha-${id}`) }
+
+  // ---------- Combate ----------
+
+  private async combate(tiradas: Tirada[], gano: Conquista | null): Promise<void> {
+    const { desde, hacia, atacante, defensor, modo } = tiradas[0]!
+    const empezo = performance.now()
+    // Si la compu viene lenta, el tope de 3 segundos se respeta igual: se acorta lo que falta.
+    const queda = (): number => modo === 'a_fondo' ? TIEMPOS.aFondo - 200 - (performance.now() - empezo) / this.factor : Infinity
+    const A = territorio(desde).ficha, B = territorio(hacia).ficha
+    const r = tiradas[0]!.ruta ? rutaDe(tiradas[0]!.ruta)! : null
+    const viaje = r ? puntosDeRuta(r.path, r.entre[0] !== desde) : null
+    // Se pelea en la frontera, o en la costa a la que se llega.
+    const M: P = viaje ? viaje.at(-1)!.at(-1)! : puntoDeFrontera(desde, hacia, A, B)
+    const dir = r?.cruzaBorde ? (desde === r.entre[0] ? -1 : 1) : (viaje ? Math.sign(M[0] - viaje[0]![0]![0]) : Math.sign(B[0] - A[0])) || 1
+
+    const primera = tiradas[0]!, ultima = tiradas.at(-1)!, medio = tiradas.slice(0, -1)
+    const pares = Math.min(ultima.dadosAtaque.length, ultima.dadosDefensa.length)
+    const cierre = gano ? TIEMPOS.conquista : TIEMPOS.defensa
+    const llegada = viaje ? TIEMPOS.mar : TIEMPOS.marcha
+    // A fondo entra todo en 3 segundos: los asaltos del medio se reparten lo que sobra.
+    const plan = { llegada, dados: TIEMPOS.dados, par: TIEMPOS.par, cierre, medio: 0 }
+    if (modo === 'a_fondo') {
+      const libre = TIEMPOS.aFondo - 120
+      const fijo = llegada + TIEMPOS.dados + pares * TIEMPOS.par + cierre
+      const paraMedio = medio.length ? Math.min(medio.length * 190, 800) : 0
+      const f = Math.min(1, (libre - paraMedio) / fijo)
+      Object.assign(plan, { llegada: llegada * f, dados: TIEMPOS.dados * f, par: TIEMPOS.par * f, cierre: cierre * f, medio: medio.length ? paraMedio / medio.length : 0 })
+    }
+
+    const k = this.m.camara.acercar(r?.cruzaBorde ? [M, B] : [A, M, B], plan.llegada * 0.9 * this.factor)
+    const e = 1 / k
+    const en = (p: P, extra = ''): string => `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) scale(${e.toFixed(4)}) ${extra}`
+    const puesto = (lado: 1 | -1, i: number): P => [M[0] + lado * dir * (32 + (i % 2) * 11) * e, M[1] + (i * 31 - 8) * e]
+
+    const casaA = this.m.casaDe(atacante), casaD = this.m.casaDe(defensor)
+    const tropa = (n: number, defiende: boolean): HTMLElement[] => Array.from({ length: n }, (_, i) => {
+      const s = this.crear('soldado', soldado(defiende), defiende ? casaD : casaA)
+      s.style.zIndex = String(10 + i)
+      this.mirar(s, defiende ? -dir : dir)
+      return s
+    })
+    const caminar = async (s: HTMLElement, a: P, b: P, ms: number, delay = 0, pose: Pose = 'marcha', luego: Pose = 'quieto'): Promise<void> => {
+      this.pose(s, pose)
+      s.style.transform = en(b)
+      await this.animar(s, [{ transform: en(a) }, { transform: en(b) }], ms, { easing: PAREJO, delay, fill: 'both' })
+      this.pose(s, luego)
+    }
+
+    // Marcha
+    const atacan = tropa(primera.dadosAtaque.length, false), defienden = tropa(Math.min(3, primera.dadosDefensa.length), true)
+    sonar('paso')
+    const seplantan = defienden.map((s, i) => caminar(s, B, puesto(1, i), plan.llegada * 0.6, i * 30))
+    if (viaje) {
+      for (const s of atacan) s.style.opacity = '0'
+      await Promise.all([this.navegar(viaje, atacan.length, casaA, plan.llegada, e, dir), ...seplantan])
+      for (const s of atacan) s.style.opacity = ''
+      await Promise.all(atacan.map((s, i) => caminar(s, M, puesto(-1, i), 90)))
+    } else await Promise.all([...atacan.map((s, i) => caminar(s, A, puesto(-1, i), plan.llegada - i * 40, i * 40)), ...seplantan])
+
+    // Los dados van arriba de todo lo que pelea, fichas incluidas; abajo si no hay lugar.
+    const cerca = [A, M, B].filter((p) => Math.abs(p[0] - M[0]) * k < 130 && Math.abs(p[1] - M[1]) * k < 170)
+    const techo = Math.min(M[1] - 76 * e, ...cerca.map((p) => p[1] - 22 * e)), piso = Math.max(...cerca.map((p) => p[1]))
+    const arriba = this.m.camara.enPantalla([M[0], techo])[1] - 100 > this.m.camara.zona().y
+    const dados = this.crear('dados', '')
+    dados.style.transform = en([M[0], arriba ? techo - 52 * e : piso + 112 * e])
+
+    for (const t of medio) {
+      if (this.saltado) { this.m.aplicar(t); continue }
+      this.ponerDados(dados, t, casaA, casaD, dir)
+      sonar('choque')
+      if (t.bajasAtaque) this.menos(M, -dir, t.bajasAtaque, e, plan.medio)
+      if (t.bajasDefensa) this.menos(M, dir, t.bajasDefensa, e, plan.medio)
+      for (const s of [...atacan, ...defienden]) this.pose(s, 'ataque')
+      this.m.aplicar(t)
+      await this.espera(plan.medio)
+    }
+    for (const s of [...atacan.splice(ultima.dadosAtaque.length), ...defienden.splice(Math.min(3, ultima.dadosDefensa.length))]) this.quitar(s)
+    for (const s of [...atacan, ...defienden]) this.pose(s, 'quieto')
+
+    // El último asalto se ve entero.
+    const resto = plan.dados + pares * plan.par + plan.cierre, ajuste = Math.max(0.3, Math.min(1, queda() / resto))
+    plan.dados *= ajuste
+    plan.par *= ajuste
+    await this.rodar(dados, ultima, casaA, casaD, dir, plan.dados)
+    let quedanBajas = ultima.bajasDefensa
+    let restaA = ultima.bajasAtaque, restaD = ultima.bajasDefensa
+    for (let i = 0; i < pares; i++) {
+      const ganaAtaque = ultima.dadosAtaque[i]! > ultima.dadosDefensa[i]! || (ultima.moralAlta && ultima.dadosAtaque[i] === ultima.dadosDefensa[i])
+      const [gana, pierde] = ganaAtaque ? [atacan[i], defienden[i]] : [defienden[i], atacan[i]]
+      if (ganaAtaque && quedanBajas-- <= 0) continue
+      if (!this.saltado && gana && pierde) await this.choque(dados, i, gana, pierde, M, ganaAtaque ? dir : -dir, puesto(ganaAtaque ? 1 : -1, i), e, plan.par)
+      this.m.baja(ganaAtaque ? hacia : desde)
+      if (ganaAtaque) restaD--
+      else restaA--
+    }
+    for (; restaA > 0; restaA--) this.m.baja(desde)
+    for (; restaD > 0; restaD--) this.m.baja(hacia)
+
+    void this.animar(dados, [{ opacity: 1 }, { opacity: 0 }], 200)
+    const vivos = (xs: HTMLElement[]): HTMLElement[] => xs.filter((s) => s.dataset.pose !== 'caida')
+    plan.cierre = Math.max(250, Math.min(plan.cierre, queda()))
+    if (gano) {
+      await this.entrar(vivos(atacan), gano, B, e, en, plan.cierre, casaA)
+      this.m.camara.volver(700, 450)
+      return
+    }
+    // Aguantó la defensa, empataron, o el ataque sacó ventaja y vuelve a tomar aire.
+    const firme = ultima.bajasAtaque > ultima.bajasDefensa || modo === 'a_fondo'
+    if (firme) {
+      sonar('defensa')
+      void this.pulso(hacia)
+    }
+    for (const s of vivos(defienden)) this.pose(s, firme ? 'festejo' : 'quieto')
+    await Promise.all(vivos(atacan).map((s, i) => {
+      this.mirar(s, -dir)
+      return caminar(s, puesto(-1, i), viaje ? [M[0] - dir * 60 * e, M[1]] : A, plan.cierre, 0, 'retirada', 'retirada')
+        .then(() => { s.style.opacity = '0' })
+    }).concat(vivos(atacan).map((s) => this.animar(s, [{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], plan.cierre)), this.espera(plan.cierre)))
+    this.m.camara.volver(700, 450)
+  }
+
+  /** Sin movimiento: los dados y el resultado, a la vista el tiempo justo para leerlos. */
+  private async combateQuieto(tiradas: Tirada[], gano: Conquista | null): Promise<void> {
+    const t = tiradas.at(-1)!, A = territorio(t.desde).ficha, B = territorio(t.hacia).ficha
+    const dados = this.crear('dados', '')
+    const e = 1 / this.m.camara.encuadre.k, dir = Math.sign(B[0] - A[0]) || 1
+    dados.style.transform = `translate(${(A[0] + B[0]) / 2}px, ${(A[1] + B[1]) / 2 - 80 * e}px) scale(${e})`
+    this.ponerDados(dados, t, this.m.casaDe(t.atacante), this.m.casaDe(t.defensor), dir)
+    for (const x of tiradas) this.m.aplicar(x)
+    if (gano) this.m.aplicar(gano)
+    sonar(gano ? 'conquista' : t.bajasAtaque > t.bajasDefensa ? 'defensa' : 'choque')
+    await this.espera(1100)
+    this.quitar(dados)
+  }
+
+  private pose(s: HTMLElement, p: Pose): void { if (s.dataset.pose !== 'caida') s.dataset.pose = p }
+  private mirar(s: HTMLElement, dir: number): void { s.style.setProperty('--mira', String(dir)) }
+
+  private async navegar(tramos: P[][], n: number, casa: Casa | null, ms: number, e: number, dir: number): Promise<void> {
+    const largo = tramos.reduce((s, t) => s + largoDe(t), 0)
+    for (const [i, t] of tramos.entries()) {
+      const b = this.crear('bote', `<div class="tripulantes">${Array.from({ length: n }, () => soldado(false)).join('')}</div>${bote}`, casa)
+      this.mirar(b, dir)
+      const cuadros = t.map((p): Keyframe => ({ transform: `translate(${p[0]}px, ${p[1]}px) scale(${e})` }))
+      await this.animar(b, cuadros, ms * Math.max(0.3, largoDe(t) / largo), { easing: i ? 'ease-out' : PAREJO })
+      this.quitar(b)
+    }
+  }
+
+  private htmlDados(t: Tirada, casaA: Casa | null, casaD: Casa | null, dir: number, valor: (n: number) => number): string {
+    const n = Math.max(t.dadosAtaque.length, t.dadosDefensa.length)
+    const cubo = (xs: number[], i: number, casa: Casa | null): string => {
+      if (xs[i] === undefined) return '<span class="dado vacio"></span>'
+      const c = casa ? CASAS[casa] : { color: PAPEL, sobre: TINTA }
+      return `<span class="dado" style="--casa:${c.color};--sobre:${c.sobre}">${caraDado(valor(xs[i]!))}</span>`
+    }
+    return `<div class="tapete" data-dir="${dir}">${Array.from({ length: n }, (_, i) => `<div class="par">${cubo(t.dadosAtaque, i, casaA)}${cubo(t.dadosDefensa, i, casaD)}</div>`).join('')}</div>`
+  }
+  private ponerDados(el: HTMLElement, t: Tirada, casaA: Casa | null, casaD: Casa | null, dir: number): void {
+    el.innerHTML = this.htmlDados(t, casaA, casaD, dir, (n) => n)
+    this.marcar(el, t)
+  }
+  private marcar(el: HTMLElement, t: Tirada): void {
+    el.querySelectorAll('.par').forEach((p, i) => {
+      const a = t.dadosAtaque[i], d = t.dadosDefensa[i]
+      const [x, y] = p.children as unknown as [HTMLElement, HTMLElement]
+      if (a === undefined || d === undefined) { (a === undefined ? y : x).classList.add('sobra'); return }
+      const gana = a > d || (t.moralAlta && a === d)
+      ;(gana ? y : x).classList.add('pierde')
+      ;(gana ? x : y).classList.add('gana')
+    })
+  }
+  /** Giran con caras al azar, que son solo adorno: al frenar muestran lo que dijo el motor. */
+  private async rodar(el: HTMLElement, t: Tirada, casaA: Casa | null, casaD: Casa | null, dir: number, ms: number): Promise<void> {
+    if (this.saltado) return
+    sonar('dado')
+    el.innerHTML = this.htmlDados(t, casaA, casaD, dir, () => 1 + Math.floor(Math.random() * 6))
+    const cubos = [...el.querySelectorAll<HTMLElement>('.dado:not(.vacio)')]
+    const giro = cubos.map((c, i) => this.animar(c, [
+      { transform: `translate(${(i % 2 ? 1 : -1) * 46}px, -34px) rotate(${i % 2 ? 400 : -400}deg) scale(0.7)`, opacity: 0 },
+      { transform: 'translate(0, 3px) rotate(0deg) scale(1.06)', opacity: 1, offset: 0.72 }, { transform: 'none', opacity: 1 },
+    ], ms * 0.74, { delay: i * 14, easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)', fill: 'both' }))
+    const paso = Math.max(45, ms * 0.12)
+    for (let x = 0; x < 4 && !this.saltado; x++) {
+      await this.espera(paso)
+      cubos.forEach((c) => { c.innerHTML = caraDado(1 + Math.floor(Math.random() * 6)) })
+    }
+    const caras = [...el.querySelectorAll('.par')].flatMap((p, i) => [[p.children[0]!, t.dadosAtaque[i]] as const, [p.children[1]!, t.dadosDefensa[i]] as const])
+    for (const [c, n] of caras) if (n !== undefined) c.innerHTML = caraDado(n)
+    await Promise.all(giro)
+    await this.espera(ms * 0.22)
+  }
+
+  private async choque(dados: HTMLElement, i: number, gana: HTMLElement, pierde: HTMLElement, M: P, dir: number, donde: P, e: number, ms: number): Promise<void> {
+    const par = dados.querySelectorAll<HTMLElement>('.par')[i]
+    const [x, y] = (par?.children ?? []) as unknown as [HTMLElement, HTMLElement]
+    const ganaPrimero = gana.querySelector('.asta') !== null
+    ;(ganaPrimero ? x : y)?.classList.add('gana')
+    ;(ganaPrimero ? y : x)?.classList.add('pierde')
+    this.pose(gana, 'ataque')
+    await this.espera(ms * 0.28)
+    sonar('choque')
+    const nube = this.crear('polvo', polvo)
+    void this.animar(nube, [
+      { transform: `translate(${donde[0]}px, ${donde[1] - 14 * e}px) scale(${0.4 * e})`, opacity: 0.95 },
+      { transform: `translate(${donde[0] + dir * 6 * e}px, ${donde[1] - 24 * e}px) scale(${1.25 * e})`, opacity: 0 },
+    ], ms * 1.3).then(() => this.quitar(nube))
+    this.menos(M, dir, 1, e, 620, donde)
+    this.pose(pierde, 'caida')
+    void this.animar(pierde, [{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], ms * 1.4)
+    await this.espera(ms * 0.72)
+    this.pose(gana, 'quieto')
+  }
+  private menos(M: P, dir: number, n: number, e: number, ms: number, donde?: P): void {
+    const el = this.crear('menos', `−${n}`)
+    const p = donde ?? [M[0] + dir * 34 * e, M[1] - 10 * e]
+    void this.animar(el, [
+      { transform: `translate(${p[0]}px, ${p[1] - 62 * e}px) scale(${0.7 * e})`, opacity: 0 },
+      { transform: `translate(${p[0]}px, ${p[1] - 80 * e}px) scale(${1.1 * e})`, opacity: 1, offset: 0.25 },
+      { transform: `translate(${p[0]}px, ${p[1] - 104 * e}px) scale(${e})`, opacity: 0 },
+    ], Math.max(260, ms)).then(() => this.quitar(el))
+  }
+  private pulso(id: string): Promise<void> {
+    return this.animar(this.ficha(id), [
+      { transform: 'scale(1)' }, { transform: 'scale(1.28)', offset: 0.28 }, { transform: 'scale(1)', offset: 0.55 }, { transform: 'scale(1.1)', offset: 0.72 }, { transform: 'scale(1)' },
+    ], TIEMPOS.defensa, { fill: 'none' })
+  }
+
+  private async entrar(
+    vivos: HTMLElement[], gano: Conquista, B: P, e: number, en: (p: P) => string, ms: number, casa: Casa | null,
+  ): Promise<void> {
+    sonar('conquista')
+    navigator.vibrate?.(18)
+    const lugar = (i: number): P => [B[0] + (i - (vivos.length - 1) / 2) * 38 * e, B[1] + 88 * e]
+    for (const [i, s] of vivos.entries()) {
+      this.pose(s, 'marcha')
+      const desde = getComputedStyle(s).transform
+      s.style.transform = en(lugar(i))
+      void this.animar(s, [{ transform: desde }, { transform: en(lugar(i)) }], ms * 0.36, { easing: PAREJO }).then(() => this.pose(s, 'festejo'))
+    }
+    await this.espera(ms * 0.32)
+    const palo = this.crear('estandarte-nuevo', bandera(casa), casa)
+    const base: P = [B[0] + 22 * e, B[1] - 14 * e]
+    palo.style.transform = en(base)
+    void this.animar(palo, [
+      { transform: en([base[0], base[1] - 46 * e]), opacity: 0 }, { transform: en([base[0], base[1] + 3 * e]), opacity: 1, offset: 0.6 }, { transform: en(base), opacity: 1 },
+    ], ms * 0.3)
+    void this.filo(gano.hacia, casa, ms * 0.6)
+    const f = this.ficha(gano.hacia)
+    await this.animar(f, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }], ms * 0.16, { easing: 'ease-in' })
+    this.m.aplicar(gano)
+    await this.animar(f, [{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], ms * 0.2, { easing: 'ease-out' })
+    f?.getAnimations().forEach((a) => a.cancel())
+    await this.espera(ms * 0.32)
+    for (const s of [...vivos, palo]) void this.animar(s, [{ opacity: 1 }, { opacity: 0 }], 160)
+  }
+  /** El color nuevo recorre la frontera. */
+  private async filo(id: string, casa: Casa | null, ms: number): Promise<void> {
+    if (this.saltado) return
+    const el = this.crear('trazo', `<svg viewBox="0 0 ${MAPA.ancho} ${MAPA.alto}" width="${MAPA.ancho}" height="${MAPA.alto}"><path d="${territorio(id).path}" pathLength="1"/></svg>`, casa)
+    await this.animar(el.querySelector('path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], ms, { easing: 'ease-in-out' })
+    await this.animar(el, [{ opacity: 1 }, { opacity: 0 }], 220)
+    this.quitar(el)
+  }
+
+  // ---------- Los demás momentos ----------
+
+  private async uno(ev: Evento): Promise<void> {
+    const cam = this.m.camara
+    const donde = ev.tipo === 'tropas_ubicadas' ? [territorio(ev.territorio).ficha] : ev.tipo === 'tropas_movidas' ? [territorio(ev.desde).ficha, territorio(ev.hacia).ficha] : []
+    if (donde.length) { cam.asomar(donde, 220 * this.factor); cam.volver(1400, 450) }
+    const e = 1 / Math.max(0.42, cam.encuadre.k)
+    switch (ev.tipo) {
+      case 'tropas_ubicadas': {
+        const [x, y] = territorio(ev.territorio).ficha
+        const s = this.crear('soldado', soldado(false), this.m.casaDe(ev.jugador))
+        this.mirar(s, 1)
+        const a = (dy: number, sx = 1, sy = 1): string => `translate(${x}px, ${y + dy * e}px) scale(${sx * e}, ${sy * e})`
+        await this.animar(s, [
+          { transform: a(-110), opacity: 0, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }, { transform: a(-6, 1.14, 0.84), opacity: 1, offset: 0.5 },
+          { transform: a(-22, 0.96, 1.05), opacity: 1, offset: 0.72 }, { transform: a(-6), opacity: 1 },
+        ], TIEMPOS.refuerzo * 0.72)
+        sonar('refuerzo')
+        this.m.aplicar(ev)
+        await this.animar(s, [{ opacity: 1 }, { opacity: 0 }], TIEMPOS.refuerzo * 0.28)
+        this.quitar(s)
+        return
+      }
+      case 'tropas_movidas': {
+        const A = territorio(ev.desde).ficha, B = territorio(ev.hacia).ficha
+        // Al ocupar ya están ahí: alcanza con una marcha corta.
+        const ms = ev.motivo === 'ocupar' ? 420 : TIEMPOS.reagrupar
+        sonar('paso')
+        const n = Math.min(5, ev.tropas)
+        await Promise.all(Array.from({ length: n }, async (_, i) => {
+          const s = this.crear('soldado', soldado(false), this.m.casaDe(ev.jugador))
+          this.mirar(s, Math.sign(B[0] - A[0]) || 1)
+          this.pose(s, 'marcha')
+          const en = (p: P): string => `translate(${p[0]}px, ${p[1]}px) scale(${e})`
+          await this.animar(s, [{ transform: en(A), opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.88 }, { transform: en(B), opacity: 0 }], ms * 0.72, { delay: (i * ms * 0.28) / n, easing: PAREJO, fill: 'both' })
+          this.quitar(s)
+        }))
+        this.m.aplicar(ev)
+        return
+      }
+      case 'region_completada': {
+        const r = region(ev.region), casa = this.m.casaDe(ev.jugador)
+        sonar('continente')
+        const luz = this.crear('costa-viva', `<svg viewBox="0 0 ${MAPA.ancho} ${MAPA.alto}" width="${MAPA.ancho}" height="${MAPA.alto}"><path d="${r.contorno}"/></svg>`, casa)
+        const cartel = this.crear('bono', `<strong>+${r.bono}</strong><span>${r.nombre}</span>`, casa)
+        const fichas = r.territorios.map((t) => territorio(t).ficha)
+        const c: P = [fichas.reduce((s, p) => s + p[0], 0) / fichas.length, fichas.reduce((s, p) => s + p[1], 0) / fichas.length]
+        const en = (dy: number, k: number): string => `translate(${c[0]}px, ${c[1] + dy * e}px) scale(${k * e})`
+        await Promise.all([
+          this.animar(luz, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0.45, offset: 0.5 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], TIEMPOS.continente, { easing: 'ease-in-out' }),
+          this.animar(cartel, [{ transform: en(24, 0.6), opacity: 0 }, { transform: en(0, 1), opacity: 1, offset: 0.25 }, { transform: en(-4, 1), opacity: 1, offset: 0.8 }, { transform: en(-30, 1), opacity: 0 }], TIEMPOS.continente),
+        ])
+        this.quitar(luz)
+        this.quitar(cartel)
+        return
+      }
+      case 'jugador_eliminado': {
+        const casa = this.m.casaDe(ev.jugador), c = this.m.camara, z = c.zona(), { x, y, k } = c.encuadre
+        const p: P = [(z.x + z.w / 2 - x) / k, (z.y + z.h / 2 - y) / k]
+        const palo = this.crear('estandarte-nuevo gigante', bandera(casa), casa)
+        sonar('caida')
+        const en = (dy: number, g: number): string => `translate(${p[0]}px, ${p[1] + dy / k}px) scale(${2.4 / k}) rotate(${g}deg)`
+        await this.animar(palo, [
+          { transform: en(-20, 0), opacity: 0, easing: 'ease-out' }, { transform: en(0, 0), opacity: 1, offset: 0.22 }, { transform: en(0, -7), opacity: 1, offset: 0.4, easing: 'cubic-bezier(0.6, 0, 0.9, 0.5)' },
+          { transform: en(0, 86), opacity: 1, offset: 0.78 }, { transform: en(6, 82), opacity: 1, offset: 0.86 }, { transform: en(6, 84), opacity: 0 },
+        ], TIEMPOS.eliminado)
+        this.quitar(palo)
+        return
+      }
+      case 'cartas_canjeadas': {
+        const c = this.m.camara, z = c.zona(), { x, y, k } = c.encuadre
+        const p: P = [(z.x + z.w / 2 - x) / k, (z.y + z.h * 0.6 - y) / k]
+        const en = (dx: number, dy: number, g: number, s = 1): string => `translate(${p[0] + dx / k}px, ${p[1] + dy / k}px) scale(${s / k}) rotate(${g}deg)`
+        const cartas = ev.cartas.map((q) => this.crear('naipe-suelto', `<svg viewBox="0 0 24 24"><use href="#simbolo-${q.simbolo}"/></svg>`))
+        await Promise.all(cartas.map((q, i) => this.animar(q, [
+          { transform: en((i - 1) * 96, 130, (i - 1) * 9), opacity: 0 }, { transform: en((i - 1) * 84, 0, (i - 1) * 7), opacity: 1, offset: 0.4 },
+          { transform: en((i - 1) * 84, 0, (i - 1) * 7), opacity: 1, offset: 0.6 }, { transform: en(0, -8, 0, 0.8), opacity: 1 },
+        ], 620)))
+        for (const q of cartas) this.quitar(q)
+        sonar('refuerzo')
+        const n = 5
+        const cartel = this.crear('bono', `<strong>+${ev.tropas}</strong><span>tropas</span>`, this.m.casaDe(ev.jugador))
+        void this.animar(cartel, [{ transform: en(0, -60, 0, 0.6), opacity: 0 }, { transform: en(0, -84, 0), opacity: 1, offset: 0.3 }, { transform: en(0, -92, 0), opacity: 0 }], 760)
+        await Promise.all(Array.from({ length: n }, (_, i) => {
+          const s = this.crear('soldado', soldado(false), this.m.casaDe(ev.jugador))
+          this.pose(s, 'festejo')
+          return this.animar(s, [{ transform: en(0, 0, 0, 0.4), opacity: 0 }, { transform: en((i - 2) * 38, 20, 0), opacity: 1, offset: 0.35 }, { transform: en((i - 2) * 38, 20, 0), opacity: 1, offset: 0.75 }, { transform: en((i - 2) * 38, 34, 0), opacity: 0 }], 700)
+        }))
+        return
+      }
+      default: this.m.aplicar(ev)
+    }
+  }
+}
+
+// ---------- Geometría ----------
+
+const leer = (s: string): P[] => s.split('L').map((q) => q.trim().split(' ').map(Number) as unknown as P)
+const largoDe = (t: P[]): number => t.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - t[i]![0], p[1] - t[i]![1]), 0)
+
+/** Los tramos de una ruta en puntos seguidos, en el sentido del viaje. */
+export function puntosDeRuta(path: string, alReves: boolean): P[][] {
+  const tramos = path.split('M').filter(Boolean).map((s): P[] => {
+    const [a, c, b] = s.includes('Q') ? [s.split('Q')[0]!, ...partir(s.split('Q')[1]!)] : [null, null, null]
+    if (!a || !c || !b) return leer(s)
+    const [p, q, r] = [leer(a)[0]!, c, b]
+    return Array.from({ length: 13 }, (_, i): P => {
+      const t = i / 12, u = 1 - t
+      return [u * u * p[0] + 2 * u * t * q[0] + t * t * r[0], u * u * p[1] + 2 * u * t * q[1] + t * t * r[1]]
+    })
+  })
+  return alReves ? tramos.reverse().map((t) => [...t].reverse()) : tramos
+}
+const partir = (s: string): [P, P] => { const n = s.trim().split(/\s+/).map(Number); return [[n[0]!, n[1]!], [n[2]!, n[3]!]] }
+
+/** El punto de la frontera común que queda más de paso entre las dos fichas. */
+function puntoDeFrontera(a: string, b: string, A: P, B: P): P {
+  const f = MAPA.fronteras.find((x) => x.entre.includes(a) && x.entre.includes(b))
+  if (!f) return [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]
+  const puntos = f.path.split('M').filter(Boolean).flatMap(leer)
+  const costo = (p: P): number => Math.hypot(p[0] - A[0], p[1] - A[1]) + Math.hypot(p[0] - B[0], p[1] - B[1]) + Math.abs(Math.hypot(p[0] - A[0], p[1] - A[1]) - Math.hypot(p[0] - B[0], p[1] - B[1])) * 0.25
+  return puntos.reduce((m, p) => (costo(p) < costo(m) ? p : m))
+}

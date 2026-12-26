@@ -28,6 +28,9 @@ const TRAZOS = {
   listo: <path d="m5 12.500 4.500 4.500L19 7" />,
   flecha: <path d="M4 12h15M13.500 6.500 19 12l-5.500 5.500" />,
   reglas: <><path d="M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400" /><path d="M12 18h.01" strokeWidth="3" /></>,
+  silencio: <path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5" />,
+  opciones: <><path d="M4 7h9M18 7h2M4 17h3M12 17h8" /><circle cx="15.500" cy="7" r="2.300" /><circle cx="9.500" cy="17" r="2.300" /></>,
+  cerrar: <path d="M6 6l12 12M18 6 6 18" />,
   sonido: <path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" />,
 } satisfies Record<Tactica | Simbolo | string, ReactNode>
 export type NombreIcono = keyof typeof TRAZOS
@@ -37,3 +40,8 @@ export const Icono = ({ de, className = 'icono' }: { de: NombreIcono; className?
     {TRAZOS[de]}
   </svg>
 )
+
+/** Los símbolos de las cartas también hacen falta fuera de React. */
+export const DefsSimbolos = (): ReactNode => (['faro', 'ancla', 'brujula', 'comodin'] as const).map((s) => (
+  <symbol key={s} id={`simbolo-${s}`} viewBox="0 0 24 24"><g fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round">{TRAZOS[s]}</g></symbol>
+))

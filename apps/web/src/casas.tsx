@@ -3,14 +3,16 @@ import type { ReactNode } from 'react'
 
 /** Color de cada casa y la tinta que se lee encima. Verificados para protanopía, deuteranopía y tritanopía. */
 export const CASAS: Record<Casa, { nombre: string; color: string; sobre: string }> = {
-  petrel: { nombre: 'Petrel', color: '#2f62b5', sobre: '#f4f4e8' },
-  anzuelo: { nombre: 'Anzuelo', color: '#c93a20', sobre: '#f4f4e8' },
-  nacar: { nombre: 'Nácar', color: '#c3a3ea', sobre: '#10282f' },
-  brasa: { nombre: 'Brasa', color: '#f3b52f', sobre: '#10282f' },
-  junco: { nombre: 'Junco', color: '#7cc49a', sobre: '#10282f' },
-  nudo: { nombre: 'Nudo', color: '#4b3530', sobre: '#f4f4e8' },
+  petrel: { nombre: 'Petrel', color: '#2f62b5', sobre: '#fdf6e3' },
+  anzuelo: { nombre: 'Anzuelo', color: '#c93a20', sobre: '#fdf6e3' },
+  nacar: { nombre: 'Nácar', color: '#c3a3ea', sobre: '#2b1c10' },
+  brasa: { nombre: 'Brasa', color: '#f3b52f', sobre: '#2b1c10' },
+  junco: { nombre: 'Junco', color: '#7cc49a', sobre: '#2b1c10' },
+  nudo: { nombre: 'Nudo', color: '#4b3530', sobre: '#fdf6e3' },
 }
-export const PAPEL = '#ece8d2'
+/** Neutral: ficha de papel con tinta sepia. */
+export const PAPEL = '#f3e8cd'
+export const TINTA = '#3d2a1b'
 
 /** Emblemas de trazo único, en una grilla de 24. Se usan con <use href="#emblema-…">. */
 const EMBLEMAS: Record<Casa, ReactNode> = {
@@ -29,19 +31,4 @@ export const DefsEmblemas = (): ReactNode =>
   ))
 export const Emblema = ({ casa, className }: { casa: Casa; className?: string }): ReactNode => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true"><use href={`#emblema-${casa}`} /></svg>
-)
-
-/**
- * Tramas de grabado: el sistema heráldico para "escribir" colores en blanco y negro.
- * Azul horizontal, rojo vertical, oro puntos, verde diagonal, púrpura diagonal opuesta, negro cruzado.
- */
-export const DefsTramas = (): ReactNode => (
-  <>
-    <pattern id="trama-petrel" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.500h7" /></pattern>
-    <pattern id="trama-anzuelo" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M3.500 0v7" /></pattern>
-    <pattern id="trama-brasa" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M2.200 2.200h.01M6.700 6.700h.01" strokeWidth="2.400" strokeLinecap="round" /></pattern>
-    <pattern id="trama-junco" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 3.500h7" /></pattern>
-    <pattern id="trama-nacar" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 3.500h7" /></pattern>
-    <pattern id="trama-nudo" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 4h8M4 0v8" /></pattern>
-  </>
 )

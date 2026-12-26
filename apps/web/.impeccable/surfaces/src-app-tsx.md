@@ -14,14 +14,16 @@ related_targets: []
 
 ## Direction contract
 
-**THESIS:** Una carta náutica que se entinta a medida que se conquista. Tener un territorio es haberlo pintado; lo neutral es papel sin tinta. Rechaza el tablero-panel de administración del género.
+**THESIS:** Un atlas antiguo sobre la mesa, con fichas encima y muñequitos de tinta que pelean. La pantalla está quieta hasta que alguien ataca. Rechaza el tablero-panel de administración y el tablero ornamentado del género.
 
-**OWN-WORLD:** Mar en aguada azul petróleo con isobatas; tierra en papel lavado con la tinta de cada casa y tramas de grabado (sistema heráldico: horizontal, vertical, puntos, diagonales, cruzado) que codifican el color sin depender de él. Rutas en magenta de carta. Papeles de margen opacos con filete doble. Piazzolla para nombres y cifras del mapa, Alegreya Sans para la interfaz.
+**OWN-WORLD:** Pergamino con grano, costas y fronteras en tinta sepia, un lavado de acuarela por continente, mar verde agua desaturado con líneas que siguen la costa. El dueño se lee en la ficha saturada con emblema y en el filo interior de la frontera. Océanos en cursiva espaciada. Piazzolla para el mapa, Alegreya Sans para la interfaz.
 
-**STORY:** Veo de quién es cada cosa, qué viento sopla y cuál viene, qué fase es; toco un territorio mío, veo a quién puedo atacar y con qué chance, y decido.
+**STORY:** Veo de quién es cada país por las fichas; elijo uno mío y a quién atacar; veo la probabilidad; aprieto y miro el combate; decido si sigo.
 
-**FIRST VIEWPORT:** Mapa a sangre. Arriba a la izquierda las casas; arriba a la derecha la rosa de los vientos, cuyos ejes entintados son las rutas abiertas, con el pronóstico al lado. Abajo al centro la acción de la fase con su botón principal en la tinta de la casa activa. Abajo a la izquierda la mano tapada. En celular, casas y viento en una franja superior y la acción en una hoja inferior.
+**FIRST VIEWPORT:** El mapa ocupa casi todo. Arriba, una franja: jugadores, registro en una línea, sonido y opciones. Abajo, un solo panel con la jugada y al lado las cartas tapadas. En celular el panel es una hoja inferior.
 
-**FORM:** Mapa a pantalla completa con controles flotando en los bordes. `seed: none (pinned)`: "carta náutica viva. Papel entintado, curvas de nivel, rosa de los vientos, tinta que se corre", "El mapa es protagonista: ocupa toda la pantalla y los controles flotan en los bordes. En celular, hoja inferior con la acción de la fase actual."
+**MOTION:** Todo sale de eventos del motor. Marcha, dados, choque por pares y desenlace; a fondo, 3 segundos como máximo; un toque saltea; con movimiento reducido solo quedan los dados y el resultado.
+
+**FORM:** `seed: none (pinned)`: dirección dada por `CAMBIO-MAPA.md`, sección 3.
 
 **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

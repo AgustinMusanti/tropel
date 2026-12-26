@@ -1,0 +1,35 @@
+import { CONFIG, cuantosTiene, jugadorActivo, territoriosDe, type Vista } from '@vendaval/engine'
+import type { CSSProperties, ReactNode } from 'react'
+import { CASAS, Emblema } from '../casas.tsx'
+import { Icono } from '../iconos.tsx'
+import { cambiarSonido, usarJuego } from '../juego.ts'
+
+/** Jugadores, registro y ajustes: todo en una sola franja. */
+export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; registro: string; alAbrirOpciones: () => void }): ReactNode {
+  const activo = jugadorActivo(vista), meta = CONFIG.dominio[vista.jugadores.length]!
+  const sonido = usarJuego((j) => j.sonido)
+  return (
+    <header className="franja">
+      <ol className="jugadores" aria-label="Jugadores">
+        {vista.orden.map((id) => {
+          const j = vista.jugadores[id]!, n = cuantosTiene(vista, id), c = CASAS[j.casa]
+          const tropas = territoriosDe(vista, id).reduce((s, t) => s + vista.territorios[t]!.tropas, 0)
+          return (
+            <li key={id} className={`${id === activo ? 'activo' : ''} ${j.vivo ? '' : 'afuera'}`} style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties} aria-current={id === activo ? 'step' : undefined}>
+              <span className="sello"><Emblema casa={j.casa} /></span>
+              <span className="quien">{j.nombre}</span>
+              <span className="dominio" title={`${n} de ${meta} países para ganar por dominio`}><b>{n}</b><span className="meta">/{meta}</span></span>
+              <span className="dato" title="Tropas"><Icono de="tropas" />{tropas}</span>
+              <span className="dato" title="Cartas"><Icono de="cartas" />{j.cantidadCartas}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="registro" aria-live="polite">{registro}</p>
+      <div className="ajustes">
+        <button type="button" aria-label={sonido ? 'Silenciar' : 'Activar el sonido'} aria-pressed={!sonido} onClick={() => cambiarSonido(!sonido)}><Icono de={sonido ? 'sonido' : 'silencio'} /></button>
+        <button type="button" aria-label="Opciones de partida" onClick={alAbrirOpciones}><Icono de="opciones" /></button>
+      </div>
+    </header>
+  )
+}

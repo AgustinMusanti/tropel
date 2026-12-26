@@ -11,7 +11,7 @@
   },
   "scripts": {
     "mapa": "npm run mapa -w @vendaval/engine",
-    "test": "npm run test -w @vendaval/engine",
+    "test": "npm run test --workspaces --if-present",
     "cobertura": "npm run cobertura -w @vendaval/engine",
     "simular": "npm run simular -w @vendaval/engine --",
     "tipos": "npm run tipos --workspaces --if-present"

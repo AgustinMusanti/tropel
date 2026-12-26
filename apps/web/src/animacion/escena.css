@@ -1,0 +1,99 @@
+/* Actores del combate. Miden en píxeles de pantalla: el escenario los escala al revés que el mapa. */
+.escena { contain: layout style; position: absolute; inset: 0; pointer-events: none; }
+.actor { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.actor svg { display: block; overflow: visible; }
+
+/* ---------- Soldaditos ---------- */
+/* El cuerpo entero se mueve con translate/rotate/scale en el svg, que resuelve la placa de video; por dentro solo se animan piernas y brazo. */
+.muneco { position: absolute; left: -20px; top: -46px; transform: scale(calc(var(--mira, 1) * var(--talla, 1.45)), var(--talla, 1.45)); transform-origin: 20px 46px; fill: var(--casa); stroke: var(--tinta); stroke-width: 2.300; stroke-linecap: round; stroke-linejoin: round; }
+.muneco * { transform-box: view-box; }
+.muneco .sombra { fill: rgb(61 42 27 / 0.32); stroke: none; }
+.muneco .pierna { fill: none; stroke-width: 5; }
+.muneco .atras { transform-origin: 18px 40px; }
+.muneco .adelante { transform-origin: 24px 40px; }
+.muneco .cara, .muneco .banda, .muneco .cinto { fill: #fbeed2; }
+.muneco .cinto, .muneco .manga, .muneco .ojo { fill: none; }
+.muneco .manga { stroke-width: 5; }
+.muneco .pluma { fill: #fbf4e0; stroke-width: 1.600; }
+.muneco .punta { fill: #fbf4e0; stroke-width: 1.800; }
+.muneco .banda { fill: none; stroke: var(--sobre); stroke-width: 2; }
+.muneco .cuerpo { transform-origin: 21px 54px; }
+.muneco .brazo { transform-origin: 22px 30px; }
+
+.soldado[data-pose='quieto'] .muneco { animation: respira 900ms ease-in-out infinite alternate; }
+.soldado[data-pose='marcha'] .muneco { animation: bote-paso 130ms ease-in-out infinite alternate; }
+.soldado[data-pose='retirada'] .muneco { animation: retirada 150ms ease-in-out infinite alternate; }
+.soldado:is([data-pose='marcha'], [data-pose='retirada']) .atras { animation: pierna 130ms ease-in-out infinite alternate; }
+.soldado:is([data-pose='marcha'], [data-pose='retirada']) .adelante { animation: pierna 130ms ease-in-out infinite alternate-reverse; }
+.soldado[data-pose='ataque'] .muneco { animation: embiste 220ms cubic-bezier(0.3, 0, 0.3, 1) both; }
+.soldado[data-pose='ataque'] .brazo { animation: lanzazo 220ms cubic-bezier(0.3, 0, 0.3, 1) both; }
+.soldado[data-pose='golpe'] .muneco { animation: sacudon 160ms ease-out both; }
+.soldado[data-pose='caida'] .muneco { animation: cae 260ms cubic-bezier(0.5, 0, 0.8, 0.6) both; }
+.soldado[data-pose='caida'] .sombra { opacity: 0; }
+.soldado[data-pose='festejo'] .muneco { animation: salta 260ms cubic-bezier(0.3, 0, 0.6, 1) infinite alternate; }
+.soldado[data-pose='festejo'] .brazo { animation: arriba 200ms ease-out both; }
+@keyframes respira { to { scale: 1 0.965; } }
+@keyframes bote-paso { from { rotate: calc(var(--mira, 1) * 3deg); } to { translate: 0 -4px; rotate: calc(var(--mira, 1) * 6deg); } }
+@keyframes retirada { from { rotate: calc(var(--mira, 1) * 9deg); } to { translate: 0 -4px; rotate: calc(var(--mira, 1) * 14deg); } }
+@keyframes pierna { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
+@keyframes embiste { 30% { translate: calc(var(--mira, 1) * -6px) 0px; rotate: calc(var(--mira, 1) * -7deg); } 65% { translate: calc(var(--mira, 1) * 16px) 0px; rotate: calc(var(--mira, 1) * 11deg); } 100% { translate: calc(var(--mira, 1) * 4px) 0px; rotate: calc(var(--mira, 1) * 3deg); } }
+@keyframes lanzazo { 0% { transform: none; } 65%, 100% { transform: translateX(5px) rotate(52deg); } }
+@keyframes sacudon { 40% { translate: calc(var(--mira, 1) * -9px) 0px; rotate: calc(var(--mira, 1) * -10deg); } }
+@keyframes cae { 25% { translate: calc(var(--mira, 1) * -6px) -9px; rotate: calc(var(--mira, 1) * -18deg); } 100% { translate: calc(var(--mira, 1) * -9px) 0px; rotate: calc(var(--mira, 1) * -88deg); } }
+@keyframes salta { to { translate: 0 -13px; } }
+@keyframes arriba { to { transform: translateY(-9px) rotate(-12deg); } }
+/* El escudo no gira como una lanza: empuja. */
+.soldado[data-pose='ataque'] .escudero .brazo { animation-name: escudazo; }
+.soldado[data-pose='festejo'] .escudero .brazo { animation-name: escudo-alto; }
+@keyframes escudazo { 65%, 100% { transform: translate(8px, -3px); } }
+@keyframes escudo-alto { to { transform: translate(-5px, -22px) rotate(-8deg); } }
+
+/* ---------- Bote ---------- */
+.casco { position: absolute; left: -46px; top: -62px; transform: scale(calc(var(--mira, 1) * 1.15), 1.15); transform-origin: 46px 62px; fill: var(--casa); stroke: var(--tinta); stroke-width: 2.300; stroke-linejoin: round; stroke-linecap: round; }
+.casco .papel { fill: #fbf4e0; background: none; }
+.casco .madera { fill: #9a6a3c; }
+.casco :is(.palo, .tabla, .espuma) { fill: none; }
+.casco .palo { stroke-width: 3.500; }
+.casco .espuma { stroke: #fbf4e0; stroke-width: 3; }
+.tripulantes { --talla: 1.1; position: absolute; left: 0; top: 0; }
+.tripulantes .muneco { top: -52px; }
+.tripulantes .muneco .sombra, .tripulantes .muneco .pierna { opacity: 0; }
+.tripulantes .muneco:nth-child(1) { left: -46px; }
+.tripulantes .muneco:nth-child(2) { left: -22px; }
+.tripulantes .muneco:nth-child(3) { left: 2px; }
+.bote > * { animation: vaiven 260ms ease-in-out infinite alternate; }
+@keyframes vaiven { from { translate: 0 0; } to { translate: 0 -4px; } }
+
+/* ---------- Dados ---------- */
+.dados { z-index: 40; }
+.tapete { position: absolute; display: flex; gap: 6px; padding: 7px; transform: translate(-50%, -50%); border-radius: 8px; background: rgb(61 42 27 / 0.82); }
+.par { display: grid; gap: 5px; }
+.dado { position: relative; width: 36px; height: 36px; }
+.dado svg { width: 36px; height: 36px; fill: var(--sobre); }
+.dado .taco { fill: var(--casa); stroke: #fbf4e0; stroke-width: 1.200; }
+.dado b { position: absolute; right: -6px; top: -8px; padding: 0 4px; border-radius: 8px; background: #fbf4e0; color: var(--tinta); font: 800 13px/17px var(--texto); }
+.dado svg, .dado::after { transition: transform 160ms var(--sale), opacity 160ms; }
+.dado.pierde svg { opacity: 0.38; transform: scale(0.84); }
+.dado.gana svg { transform: scale(1.1); }
+.dado.sobra svg { opacity: 0.38; }
+
+/* ---------- Lo demás ---------- */
+.polvo { z-index: 30; }
+.polvo svg { position: absolute; left: -30px; top: -24px; fill: #f3e3bd; stroke: var(--tinta-2); stroke-width: 2; stroke-linecap: round; }
+.polvo .rulo { fill: none; }
+.menos { z-index: 45; white-space: nowrap; font: 800 36px/1 var(--texto); color: var(--lacre); -webkit-text-stroke: 5px #fff7df; paint-order: stroke fill; }
+.menos { margin-left: -16px; }
+.bandera { position: absolute; left: -9px; top: -60px; transform: scale(1.25); transform-origin: 9px 60px; fill: var(--casa); stroke: var(--tinta); stroke-width: 2.300; stroke-linecap: round; stroke-linejoin: round; color: var(--sobre); }
+.bandera .palo { stroke-width: 3.500; fill: none; }
+.bandera use { stroke: none; }
+.estandarte-nuevo { z-index: 35; }
+.gigante { z-index: 60; }
+.trazo path { fill: none; stroke: var(--casa); stroke-width: 9; stroke-linejoin: round; stroke-dasharray: 1; }
+.trazo svg, .costa-viva svg { overflow: visible; }
+.costa-viva path { fill: #fff3c4; fill-opacity: 0.35; stroke: #fff3c4; stroke-width: 7; stroke-linejoin: round; }
+.bono { z-index: 50; }
+.bono strong, .bono span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; -webkit-text-stroke: 7px #fff7df; paint-order: stroke fill; color: var(--tinta); }
+.bono strong { font: 800 66px/1 var(--texto); top: -22px; }
+.bono span { font: 700 25px/1 var(--atlas); top: 26px; }
+.naipe-suelto { z-index: 55; }
+.naipe-suelto svg { width: 68px; height: 94px; margin: -47px 0 0 -34px; padding: 14px; color: var(--tinta); background: #fbf4e0; border: 2px solid var(--tinta); border-radius: 7px; box-shadow: var(--sombra); }

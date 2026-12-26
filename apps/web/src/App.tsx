@@ -1,39 +1,38 @@
-import { objetivosDeAtaque, type Casa } from '@vendaval/engine'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { CASAS, DefsEmblemas } from './casas.tsx'
-import { escenaDeMuestra } from './demo.ts'
+import { BarraDemo } from './DemoCombate.tsx'
+import { DefsSimbolos } from './iconos.tsx'
+import { posibles, usarJuego, vistaDe } from './juego.ts'
 import { Mapa } from './mapa/Mapa.tsx'
 import { relatar } from './relato.ts'
 import { PanelAccion } from './ui/Accion.tsx'
-import { PanelCasas } from './ui/Casas.tsx'
+import { Franja } from './ui/Franja.tsx'
 import { Secretos } from './ui/Mano.tsx'
+import { Opciones } from './ui/Opciones.tsx'
 import { PanelViento } from './ui/Viento.tsx'
 
-export function App(): ReactNode {
-  const escena = useMemo(escenaDeMuestra, [])
-  const { vista } = escena
-  const [desde, setDesde] = useState<string | null>(escena.desde)
-  const [hacia, setHacia] = useState<string | null>(escena.hacia)
-  const activo = vista.orden[vista.puesto]!
-  const objetivos = useMemo(() => (desde ? objetivosDeAtaque(vista, activo, desde) : []), [vista, activo, desde])
-  const registro = useMemo(() => relatar(escena.eventos, vista).slice(-4).reverse(), [escena, vista])
-
-  const tocar = (id: string): void => {
-    if (objetivos.includes(id)) return setHacia(id)
-    setHacia(null)
-    setDesde(id !== desde && vista.territorios[id]!.dueno === activo && vista.territorios[id]!.tropas > 1 ? id : null)
-  }
-  const casa: Casa = vista.jugadores[activo]!.casa
+export function App({ demo = false }: { demo?: boolean }): ReactNode {
+  const estado = usarJuego((j) => j.estado), mesa = usarJuego((j) => j.mesa), eventos = usarJuego((j) => j.eventos)
+  const desde = usarJuego((j) => j.desde), hacia = usarJuego((j) => j.hacia), animando = usarJuego((j) => j.animando)
+  const [opciones, setOpciones] = useState(false)
+  const vista = useMemo(() => vistaDe(estado, mesa), [estado, mesa])
+  const objetivos = useMemo(() => (animando ? [] : posibles(vista, desde)), [vista, desde, animando])
+  // El registro cuenta el final recién cuando se terminó de ver.
+  const [contado, setContado] = useState('')
+  const ultimo = useMemo(() => relatar(eventos, vista).at(-1) ?? '', [eventos, estado])
+  if (!animando && contado !== ultimo) setContado(ultimo)
+  const casa = CASAS[vista.jugadores[vista.orden[vista.puesto]!]!.casa]
   return (
-    <main className="mesa" data-fase={vista.fase} data-jugadores={vista.jugadores.length} style={{ '--casa': CASAS[casa].color, '--sobre': CASAS[casa].sobre } as CSSProperties}>
-      <svg width="0" height="0" aria-hidden="true" className="defs"><defs><DefsEmblemas /></defs></svg>
+    <main className={`mesa ${demo ? 'es-demo' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
+      <svg width="0" height="0" aria-hidden="true" className="defs"><defs><DefsEmblemas /><DefsSimbolos /></defs></svg>
       <h1 className="solo-lector">Vendaval</h1>
-      <Mapa vista={vista} desde={desde} hacia={hacia} objetivos={objetivos} alTocar={tocar} />
-      <PanelCasas vista={vista} />
-      <PanelViento viento={vista.viento} pronostico={vista.pronostico} ronda={vista.ronda} />
-      <PanelAccion vista={vista} desde={desde} hacia={hacia} />
-      <Secretos vista={vista} />
-      <section className="papel registro" aria-label="Registro de partida"><ol>{registro.map((l, i) => <li key={i}>{l}</li>)}</ol></section>
+      <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} />
+      <Franja vista={vista} registro={contado} alAbrirOpciones={() => setOpciones(true)} />
+      {vista.opciones.viento && <PanelViento viento={vista.viento} pronostico={vista.pronostico} ronda={vista.ronda} />}
+      {demo ? <BarraDemo /> : (
+        <div className="pie"><Secretos vista={vista} /><PanelAccion vista={vista} estado={estado} desde={desde} hacia={hacia} /></div>
+      )}
+      <Opciones abierto={opciones} alCerrar={() => setOpciones(false)} />
     </main>
   )
 }

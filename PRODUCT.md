@@ -7,7 +7,7 @@
 web
 
 ## Stack
-React + Vite, Zustand y Motion en `apps/web`; mapa en SVG con partículas en un canvas encima. Motor puro en `packages/engine`; Node + Socket.IO en `apps/server`. Definido en `PROMPT.md`, sección 5.
+React + Vite, Zustand en `apps/web`; mapa dibujado una vez en canvas y movido con `transform`; fichas en HTML; combates con la Web Animations API. Motor puro en `packages/engine`; Node + Socket.IO en `apps/server`. Definido en `PROMPT.md`, sección 5.
 
 ## Users
 Dos hermanos que quieren jugar juntos: en el mismo dispositivo, o cada uno en su compu o celular. Hasta 6 jugadores, con bots para completar. Aprenden jugando; no leen manuales.
@@ -16,7 +16,7 @@ Dos hermanos que quieren jugar juntos: en el mismo dispositivo, o cada uno en su
 Una partida de conquista por turnos de 30 a 45 minutos entre dos personas. Funciona si se entiende sin explicación previa y si al terminar piden la revancha.
 
 ## Positioning
-El viento cambia cada ronda y abre o cierra las rutas marítimas, con el pronóstico siempre a la vista: el mapa nunca es exactamente el mismo y se puede planificar en base a eso.
+Un mapa del mundo de atlas antiguo donde cada combate se ve: los soldaditos marchan, chocan y plantan bandera. Tranquilo por defecto; el viento, las tácticas y el comandante se prenden cuando se quiere más.
 
 ## Operating Context
 - Celular en la mano pasando de uno a otro, sillón o mesa; o compu y celular en la misma wifi.
@@ -24,17 +24,18 @@ El viento cambia cada ronda y abre o cierra las rutas marítimas, con el pronós
 - Turnos: refuerzos, ataque, reagrupar, cierre.
 
 ## Capabilities and Constraints
-- 36 territorios en 6 regiones, 13 rutas marítimas, 5 vientos, 8 tácticas, 12 objetivos, un comandante por jugador.
-- Tres fuentes de variedad (viento, cartas de doble uso, comandante). No se suman sistemas.
+- 36 países en 6 continentes y 17 rutas marítimas, con geometría real simplificada (Natural Earth) y 12 objetivos. No expresa postura sobre límites ni soberanía.
+- Opciones de partida, apagadas por defecto e invisibles si están apagadas: viento, cartas tácticas y comandante. No se suman sistemas.
 - 60 fps en un celular de gama media: se anima solo `transform` y `opacity`.
 - Área táctil mínima 44 px; el mapa se usa con zoom y desplazamiento en 375 px.
 - Funciona sin conexión en modo local. Sin archivos de terceros para sonido; fuentes autoalojadas con licencia libre.
-- Términos: territorio, región, ruta, ronda, asalto, a fondo, reagrupar, canje, táctica, comandante, Clanes Libres.
+- Términos: territorio, región, ruta, ronda, asalto, a fondo, reagrupar, canje, táctica, comandante, neutral.
 
 ## Brand Commitments
-- Nombre: Vendaval. Mundo, mapa, textos, arte y sonido originales; nada tomado de juegos comerciales ni del mapa real.
+- Nombre: Vendaval. Textos, arte y sonido originales; el mapa es del mundo real. Nada tomado de tableros, tarjetas ni ornamentos de juegos comerciales.
 - Voz rioplatense, con humor seco en el registro ("Agus perdió 6 tropas contra 1. Pasa.").
-- Dirección fijada por el encargo: carta náutica viva. Papel entintado, curvas de nivel, rosa de los vientos, tinta que se corre; el mar se mueve según el viento. Un objeto, no un panel de administración.
+- Dirección fijada por el encargo (`CAMBIO-MAPA.md`): atlas antiguo. Pergamino, tinta sepia, acuarela por continente y mar verde agua. El dueño se ve en la ficha y en el filo de la frontera, nunca en el relleno. Adornos pocos y propios: marco fino, rosa chica, dos barquitos.
+- Combates con muñequitos de tinta: simpáticos, sin sangre ni realismo.
 - Prohibido: degradado violeta, vidrio esmerilado, tarjetas dentro de tarjetas, emojis como iconos, fuentes por defecto, estética militar realista.
 - Seis casas (Petrel, Anzuelo, Nácar, Brasa, Junco, Nudo), cada una con color y emblema propio. Iconos y emblemas dibujados en SVG.
 
