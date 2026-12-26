@@ -12,15 +12,15 @@ export const CONFIG = {
   segundosEleccion: 20,
 
   preparacion: {
-    2: { territorios: 12, neutrales: 13, tropasExtra: 18 },
-    3: { territorios: 10, neutrales: 7, tropasExtra: 12 },
-    4: { territorios: 8, neutrales: 5, tropasExtra: 10 },
-    5: { territorios: 6, neutrales: 7, tropasExtra: 9 },
-    6: { territorios: 5, neutrales: 7, tropasExtra: 8 },
+    2: { territorios: 12, neutrales: 13, tropasExtra: 10 },
+    3: { territorios: 10, neutrales: 7, tropasExtra: 8 },
+    4: { territorios: 8, neutrales: 5, tropasExtra: 7 },
+    5: { territorios: 6, neutrales: 7, tropasExtra: 5 },
+    6: { territorios: 5, neutrales: 7, tropasExtra: 5 },
   } as Record<number, { territorios: number; neutrales: number; tropasExtra: number }>,
-  tropasNeutrales: 4,
+  tropasNeutrales: 6,
   /** Tropas extra acumuladas por cada puesto detrás del primero, según cantidad de jugadores. */
-  compensacionPorPuesto: { 2: 3, 3: 3, 4: 2, 5: 2, 6: 1 } as Record<number, number>,
+  compensacionPorPuesto: { 2: 5, 3: 3, 4: 2, 5: 2, 6: 1 } as Record<number, number>,
 
   refuerzoMinimo: 3,
   refuerzoDivisor: 4,

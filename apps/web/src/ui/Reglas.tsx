@@ -1,4 +1,4 @@
-import { CONFIG, type Opciones } from '@vendaval/engine'
+import { CONFIG, IDS, type Opciones } from '@vendaval/engine'
 import type { ReactNode } from 'react'
 import { enMinutos } from './Reloj.tsx'
 
@@ -17,6 +17,23 @@ const textoTiempo = (s: number): string => (s ? enMinutos(s) : 'Sin límite')
 /** "2:30 por turno": para contarlo en una línea. */
 export const tiempoDe = (o: Opciones): string => (o.tiempo ? `${enMinutos(o.tiempo)} por turno` : 'sin límite de tiempo')
 
+const { iguales, distintas, incremento, tope } = CONFIG.canje
+const COMO_SE_JUEGA: [string, string][] = [
+  ['Para ganar', `Terminá tu turno con el objetivo secreto cumplido, o con los países que pide Dominio. Algunos objetivos tienen dos condiciones: hay que cumplir las dos.`],
+  ['El turno', 'Primero ubicás refuerzos, después atacás todo lo que quieras y al final podés mover tropas una vez entre países tuyos.'],
+  ['El mapa', `Son ${IDS.length} países. Se ataca al vecino, por tierra o por las rutas de mar. Dos rutas salen por un borde y entran por el otro: Chile con Nueva Zelanda, y Estados Unidos con Kamchatka.`],
+  ['Las cartas', `Si conquistaste, levantás una. Da ${CONFIG.bonoPais} tropas en su país, si es tuyo. Tres con el mismo símbolo valen ${iguales} tropas, y tres distintas, ${distintas}. Cada canje suma ${incremento} más, hasta ${tope}. Con ${CONFIG.manoMaxima} hay que canjear.`],
+  ['El tiempo', `El reloj es para todo el turno y se frena con los dados. Si llega a cero, las tropas que falten van a tus fronteras y pasa el turno. Para elegir cada país del reparto hay ${CONFIG.segundosEleccion} segundos.`],
+]
+export function ComoSeJuega(): ReactNode {
+  return (
+    <details className="como">
+      <summary>Cómo se juega</summary>
+      <dl>{COMO_SE_JUEGA.map(([t, x]) => <div key={t}><dt>{t}</dt><dd>{x}</dd></div>)}</dl>
+    </details>
+  )
+}
+
 /** Los interruptores de las opciones de partida. Se abren solos si hay algo prendido. */
 export function Reglas({ opciones, alCambiar }: { opciones: Opciones; alCambiar: (c: Partial<Opciones>) => void }): ReactNode {
   return (
@@ -34,6 +51,7 @@ export function Reglas({ opciones, alCambiar }: { opciones: Opciones; alCambiar:
         </label>
       ))}
     </details>
+    <ComoSeJuega />
     </>
   )
 }

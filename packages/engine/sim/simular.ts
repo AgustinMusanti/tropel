@@ -74,7 +74,7 @@ if (!isMainThread) {
   }
   await Promise.all(Array.from({ length: hilos }, trabajar))
 
-  const pct = (x: number): string => `${(x * 100).toFixed(1)} %`
+  const pct = (x: number, decimales = 1): string => `${(x * 100).toFixed(decimales)} %`
   const doc: string[] = []
   const decir = (s = ''): void => { doc.push(s); console.log(s) }
   let todoBien = true
@@ -88,14 +88,15 @@ if (!isMainThread) {
     const rondas = filas.map((f) => f.rondas).sort((a, b) => a - b)
     const media = rondas.reduce((s, x) => s + x, 0) / total
     const q = (p: number): number => rondas[Math.floor(p * (total - 1))]!
+    const primera = filas.filter((f) => f.rondas === 1).length / total
     const puestos = Array.from({ length: n }, (_, p) => filas.filter((f) => f.puesto === p).length / total)
     const motivos = Map.groupBy(filas, (f) => f.motivo)
     decir(`## ${n} jugadores`)
     decir()
     decir(`- Partidas: ${total + trabadas}. Sin terminar en 80 rondas: ${trabadas}.`)
-    decir(`- Rondas: mediana ${q(0.5)}, promedio ${media.toFixed(1)}, 80 % entre ${q(0.1)} y ${q(0.9)}. Terminan en la ronda 1 o 2: ${pct(filas.filter((f) => f.rondas <= 2).length / total)}.${n === 2 ? ` Meta 8 a 14: ${meta(q(0.5) >= 8 && q(0.5) <= 14)}.` : ''}`)
+    decir(`- Rondas: mediana ${q(0.5)}, promedio ${media.toFixed(1)}, 80 % entre ${q(0.1)} y ${q(0.9)}. Terminan en la ronda 2 o antes: ${pct(filas.filter((f) => f.rondas <= 2).length / total)}; en la primera: ${pct(primera, 2)} (meta < 0,5 %): ${meta(primera < 0.005)}.${n === 2 ? ` Meta 8 a 14: ${meta(q(0.5) >= 8 && q(0.5) <= 14)}.` : ''}`)
     const ventaja = puestos[0]! - 1 / n
-    decir(`- Victorias por puesto: ${puestos.map(pct).join(' / ')}. Ventaja del primero: ${(ventaja * 100).toFixed(1)} puntos (meta < 5): ${meta(ventaja < 0.05)}.`)
+    decir(`- Victorias por puesto: ${puestos.map((x) => pct(x)).join(' / ')}. Ventaja del primero: ${(ventaja * 100).toFixed(1)} puntos (meta < 5): ${meta(ventaja < 0.05)}.`)
     decir(`- Cómo se gana: ${[...motivos].sort((a, b) => b[1].length - a[1].length).map(([m, f]) => `${m} ${pct(f.length / total)}`).join(', ')}.`)
     decir()
     const tasas = IDS_OBJETIVOS.map((id) => {

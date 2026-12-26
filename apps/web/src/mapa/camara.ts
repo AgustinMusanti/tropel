@@ -78,14 +78,14 @@ export class Camara {
   /** Encuadre inicial: todo el mapa, o cerca de la acción si a escala completa no se podría tocar. */
   inicial(foco: readonly Punto[]): void {
     this.todo()
-    if (this.e.k < 0.5 && foco.length) this.poner(this.sobre(foco, 0.66, 190))
+    if (this.e.k < 0.5 && foco.length) this.poner(this.sobre(foco, 0.66, 190, 0.5))
   }
-  /** Encuadre que muestra esos puntos con aire alrededor, sin pasar de `k`. */
-  sobre(puntos: readonly Punto[], k: number, aire: number): Encuadre {
+  /** Encuadre que muestra esos puntos con aire alrededor, sin pasar de `k` ni bajar de `piso`. */
+  sobre(puntos: readonly Punto[], k: number, aire: number, piso = this.minimo): Encuadre {
     const z = this.zona()
     const xs = puntos.map((p) => p[0]), ys = puntos.map((p) => p[1])
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-    const kk = Math.max(this.minimo, Math.min(k, (z.w - aire) / Math.max(1, x1 - x0), (z.h - aire) / Math.max(1, y1 - y0)))
+    const kk = Math.max(piso, Math.min(k, (z.w - aire) / Math.max(1, x1 - x0), (z.h - aire) / Math.max(1, y1 - y0)))
     return this.limitar({ k: kk, x: z.x + z.w / 2 - ((x0 + x1) / 2) * kk, y: z.y + z.h / 2 - ((y0 + y1) / 2) * kk })
   }
   enPantalla([x, y]: Punto): Punto { return [x * this.e.k + this.e.x, y * this.e.k + this.e.y] }

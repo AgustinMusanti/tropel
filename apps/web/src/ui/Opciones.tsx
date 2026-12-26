@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import type { Velocidad } from '../animacion/escenario.ts'
 import { Icono } from '../iconos.tsx'
 import { cambiarAudio, cambiarVelocidad, irAlInicio, usarJuego } from '../juego.ts'
-import { tiempoDe } from './Reglas.tsx'
+import { ComoSeJuega, tiempoDe } from './Reglas.tsx'
 
 const VELOCIDADES: [Velocidad, string][] = [['normal', 'Normal'], ['rapida', 'Rápida'], ['instantanea', 'Instantánea']]
 const NOMBRES: Record<Exclude<keyof TOpciones, 'tiempo'>, string> = { repartoAlAzar: 'reparto al azar', viento: 'viento', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
@@ -46,6 +46,7 @@ export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
           <button type="button" className="boton" onClick={irAlInicio}>Salir al inicio</button>
           <p className="aclaracion">{enLinea ? 'Tu lugar te espera: volvés desde el inicio, con este mismo dispositivo.' : 'Queda guardada en este dispositivo y la podés continuar.'}</p>
         </section>
+        <ComoSeJuega />
         <footer>
           <h3>Créditos</h3>
           <p>Mapa simplificado para el juego. No expresa postura sobre límites ni soberanía. Geometría de Natural Earth, de dominio público. Letras Piazzolla y Alegreya Sans.</p>

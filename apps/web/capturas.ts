@@ -3,6 +3,7 @@
  *   npm run capturas -w @vendaval/web        (con el servidor de desarrollo levantado)
  *   Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
  */
+import { writeFile } from 'node:fs/promises'
 import { chromium, type Page } from '@playwright/test'
 import { revisar } from './revisar.ts'
 import { DADOS } from './src/animacion/ritmo.ts'
@@ -27,6 +28,12 @@ const CASOS: [string, number, number, string][] = [
   ['celular-chico-acostado', 667, 375, '?jugadores=6'],
 ]
 
+/** OneDrive a veces tiene tomado el archivo un momento: se vuelve a intentar. */
+async function sacar(pagina: Page, archivo: string): Promise<void> {
+  const png = await pagina.screenshot()
+  for (let i = 0; ; i++) try { return await writeFile(new URL(archivo, SALIDA), png) } catch (e) { if (i === 9) throw e; await new Promise((ok) => setTimeout(ok, 200)) }
+}
+
 const navegador = await chromium.launch({ channel: 'chrome' })
 let mal = 0
 const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Promise<void> => {
@@ -37,14 +44,14 @@ const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Pro
   await pagina.goto(`${URL_BASE}demo-mesa${query}`)
   await pagina.waitForSelector('.panel-accion')
   await pagina.evaluate(() => document.fonts.ready.then(() => undefined))
-  await pagina.screenshot({ path: new URL(`${nombre}.png`, SALIDA).pathname.slice(1) })
+  await sacar(pagina, `${nombre}.png`)
   const fallas = await pagina.evaluate(revisar)
   // Secretos: se ven solo mientras se aprieta, y nada se sale de las cartas ni de la pantalla.
   const ojo = (await pagina.locator('.espiar').boundingBox())!
   await pagina.mouse.move(ojo.x + 30, ojo.y + 20)
   await pagina.mouse.down()
   await pagina.waitForSelector('.objetivo')
-  if (nombre === 'compu' || nombre === 'celular') await pagina.screenshot({ path: new URL(`${nombre}-secretos.png`, SALIDA).pathname.slice(1) })
+  if (nombre === 'compu' || nombre === 'celular') await sacar(pagina, `${nombre}-secretos.png`)
   fallas.push(...(await pagina.evaluate(() => [...document.querySelectorAll<HTMLElement>('.naipe,.objetivo')].flatMap((e) => {
     const r = e.getBoundingClientRect()
     return [
@@ -102,7 +109,7 @@ const combates = async (width: number, height: number, foto: string | null, quie
   if (await pagina.locator('.barra-demo .boton').first().isVisible()) fallas.push(...(await pagina.evaluate(revisar)))
   const casos = await pagina.locator('.barra-demo .boton:visible').allTextContents().then((xs) => (mas && quieto ? xs.filter((x) => x !== 'Victoria') : xs))
   for (const c of casos) {
-    const t = await correr(c, foto && c === 'Gana el ataque' ? async () => { await pagina.waitForSelector('.dados[data-quieto]', { state: 'attached' }); await pagina.waitForTimeout(250); await pagina.screenshot({ path: new URL(`${foto}.png`, SALIDA).pathname.slice(1) }) } : undefined)
+    const t = await correr(c, foto && c === 'Gana el ataque' ? async () => { await pagina.waitForSelector('.dados[data-quieto]', { state: 'attached' }); await pagina.waitForTimeout(250); await sacar(pagina, `${foto}.png`) } : undefined)
     tiempos.push(`${c} ${t}`)
     const ps = await pausas()
     ps.forEach((p, i) => {

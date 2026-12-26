@@ -6,10 +6,11 @@
  * tiene que ser exactamente lo que da el motor.
  */
 import { chromium, type Page } from '@playwright/test'
-import { aplicar, decidir, objetivo, vistaPara, type Estado } from '@vendaval/engine'
+import { aplicar, decidir, objetivo, vistaPara, type Estado, type Evento } from '@vendaval/engine'
 import { deepStrictEqual } from 'node:assert'
 import { manosDe } from './manos.ts'
 import { revisar } from './revisar.ts'
+import { relatar } from './src/relato.ts'
 
 const URL_BASE = process.env.URL_BASE ?? 'http://localhost:5173/'
 const foto = (n: string): string => new URL(`../../docs/capturas/${n}.png`, import.meta.url).pathname.slice(1)
@@ -82,7 +83,9 @@ async function jugarEntera(c: Caso): Promise<void> {
         const html = await p.evaluate(() => document.querySelector('#app')!.innerHTML)
         for (const j of e.jugadores) if (html.includes(objetivo(j.objetivo, e.jugadores.length).titulo)) fallas.push('se lee un objetivo durante el traspaso')
         if (await p.locator('.secretos').count()) fallas.push('se pueden ver cartas durante el traspaso')
-        if (e.ronda === 2 && !paso && c.lugares.length === 2 && !(await p.locator('.mientras li').count())) fallas.push('el traspaso no cuenta qué pasó')
+        const g = JSON.parse((await p.evaluate(() => localStorage.getItem('vendaval.partida')))!) as { eventos: Evento[]; marcas: number[] }
+        const espero = e.fase === 'eleccion' || e.fase === 'ubicacion' ? [] : relatar(g.eventos.slice(g.marcas[yo] ?? 0), vistaPara(e, null)).slice(-4), cuenta = await p.locator('.mientras li').allTextContents()
+        if (cuenta.join('|') !== espero.join('|')) fallas.push(`el traspaso cuenta "${cuenta.join(' ')}" y pasó "${espero.join(' ')}"`)
         if (e.ronda === 2 && !paso) { paso = true; await mirar('traspaso') }
         await boton(/^Soy /).click()
         continue

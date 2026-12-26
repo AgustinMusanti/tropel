@@ -283,7 +283,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .interruptor input:checked { background: var(--casa); }
 .interruptor input:checked::before { transform: translateX(24px); }
 .tiempos { margin-top: 12px; }
-.ventana fieldset, .tiempos { border: 0; padding: 14px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+.ventana fieldset, .tiempos { min-width: 0; border: 0; padding: 14px 0 6px; display: flex; gap: 6px; flex-wrap: wrap; }
 .ventana legend, .tiempos legend { font-weight: 800; font-size: 18px; padding: 0 0 6px; }
 .ventana fieldset label, .tiempos label { flex: 1; cursor: pointer; }
 .ventana fieldset input, .tiempos input { position: absolute; opacity: 0; }
@@ -320,7 +320,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 
 /* ---------- Inicio ---------- */
-.inicio { position: fixed; inset: 0; overflow: auto; display: grid; padding: 24px 12px; background: var(--papel-2); --casa: #f3b52f; --sobre: #2b1c10; }
+.inicio { position: fixed; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px 12px; background: var(--papel-2); --casa: #f3b52f; --sobre: #2b1c10; }
 .fondo { position: fixed; inset: 0; overflow: hidden; background: var(--mar); }
 .fondo .lamina { inset: auto; left: 50%; top: 50%; }
 .hoja-inicio { position: relative; margin: auto; width: min(560px, 100%); padding: 22px 26px 24px; }
@@ -339,11 +339,15 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .lugares.justos li { grid-template-columns: 44px minmax(0, 1fr) auto; }
 .justos .quitar { display: none; }
 .boton.sumar { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding-left: 0; text-decoration: none; }
-.inicio details { margin-top: 8px; border-top: 1px solid var(--papel-3); }
-.inicio summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 18px; cursor: pointer; list-style: none; }
-.inicio summary::-webkit-details-marker { display: none; }
-.inicio summary::after { content: ''; width: 9px; height: 9px; margin-right: 18px; border: solid var(--tinta); border-width: 0 2.5px 2.5px 0; transform: translateY(-3px) rotate(45deg); transition: transform 160ms var(--sale); }
-.inicio details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+:is(.inicio, .ventana) details { margin-top: 8px; border-top: 1px solid var(--papel-3); }
+:is(.inicio, .ventana) summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 18px; cursor: pointer; list-style: none; }
+:is(.inicio, .ventana) summary::-webkit-details-marker { display: none; }
+:is(.inicio, .ventana) summary::after { content: ''; width: 9px; height: 9px; margin-right: 18px; border: solid var(--tinta); border-width: 0 2.5px 2.5px 0; transform: translateY(-3px) rotate(45deg); transition: transform 160ms var(--sale); }
+:is(.inicio, .ventana) details[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.ventana .como { margin: 0; border: 0; }
+.como dl { margin: 0 0 14px; display: grid; gap: 10px; }
+.como dt { font-weight: 800; }
+.como dd { margin: 0; color: var(--tinta-2); }
 .arrancar { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 18px; }
 .arrancar p { color: var(--tinta-2); }
 .arrancar .boton { min-width: 150px; }
@@ -471,15 +475,29 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 @media (max-width: 1240px) {
   .fases li:not(.actual) { display: none; }
-  .duelo { display: none; }
-  .cual { display: inline; }
   .panel-accion { gap: 14px; }
   .jugada { gap: 14px; }
   [data-viento='true'][data-jugadores='4'] .dato, [data-viento='true'][data-jugadores='4'] .meta { display: none; }
   .viento-luego p, [data-jugadores='5'] .viento-hoy p, [data-jugadores='6'] .viento-hoy p { display: none; }
 }
+/* Con viento, la franja se queda sin lugar bastante antes. */
+@media (max-width: 1520px) {
+  [data-viento='true'][data-jugadores='4'] .dato, .duelo { display: none; }
+  .cual { display: inline; }
+}
+@media (min-width: 861px) and (max-width: 1180px) {
+  [data-viento='true'][data-jugadores='5'] .quien, [data-viento='true'][data-jugadores='6'] .quien { display: none; }
+}
+@media (min-width: 861px) and (max-width: 1020px) {
+  [data-viento='true'][data-jugadores='4'] .quien, [data-jugadores='6'] .quien { display: none; }
+}
+@media (min-width: 861px) and (max-width: 950px) {
+  [data-viento='true'][data-jugadores='6'] .meta { display: none; }
+  .panel-accion, .jugada { gap: 8px; }
+  .panel-accion .boton, .usar { padding-inline: 12px; }
+}
 /* Donde no entra al costado, el reloj va en su renglón, dentro del recuadro de quien juega. */
-@media (max-width: 1240px) and (min-height: 521px) {
+@media (max-width: 1520px) and (min-height: 521px) {
   .jugadores li:has(.reloj) { flex-wrap: wrap; align-content: center; row-gap: 1px; }
   .jugadores li:has(.reloj) .sello { width: 24px; height: 24px; }
   .jugadores .reloj { order: 9; flex: 1 0 100%; padding: 0; border: 0; text-align: center; font-size: 14px; line-height: 15px; }
@@ -631,4 +649,6 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+  /* Las figuras se ubican al nacer: con transición pasarían un cuadro en la esquina. */
+  .actor { transition: none !important; }
 }

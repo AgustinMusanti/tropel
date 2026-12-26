@@ -1,8 +1,8 @@
 # Vendaval
 
-Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Interfaz, código y mensajes en español rioplatense.
+Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Lo último que se pidió (Kamchatka, ruta Chile – Nueva Zelanda, objetivos más claros, reloj, música y balance) está resumido en las decisiones de acá abajo y manda sobre las tres. Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: 5 (partida por sala, versión simple) terminado; ✋ punto de control: esperar los comentarios del usuario después de probarlo con otro celular.** No está publicado en internet: no hacerlo sin pedido.
+**Hito actual: correcciones después de jugarlo (mapa, objetivos, reloj, música, balance) terminadas; ✋ punto de control: esperar los comentarios del usuario después de probarlo con otro celular.** No está publicado en internet: no hacerlo sin pedido.
 
 ## Comandos
 - `npm run dev`: compila la web y levanta el juego con sus salas en un solo proceso y puerto (5173 o `PORT`), y muestra la dirección para el celular. No se actualiza al tocar el código. `npm run build` y `npm start` hacen lo mismo por separado, para publicarlo (variables en `apps/server/src/index.ts`).
@@ -13,6 +13,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 15 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
 - `npm run partida -w @vendaval/web`: juega 4 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor. Una sola: `-- 0` a `-- 3`.
 - `npm run en-linea -w @vendaval/web`: partidas por sala con varios navegadores, recarga, reinicio del servidor y reemplazo por bot. Levanta su propio servidor. Una sola: `-- 0` o `-- 1`.
+- `npm run tiempo -w @vendaval/web`: el reloj en el navegador, compartido y por sala, con los segundos acortados (`VENDAVAL_SEGUNDO`). Levanta su propio servidor.
 
 ## Arquitectura
 - `packages/engine`: motor puro. Node corre los `.ts` directo, así que los imports llevan extensión y no hay sintaxis que no se pueda borrar (enums, etc.).
@@ -20,11 +21,11 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
   - Una acción inválida lanza `AccionInvalida` con un mensaje listo para mostrar.
 - `sim/`: partidas entre bots y simulador en paralelo.
 - `apps/server`: `salas.ts` quién está, turnos, bots y qué ve cada uno · `servidor.ts` HTTP (sirve la web compilada) y WebSocket en `/ws` · `leer.ts` arma de nuevo todo lo que llega de afuera · `guardado.ts` un archivo por sala en `~/.vendaval/salas` · `protocolo.ts` los mensajes · `red.ts` la IP de la casa.
-- `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
+- `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `reloj.ts` el tiempo por turno · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `musica.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
 
 ## Decisiones
 - `opciones.viento/tacticas/comandante` vienen apagadas; apagadas no aparecen en pantalla y el motor rechaza sus acciones.
-- Balance (modo tranquilo): refuerzos territorios/4, neutrales con 4 tropas, dominio 30/24/22/20/19. Detalle en `docs/balance.md`; todo sale de `config.ts`.
+- Balance (modo tranquilo): refuerzos territorios/4, neutrales con 6 tropas, dominio 30/24/22/20/19. Los neutrales fuertes y las pocas tropas de arranque son lo que evita que alguien gane en la primera ronda (meta: menos de 0,5 %). Detalle en `docs/balance.md`; todo sale de `config.ts`.
 - Al conquistar entra 1 tropa sola y `ocupar` mueve el resto: ningún territorio queda en 0. Si no hay nada que elegir, no pregunta.
 - "Combate" = asaltos seguidos entre el mismo origen y destino. Define Moral alta y el +1 del comandante defensor.
 - Relance a fondo: automático, solo si mejora el resultado esperado. La probabilidad mostrada usa la misma regla.
@@ -32,7 +33,11 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - El comandante vuelve al territorio propio con más tropas y se puede reubicar durante esos refuerzos. Al inicio también se elige.
 - Sabotaje alcanza también a neutrales. Niebla no frena el Sabotaje.
 - Reparto por elección, un país por vez y en dos vueltas; la opción "reparto al azar" vuelve al anterior. Se puede deshacer la última elección.
-- Cartas: 36, una por país. Tras conquistar hay que levantar una antes de pasar el turno (fase `carta`). El +3 se usa una vez, al levantarla o en Refuerzos. Con 5 hay que canjear antes de ubicar o pasar al ataque, pero el +3 se puede usar igual.
+- Son 37 países; las cantidades de países y cartas se calculan, no van escritas. Kamchatka (con Chukotka y Magadán) sale de los límites reales de Natural Earth y se corta de Rusia en `mundo.ts`.
+- Dos rutas salen por un borde del mapa y entran por el otro: Bering (Estados Unidos – Kamchatka) y Chile – Nueva Zelanda. Cada punta lleva un rótulo con el destino.
+- Objetivos: dos condiciones como máximo, y la cantidad de países siempre 4 o más por debajo de Dominio. Se gana al terminar el turno propio.
+- Tiempo: `opciones.tiempo` en segundos para todo el turno (0, sin límite; 150 de fábrica) y 20 s por elección en el reparto. El motor no mira la hora: recibe `tiempo_agotado`, que resuelve lo pendiente y pasa el turno.
+- Cartas: una por país. Tras conquistar hay que levantar una antes de pasar el turno (fase `carta`). El +3 se usa una vez, al levantarla o en Refuerzos. Con 5 hay que canjear antes de ubicar o pasar al ataque, pero el +3 se puede usar igual.
 - Último jugador en pie: gana en el acto. Partida corta empatada: más tropas; después, quien jugó más tarde.
 
 ### Partida local
@@ -40,6 +45,8 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Se guarda antes de animar: recargar en medio de un combate no vuelve a tirar los dados. Se guarda una sola partida.
 - Los bots juegan a velocidad rápida, salvo cuando atacan: los dados se leen siempre igual. Pausan solo antes de atacar.
 - En un dispositivo compartido nada delata qué carta salió: se levanta boca abajo y el +3 se usa desde "Usar cartas".
+- El reloj arranca al tocar "Soy…" y frena con los dados y las animaciones. El aviso de objetivo cumplido está solo dentro de "Cartas y objetivo".
+- Una partida guardada con otro mapa no se abre: se avisa y se ofrece empezar otra.
 - Una partida nueva recuerda los jugadores pero no las opciones: arranca siempre con todo apagado. La revancha las conserva.
 
 ### Partida por sala
@@ -48,6 +55,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - En la web, `estado` pasa a ser la vista que mandó el servidor (`enLinea`). Los pasos se encolan en `juego.ts`; si se juntan, se ven más rápido y al final instantáneos. Al reconectar llega una `foto`, sin animar.
 - Cada jugada lleva el número del último paso visto: sobre una mesa vieja, no vale.
 - El lugar es una llave al azar guardada en el navegador, por dirección: quien entró por la IP no lo encuentra en `localhost`.
+- El reloj lo lleva el servidor: manda cuánto resta y si corre, y la web solo lo muestra. Descuenta la pausa de los dados y frena si se corta el jugador del turno. `tiempo_agotado` nunca se acepta desde afuera.
 - Se guarda antes de avisar a nadie. Las salas sin tocar vencen a la semana.
 - Un corte se avisa a los 2,5 s, para que recargar no moleste. Sin nadie conectado, los bots esperan.
 - Quien armó la sala es siempre el lugar 0: decide opciones, reemplazos y revancha. Si la cierra antes de empezar, se cierra para todos; salir de una partida empezada no libera el lugar.
@@ -61,6 +69,8 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Las animaciones no deciden nada: muestran eventos. Pase lo que pase, al terminar `mesa` = `estado.territorios`.
 - Las rutas van en un SVG aparte del lienzo: cambian con el viento y no obligan a redibujar el mapa. `clima` es el viento mostrado, que cambia a mitad de la ráfaga.
 - El viento de fondo suena solo si la partida se juega con viento.
+- La música (`animacion/musica.ts`) está compuesta en el código y tocada con osciladores: un ciclo de 40 compases con partes que cambian. Qué intensidad suena sale de `nivel.ts`, que mira solo la fase y los países de cada uno: la tensión reacciona a Dominio, nunca a un objetivo secreto.
+- Música y efectos tienen volumen y silencio propios, guardados por dispositivo (`vendaval.audio`). El botón de la franja calla todo.
 - Un toque durante la pausa de los dados pasa al choque; "Saltear" termina el combate. La última tirada queda en el panel hasta que una persona juegue otra cosa.
 - En pantallas anchas (15/8 o más) la jugada va en una columna a la izquierda: abajo le quitaba alto al mapa. El viento va dentro de la franja.
 - Con `prefers-reduced-motion`, tácticas y viento se avisan con un cartel quieto.
