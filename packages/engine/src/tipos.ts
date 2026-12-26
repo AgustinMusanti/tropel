@@ -88,6 +88,8 @@ export interface Opciones {
   viento: boolean
   tacticas: boolean
   comandante: boolean
+  /** Segundos para cada turno entero; 0, sin límite. El motor no mira la hora: quien maneja el reloj manda `tiempo_agotado`. */
+  tiempo: number
 }
 export type MotivoVictoria = 'dominio' | 'objetivo' | 'ultimo_en_pie' | 'puntos'
 export interface Resultado { ganador: number; motivo: MotivoVictoria }
@@ -162,6 +164,8 @@ export type Accion =
   /** Suma tropas en el país de la carta, que sigue en la mano. */
   | { tipo: 'usar_bono'; jugador: number; carta: number }
   | { tipo: 'deshacer'; jugador: number }
+  /** La manda quien maneja el reloj, nunca una persona: resuelve solo lo que quedó por hacer y pasa el turno. */
+  | { tipo: 'tiempo_agotado'; jugador: number }
 
 export type Evento =
   | { tipo: 'partida_iniciada'; orden: number[] }
@@ -198,5 +202,6 @@ export type Evento =
   | { tipo: 'tropas_movidas'; jugador: number; desde: string; hacia: string; tropas: number; comandante: boolean; motivo: 'ocupar' | 'reagrupar' }
   | { tipo: 'carta_levantada'; jugador: number; carta: Carta | null }
   | { tipo: 'bono_pais_usado'; jugador: number; carta: Carta; territorio: string; tropas: number }
+  | { tipo: 'tiempo_agotado'; jugador: number }
   | { tipo: 'deshecho'; jugador: number; inversa: Inversa }
   | { tipo: 'partida_terminada'; ganador: number; motivo: MotivoVictoria; objetivo: string | null }

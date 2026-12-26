@@ -10,9 +10,11 @@ import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import { pergamino } from './mapa/texturas.ts'
+import { encenderReloj } from './reloj.ts'
 
 document.documentElement.style.setProperty('--grano', `url(${pergamino()})`)
 
+encenderReloj()
 // Las páginas de prueba se cargan aparte: no pesan en el juego.
 const ruta = location.pathname.replace(/\/$/, '')
 let barra: ReactNode

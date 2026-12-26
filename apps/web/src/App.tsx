@@ -15,6 +15,7 @@ import { Franja } from './ui/Franja.tsx'
 import { Inicio } from './ui/Inicio.tsx'
 import { Secretos } from './ui/Mano.tsx'
 import { Opciones } from './ui/Opciones.tsx'
+import { SeAcabo } from './ui/Reloj.tsx'
 import { Traspaso } from './ui/Traspaso.tsx'
 
 export function App({ barra }: { barra?: ReactNode }): ReactNode {
@@ -46,6 +47,9 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const mira = barra ? null : leFaltaMirar(estado, vieron)
   const casa = CASAS[vista.jugadores[mira ?? turnoDe(vista)]!.casa]
   const pasar = !barra && !animando && faltaPasar(estado, presente), fin = !barra && !animando && estado.fase === 'fin'
+  // Si el tiempo se terminó con las cartas abiertas, no pueden quedar a la vista de quien sigue.
+  const deQuien = turnoDe(vista)
+  useEffect(() => { setVentana((v) => (v === 'cartas' ? null : v)) }, [deQuien])
   return (
     <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
       <h1 className="solo-lector">Vendaval</h1>
@@ -60,6 +64,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
       {mira !== null && 'azar' in estado && (presente === mira ? <Objetivo estado={estado} quien={mira} /> : <Traspaso vista={vista} quien={mira} novedades={[]} />)}
       {pasar && <Traspaso vista={vista} quien={turnoDe(vista)} novedades={eventos.slice(marcas[turnoDe(vista)] ?? 0)} />}
       {fin && <Final vista={vista} />}
+      <SeAcabo />
       {ventana === 'opciones' && <Opciones alCerrar={() => setVentana(null)} />}
       {ventana === 'cartas' && !pasar && vista.yo === turnoDe(vista) && <Cartas vista={vista} propuesta={propuesta} alCerrar={() => setVentana(null)} />}
     </main>

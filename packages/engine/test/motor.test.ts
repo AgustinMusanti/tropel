@@ -374,7 +374,7 @@ describe('modo tranquilo', () => {
   const tranquilo = { viento: false, tacticas: false, comandante: false }
   it('es el modo por defecto', () => {
     const { estado, eventos } = crearPartida({ semilla: 3, jugadores: CASAS.slice(0, 2).map((casa) => ({ nombre: casa, casa, control: 'humano' })) })
-    expect(estado.opciones).toEqual({ repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, ...tranquilo })
+    expect(estado.opciones).toEqual({ repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, tiempo: 150, ...tranquilo })
     expect(eventos.map((x) => x.tipo)).toEqual(['partida_iniciada'])
   })
   it('sin viento, todas las rutas siguen abiertas ronda tras ronda', () => {

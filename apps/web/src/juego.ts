@@ -8,7 +8,7 @@ import {
   nombre, objetivosDeAtaque, territoriosDe, turnoDe, vistaPara, AccionInvalida,
   type Accion, type Estado, type Evento, type Tablero, type Tactica, type Vista,
 } from '@vendaval/engine'
-import type { PasoVisto } from '@vendaval/server/protocolo'
+import type { PasoVisto, RelojVisto } from '@vendaval/server/protocolo'
 import { create } from 'zustand'
 import type { Escenario, Tirada, Velocidad } from './animacion/escenario.ts'
 import { mostrar, type Mesa } from './animacion/mostrar.ts'
@@ -19,6 +19,7 @@ import { borrarPartida, guardarMesa, guardarPartida, partidaGuardada, type Mesa 
 export type Modo = { tipo: 'tactica'; carta: number; tactica: Tactica } | { tipo: 'comandante' }
 export type Clima = Pick<Estado, 'viento' | 'pronostico' | 'ronda'>
 const climaDe = ({ viento, pronostico, ronda }: Clima): Clima => ({ viento, pronostico, ronda })
+export interface Reloj { clave: string; jugador: number; resta: number; desde: number | null }
 interface Juego {
   pantalla: 'inicio' | 'partida'
   /** Se juega por sala: este dispositivo es de una sola persona. */
@@ -45,6 +46,12 @@ interface Juego {
   tirada: Tirada | null
   velocidad: Velocidad
   sonido: boolean
+  /** El tiempo del turno, si se juega con límite. `desde`: cuándo empezó a correr; null, en pausa. */
+  reloj: Reloj | null
+  /** A quién se le acaba de terminar el tiempo, mientras se avisa. */
+  seAcabo: { nombre: string; n: number } | null
+  /** Las páginas de prueba no guardan nada ni corren contra el reloj. */
+  ensayo: boolean
   /** Lo que tardó la última animación, para la página de prueba. */
   duracion: number
 }
@@ -54,7 +61,7 @@ const vacia = crearPartida({ semilla: 1, jugadores: [{ nombre: '', casa: 'brasa'
 const LIMPIO = { desde: null, hacia: null, modo: null, aviso: null } as const
 
 export const usarJuego = create<Juego>()(() => ({
-  pantalla: 'inicio', enLinea: false, enviando: false, estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, vieron: [], ...LIMPIO, tirada: null, animando: false, duracion: 0,
+  pantalla: 'inicio', enLinea: false, enviando: false, estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, vieron: [], ...LIMPIO, tirada: null, animando: false, duracion: 0, reloj: null, seAcabo: null, ensayo: false,
   velocidad: guardada === 'rapida' || guardada === 'instantanea' ? guardada : 'normal',
   sonido: haySonido(),
 }))
@@ -63,8 +70,6 @@ const { setState: poner, getState: leer } = usarJuego
 const local = (): Estado => leer().estado as Estado
 
 let escenario: Escenario | null = null
-/** Las páginas de prueba no guardan nada. */
-let ensayo = false
 export const conectarEscenario = (e: Escenario | null): void => { escenario = e }
 let salteoEn = -1000
 export const saltear = (): void => { salteoEn = performance.now(); escenario?.saltear() }
@@ -103,9 +108,9 @@ export function vistaDe(estado: Estado | Vista, mesa: Mesa, presente: number | n
 
 // ---------- Empezar, seguir, salir ----------
 
-function abrir(estado: Estado, eventos: Evento[], marcas: number[], vieron: number[] = []): void {
+function abrir(estado: Estado, eventos: Evento[], marcas: number[], vieron: number[] = [], reloj: Reloj | null = null): void {
   const humanos = estado.jugadores.filter((j) => j.control === 'humano')
-  poner({ pantalla: 'partida', enLinea: false, enviando: false, estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas, vieron, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, tirada: null, animando: false })
+  poner({ pantalla: 'partida', enLinea: false, enviando: false, estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas, vieron, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, tirada: null, animando: false, reloj, seAcabo: null })
   guardar()
   seguir()
 }
@@ -118,7 +123,8 @@ export function empezar(cfg: Configuracion): void {
 }
 export function continuar(): void {
   const g = partidaGuardada()
-  if (g) abrir(g.estado, g.eventos, g.marcas, g.vieron)
+  // El reloj vuelve con lo que le quedaba.
+  if (g) abrir(g.estado, g.eventos, g.marcas, g.vieron, g.reloj && { ...g.reloj, jugador: turnoDe(g.estado), desde: null })
 }
 export function revancha(): void {
   if (leer().enLinea) return remoto?.revancha()
@@ -129,7 +135,7 @@ export function irAlInicio(): void {
   vuelta++
   if (leer().animando) saltear()
   if (leer().enLinea) { cola = []; remoto?.salir() }
-  poner({ pantalla: 'inicio', enLinea: false, enviando: false, animando: false, ...LIMPIO })
+  poner({ pantalla: 'inicio', enLinea: false, enviando: false, animando: false, seAcabo: null, ...LIMPIO })
 }
 export function tomarDispositivo(): void {
   despertarSonido()
@@ -145,29 +151,50 @@ export function objetivoVisto(): void {
   seguir()
 }
 export function ponerEscena(estado: Estado, desde: string | null, hacia: string | null, eventos: Evento[] = []): void {
-  ensayo = true
-  poner({ pantalla: 'partida', estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas: [], vieron: estado.orden, presente: turnoDe(estado), ...LIMPIO, desde, hacia })
+  // El reloj se ve quieto: así las capturas salen siempre iguales.
+  const reloj: Reloj = { clave: '', jugador: turnoDe(estado), resta: 107_000, desde: null }
+  poner({ ensayo: true, reloj, pantalla: 'partida', estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas: [], vieron: estado.orden, presente: turnoDe(estado), ...LIMPIO, desde, hacia })
 }
 let avisado = false
 function guardar(): void {
+  const { eventos, marcas, vieron, ensayo, reloj: r } = leer(), estado = local()
   if (ensayo) return
-  const { eventos, marcas, vieron } = leer(), estado = local()
   if (estado.fase === 'fin') return borrarPartida()
-  if (!guardarPartida({ v: 1, estado, eventos, marcas, vieron }) && !avisado) {
+  if (!guardarPartida({ v: 1, estado, eventos, marcas, vieron, ...(r && { reloj: { clave: r.clave, resta: Math.max(0, r.resta - (r.desde === null ? 0 : performance.now() - r.desde)) } }) }) && !avisado) {
     avisado = true
     avisar('Este navegador no deja guardar la partida: si cerrás, se pierde.')
   }
 }
 
-let reloj = 0
+/** Al cerrar la página, para que recargar no devuelva el tiempo gastado. */
+export const guardarReloj = (): void => { const { pantalla, enLinea } = leer(); if (pantalla === 'partida' && !enLinea) guardar() }
+
+let borraAviso = 0
 export function avisar(texto: string): void {
-  clearTimeout(reloj)
+  clearTimeout(borraAviso)
   poner({ aviso: texto })
-  reloj = window.setTimeout(() => poner({ aviso: null }), 2600)
+  borraAviso = window.setTimeout(() => poner({ aviso: null }), 2600)
+}
+let borraCartel = 0
+function avisarTiempo(t: Tablero, eventos: readonly Evento[]): void {
+  const ev = eventos.find((x) => x.tipo === 'tiempo_agotado')
+  if (!ev) return
+  clearTimeout(borraCartel)
+  poner({ seAcabo: { nombre: t.jugadores[ev.jugador]!.nombre, n: performance.now() } })
+  borraCartel = window.setTimeout(() => poner({ seAcabo: null }), 3600)
 }
 
 // ---------- En línea ----------
 
+/** El servidor avisa cuando cambia; entre medio se descuenta acá. */
+export function recibirReloj(r: RelojVisto | null): void {
+  poner({ reloj: r && { clave: '', jugador: r.jugador, resta: r.resta, desde: r.corre ? performance.now() + r.espera : null } })
+}
+/** Sin conexión, el servidor lo frena: acá también. */
+export function frenarReloj(): void {
+  const { reloj: r, enLinea } = leer()
+  if (enLinea && r?.desde != null) poner({ reloj: { ...r, resta: Math.max(0, r.resta - Math.max(0, performance.now() - r.desde)), desde: null } })
+}
 /** Lo que `sala.ts` sabe hacer con el servidor. */
 export interface Remoto { jugar: (a: Accion) => boolean; salir: () => void; revancha: () => void }
 let remoto: Remoto | null = null
@@ -251,6 +278,7 @@ export async function jugar(accion: Accion): Promise<void> {
 
 async function animar(queda: Estado | Vista, eventos: readonly Evento[], accion: Pick<Accion, 'tipo' | 'jugador'> | null, velocidad: Velocidad, mia: number): Promise<void> {
   const t0 = performance.now()
+  avisarTiempo(queda, eventos)
   try {
     await escenario?.reproducir(eventos, velocidad)
   } finally {

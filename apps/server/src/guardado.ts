@@ -13,6 +13,8 @@ export interface SalaGuardada {
   n: number
   estado: Estado | null
   eventos: Evento[]
+  /** Lo que le quedaba al turno, en milisegundos. */
+  reloj?: { clave: string; resta: number } | null
 }
 const VENCE = 7 * 24 * 3600_000
 

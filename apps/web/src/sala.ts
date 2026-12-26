@@ -4,7 +4,7 @@
 import type { Casa } from '@vendaval/engine'
 import type { AlDispositivo, AlServidor, SalaVista } from '@vendaval/server/protocolo'
 import { create } from 'zustand'
-import { avisar, conectarRemoto, irAlInicio, noSalio, recibirFoto, recibirPaso, usarJuego } from './juego.ts'
+import { avisar, conectarRemoto, frenarReloj, irAlInicio, noSalio, recibirFoto, recibirPaso, recibirReloj, usarJuego } from './juego.ts'
 
 interface EnSala {
   /** Código con el que se está intentando entrar o en el que se está. */
@@ -56,6 +56,7 @@ function soltar(): void {
 function seCorto(): void {
   soltar()
   noSalio()
+  frenarReloj()
   poner({ conectado: false })
   if (!saludo) return
   if (saludo.t === 'crear' || saludo.t === 'entrar') {
@@ -103,6 +104,7 @@ function recibir(m: AlDispositivo): void {
     case 'sala': espera = 300; return poner({ sala: m.sala, codigo: m.sala.codigo, conectado: true })
     case 'foto': pasos = m.n; return recibirFoto(m.vista, m.eventos)
     case 'paso': pasos = m.n; return recibirPaso(m)
+    case 'reloj': return recibirReloj(m.reloj)
     case 'error':
       noSalio()
       if (m.afuera) {

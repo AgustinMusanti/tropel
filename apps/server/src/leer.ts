@@ -8,6 +8,7 @@ const TIPOS: readonly string[] = [
   'relanzar', 'ocupar', 'terminar_ataque', 'reagrupar', 'terminar_turno', 'levantar_carta', 'usar_bono', 'deshacer',
 ] satisfies Accion['tipo'][]
 const RUTAS = MAPA.rutas.map((r) => r.id)
+// `tiempo_agotado` no está en la lista a propósito: el reloj lo maneja el servidor.
 type Suelto = Record<string, unknown>
 const entero = (x: unknown): boolean => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 999
 const pais = (x: unknown): boolean => typeof x === 'string' && IDS.includes(x)
@@ -33,7 +34,7 @@ export function leerAccion(x: unknown, jugador: number): Accion | null {
 }
 export function leerOpciones(x: unknown): Partial<Opciones> {
   const o = (x && typeof x === 'object' ? x : {}) as Suelto
-  return Object.fromEntries(Object.keys(CONFIG.opciones).filter((k) => siONo(o[k])).map((k) => [k, o[k]]))
+  return Object.fromEntries(Object.keys(CONFIG.opciones).filter((k) => (k === 'tiempo' ? CONFIG.tiempos.includes(o[k] as number) : siONo(o[k]))).map((k) => [k, o[k]]))
 }
 export const leerNombre = (x: unknown): string => (typeof x === 'string' ? x.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 12).trim() : '')
 export const leerCasa = (x: unknown): Casa | null => (CASAS.includes(x as string) ? (x as Casa) : null)

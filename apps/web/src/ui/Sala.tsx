@@ -7,7 +7,7 @@ import { Icono } from '../iconos.tsx'
 import { despertarSonido } from '../animacion/sonido.ts'
 import { ORDEN } from '../nombres.ts'
 import { dejarSala, enSala, entrarASala, linkDe, usarSala } from '../sala.ts'
-import { prendidas, Reglas } from './Reglas.tsx'
+import { prendidas, Reglas, tiempoDe } from './Reglas.tsx'
 
 const colores = (casa: Casa): CSSProperties => ({ '--casa': CASAS[casa].color, '--sobre': CASAS[casa].sobre }) as CSSProperties
 const YO = 'vendaval.nombre'
@@ -95,7 +95,7 @@ function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; c
           </div>
         )}
         {creador ? <Reglas opciones={sala.opciones} alCambiar={(opciones) => enSala({ t: 'opciones', opciones })} />
-          : <p className="aclaracion">{con.length ? `Opciones: ${new Intl.ListFormat('es').format(con).toLowerCase()}.` : 'Se juega con las reglas de siempre, sin agregados.'}</p>}
+          : <p className="aclaracion">{con.length ? `Opciones: ${new Intl.ListFormat('es').format(con).toLowerCase()}.` : 'Se juega con las reglas de siempre, sin agregados.'} {sala.opciones.tiempo ? `Hay ${tiempoDe(sala.opciones)}.` : 'Sin límite de tiempo.'}</p>}
         {(error || !conectado) && <p className="problema" role="alert">{conectado ? error : 'Sin conexión. Volviendo a la sala…'}</p>}
         <div className="arrancar">
           {!creador && <p role="status">Esperando a que {sala.lugares[0]!.nombre} empiece.</p>}

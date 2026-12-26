@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
-import type { AlDispositivo, AlServidor, SalaVista } from '../src/protocolo.ts'
+import type { AlDispositivo, AlServidor, RelojVisto, SalaVista } from '../src/protocolo.ts'
 import { direcciones, ipDeLaRed } from '../src/red.ts'
 import { levantar, type Servidor } from '../src/servidor.ts'
 
 let datos: string, servidor: Servidor
 // Los tests juegan mucho más rápido que una persona.
-const prender = async (puerto = 0, tope = 5000): Promise<void> => { servidor = await levantar({ puerto, host: '127.0.0.1', datos, web: null, puertoWeb: 5173, ritmo: 0, gracia: 40, tope }) }
+const prender = async (puerto = 0, tope = 5000, segundo = 1000): Promise<void> => { servidor = await levantar({ puerto, host: '127.0.0.1', datos, web: null, puertoWeb: 5173, ritmo: 0, gracia: 40, tope, segundo }) }
 beforeEach(async () => { datos = mkdtempSync(join(tmpdir(), 'vendaval-')); await prender() })
 afterEach(async () => { await servidor.cerrar(); rmSync(datos, { recursive: true, force: true }) })
 
@@ -21,6 +21,7 @@ class Aparato {
   vista: Vista | null = null
   n = -1
   llave = ''
+  reloj: RelojVisto | null = null
   errores: { texto: string; afuera: boolean }[] = []
   alRecibir: ((m: AlDispositivo, crudo: string) => void) | null = null
   private ws: WebSocket | null = null
@@ -30,6 +31,7 @@ class Aparato {
       const crudo = String(x), m = JSON.parse(crudo) as AlDispositivo
       this.crudos.push(crudo)
       if (m.t === 'sala') this.sala = m.sala
+      if (m.t === 'reloj') this.reloj = m.reloj
       if (m.t === 'adentro') this.llave = m.llave
       if (m.t === 'foto' || m.t === 'paso') { this.vista = m.vista; this.n = m.n }
       if (m.t === 'error') this.errores.push(m)
@@ -47,7 +49,7 @@ const hasta = async (f: () => unknown, que = 'algo que no llegó'): Promise<void
   for (let i = 0; i < 1000; i++) { if (f()) return; await new Promise((ok) => setTimeout(ok, 5)) }
   throw new Error(`Se venció esperando ${que}`)
 }
-async function armar(nombres: string[], bots = 0, opciones: Record<string, boolean> = {}): Promise<Aparato[]> {
+async function armar(nombres: string[], bots = 0, opciones: Record<string, boolean | number> = {}): Promise<Aparato[]> {
   const casas = ['brasa', 'petrel', 'anzuelo', 'junco'] as const, uno = await new Aparato().abrir({ t: 'crear', nombre: nombres[0]!, casa: 'brasa' })
   await hasta(() => uno.sala)
   const todos = [uno]
@@ -234,6 +236,55 @@ describe('partida', () => {
     await hasta(() => b.sala)
     expect(codigo(b)).not.toBe(codigo(a!))
   })
+})
+
+describe('reloj', () => {
+  it('lo ven todos, es de quien juega y baja solo', async () => {
+    const todos = await armar(['Agus', 'Valen'], 0, { tiempo: 90 })
+    await hasta(() => todos.every((a) => a.reloj))
+    expect(todos[0]!.reloj).toMatchObject({ jugador: turnoDe(real(todos[0]!)), corre: true })
+    expect(todos[0]!.reloj!.resta).toBeGreaterThan(19_000)
+    await avanzar(todos, () => todos[0]!.vista!.fase === 'refuerzos')
+    await hasta(() => todos.every((a) => a.reloj!.resta > 80_000 && a.reloj!.resta <= 90_000 && a.reloj!.jugador === turnoDe(real(a))), 'el reloj del turno')
+  })
+  it('sin límite no hay reloj, y solo valen los tiempos de la lista', async () => {
+    const [a] = await armar(['Agus', 'Valen'], 0, { tiempo: 0 })
+    expect(a!.reloj).toBeNull()
+    const b = await new Aparato().abrir({ t: 'crear', nombre: 'Lola', casa: 'nudo' })
+    await hasta(() => b.sala)
+    expect(b.sala!.opciones.tiempo).toBe(150)
+    b.mandar({ t: 'opciones', opciones: { tiempo: 1, viento: true } })
+    await hasta(() => b.sala!.opciones.viento)
+    expect(b.sala!.opciones.tiempo).toBe(150)
+  })
+  it('se pausa si se corta quien juega, y sigue con lo que quedaba', async () => {
+    const todos = await armar(['Agus', 'Valen'])
+    await avanzar(todos, () => todos[0]!.vista!.fase === 'refuerzos' && turnoDe(todos[0]!.vista!) === 1)
+    const [a, b] = todos as [Aparato, Aparato]
+    await hasta(() => a.reloj?.jugador === 1 && a.reloj.corre && a.reloj.resta > 100_000)
+    b.cortar()
+    await hasta(() => a.reloj?.corre === false, 'la pausa')
+    const queda = a.reloj!.resta
+    await new Promise((ok) => setTimeout(ok, 120))
+    const vuelto = await new Aparato().abrir({ t: 'volver', codigo: codigo(b), llave: b.llave })
+    await hasta(() => a.reloj!.corre && vuelto.reloj?.corre, 'que siga')
+    expect(Math.abs(a.reloj!.resta - queda)).toBeLessThan(30)
+  })
+  it('nadie puede mandar el fin del tiempo de otro ni el propio', async () => {
+    const todos = await armar(['Agus', 'Valen']), antes = JSON.stringify(real(todos[0]!))
+    for (const a of todos) a.mandar({ t: 'jugar', n: a.n, accion: { tipo: 'tiempo_agotado', jugador: turnoDe(a.vista!) } })
+    await hasta(() => todos.every((a) => a.errores.length))
+    expect(JSON.stringify(real(todos[0]!))).toBe(antes)
+  })
+  it('si nadie toca nada, el servidor cierra cada turno, avisa y no cuenta ningún secreto', async () => {
+    await servidor.cerrar()
+    await prender(0, 5000, 0.2)
+    const todos = await armar(['Agus', 'Valen', 'Lola'], 0, { partidaCorta: true, tacticas: true, comandante: true, viento: true }), v = vigilar(todos)
+    await hasta(() => todos.every((a) => a.vista!.fase === 'fin'), 'el final')
+    expect(v.revisados()).toBeGreaterThan(60)
+    for (const a of todos) expect(a.crudos.some((x) => x.includes('"tipo":"tiempo_agotado"'))).toBe(true)
+    expect(todos.flatMap((a) => a.errores)).toEqual([])
+  }, 20_000)
 })
 
 it('sirve la web compilada y nada de afuera de su carpeta', async () => {

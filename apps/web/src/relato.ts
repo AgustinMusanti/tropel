@@ -32,6 +32,7 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
       case 'canje_realizado': lineas.push(`${quien(e.jugador)} canjeó tres cartas por ${e.tropas} tropas.`); break
       case 'jugador_eliminado': lineas.push(`${quien(e.jugador)} se quedó sin países. Buen provecho, ${quien(e.por)}.`); break
       case 'partida_terminada': lineas.push(`Ganó ${quien(e.ganador)}.`); break
+      case 'tiempo_agotado': lineas.push(`Se terminó el tiempo de ${quien(e.jugador)}.`); break
       case 'viento_cambio': if (e.ronda > 1) lineas.push(`Ronda ${e.ronda}: ${NOMBRE_VIENTO[e.viento]}.`); break
     }
   })

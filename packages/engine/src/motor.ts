@@ -1,5 +1,5 @@
 import { dado, entero, mezclar, siguiente } from './azar.ts'
-import { crearMazo, INFO_TACTICA, valorCanje } from './cartas.ts'
+import { crearMazo, INFO_TACTICA, mejorCanje, valorCanje } from './cartas.ts'
 import {
   comparar, condicionesDe, convieneRelanzar, dadosDeLaDefensa, dadosDelAtaque, relanzarMenor,
 } from './combate.ts'
@@ -7,7 +7,7 @@ import { CONFIG } from './config.ts'
 import { existe, IDS, MAPA, nombre, territorio } from './mapa.ts'
 import { cumpleObjetivo, IDS_OBJETIVOS, objetivo } from './objetivos.ts'
 import {
-  alcanzables, conexion, cuantosTiene, jugadorActivo, cupoDe, debeCanjear, motivoNoAtacar, motivoNoBono, motivoNoElegir, motivoNoPasoSecreto, motivoNoReagrupar,
+  alcanzables, conexion, cuantosTiene, elegibles, jugadorActivo, cupoDe, debeCanjear, motivoNoAtacar, motivoNoBono, motivoNoElegir, motivoNoPasoSecreto, motivoNoReagrupar,
   motivoNoSabotear, puntosDe, refuerzosDe, regionCompleta, territoriosDe,
 } from './tablero.ts'
 import {
@@ -138,7 +138,7 @@ export function aplicar(previo: Estado, accion: Accion): Paso {
   } else {
     exigir(jugadorActivo(e) === j.id, `Es el turno de ${e.jugadores[jugadorActivo(e)]!.nombre}.`)
     const p = e.turno.pendiente
-    if (p) {
+    if (p && accion.tipo !== 'tiempo_agotado') {
       exigir(accion.tipo === p.tipo, p.tipo === 'relanzar'
         ? 'Primero decidí si tu comandante vuelve a tirar el dado más bajo.'
         : `Primero decidí cuántas tropas entran en ${nombre(p.hacia)}.`)
@@ -341,8 +341,46 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       ev.push({ tipo: 'deshecho', jugador: j.id, inversa: inv })
       return
     }
+    case 'tiempo_agotado': {
+      ev.push({ tipo: 'tiempo_agotado', jugador: j.id })
+      agotar(e, ev, j)
+      return
+    }
     default:
       throw new AccionInvalida('No entiendo esa jugada.')
+  }
+}
+
+/** Se terminó el tiempo: se cierra el turno con las mismas jugadas que haría una persona, sin atacar ni gastar nada que no sea obligatorio. */
+function agotar(e: Estado, ev: Evento[], j: Jugador): void {
+  const jugador = j.id
+  const hacer = (a: Accion): void => ejecutar(e, ev, j, a)
+  if (e.fase === 'eleccion') {
+    const libres = elegibles(e, jugador)
+    return hacer({ tipo: 'elegir_pais', jugador, territorio: libres[entero(e, libres.length)]! })
+  }
+  if (e.fase === 'ubicacion') {
+    repartir(e, ev, j, true)
+    return hacer({ tipo: 'confirmar_ubicacion', jugador })
+  }
+  // El combate en curso termina con los dados que ya salieron, y entran las tropas que proponía la pantalla.
+  if (e.turno.pendiente?.tipo === 'relanzar') hacer({ tipo: 'relanzar', jugador, usar: false })
+  const p = e.turno.pendiente
+  if (p?.tipo === 'ocupar') hacer({ tipo: 'ocupar', jugador, tropas: p.maximo, comandante: true })
+  if (e.resultado) return
+  if (e.fase === 'refuerzos') {
+    while (debeCanjear(e, j.mano.length)) hacer({ tipo: 'canjear', jugador, cartas: mejorCanje(j.mano, e.canjes)!.map((c) => c.id) })
+    repartir(e, ev, j, true)
+    hacer({ tipo: 'terminar_refuerzos', jugador })
+  }
+  if (e.fase === 'carta') {
+    if (puedeLevantar(e, j)) levantar(e, ev, j)
+    return hacer({ tipo: 'terminar_turno', jugador })
+  }
+  hacer({ tipo: 'terminar_turno', jugador })
+  if (faltaCarta(e, j)) {
+    levantar(e, ev, j)
+    hacer({ tipo: 'terminar_turno', jugador })
   }
 }
 
@@ -354,9 +392,10 @@ function ubicar(e: Estado, ev: Evento[], j: Jugador, id: string, cantidad: numbe
   ev.push({ tipo: 'tropas_ubicadas', jugador: j.id, territorio: id, cantidad, motivo })
 }
 
-/** "Repartir por mí": refuerza las fronteras, con más peso donde hay más enemigos al lado. */
-function repartir(e: Estado, ev: Evento[], j: Jugador): void {
-  const propios = territoriosDe(e, j.id)
+/** "Repartir por mí": refuerza las fronteras, con más peso donde hay más enemigos al lado. `soloFrontera`: a los de adentro no va ninguna. */
+function repartir(e: Estado, ev: Evento[], j: Jugador, soloFrontera = false): void {
+  const todos = territoriosDe(e, j.id), frontera = todos.filter((id) => alcanzables(e, j.id, id).some((v) => e.territorios[v]!.dueno !== j.id))
+  const propios = soloFrontera && frontera.length ? frontera : todos
   const suma = new Map<string, number>()
   while (j.porUbicar - [...suma.values()].reduce((s, x) => s + x, 0) > 0) {
     let mejor = propios[0]!, puntaje = -Infinity
@@ -508,6 +547,9 @@ function soltarCarta(e: Estado, j: Jugador, c: Carta): void {
 
 const puedeLevantar = (e: Estado, j: Jugador): boolean =>
   e.turno.levantadas.length < CONFIG.cartasPorTurno && j.mano.length < CONFIG.manoMaxima && e.mazo.length + e.descarte.length > 0
+
+/** Todavía es su turno y le toca levantar: se mira de nuevo porque terminar el turno cambia la fase. */
+const faltaCarta = (e: Estado, j: Jugador): boolean => e.fase === 'carta' && jugadorActivo(e) === j.id && puedeLevantar(e, j)
 
 function levantar(e: Estado, ev: Evento[], j: Jugador): void {
   if (!e.mazo.length) {

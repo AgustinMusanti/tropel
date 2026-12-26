@@ -1,7 +1,7 @@
 /** La partida local se guarda sola en este dispositivo, después de cada jugada. */
 import { IDS, VERSION, type Casa, type Control, type Estado, type Evento, type Opciones } from '@vendaval/engine'
 
-export interface Guardada { v: 1; estado: Estado; eventos: Evento[]; marcas: number[]; vieron?: number[] }
+export interface Guardada { v: 1; estado: Estado; eventos: Evento[]; marcas: number[]; vieron?: number[]; reloj?: { clave: string; resta: number } }
 export interface Mesa { jugadores: { nombre: string; casa: Casa; control: Control }[]; opciones: Opciones }
 const PARTIDA = 'vendaval.partida', MESA = 'vendaval.mesa'
 
@@ -26,7 +26,8 @@ export function partidaGuardada(): Guardada | null {
   const e = g?.estado
   const sirve = g?.v === 1 && e?.version === VERSION && e.fase !== 'fin' && Array.isArray(g.eventos) && Array.isArray(e.jugadores)
     && e.jugadores.length >= 2 && Array.isArray(e.mazo) && !!e.turno && !!e.territorios && IDS.every((id) => Number.isInteger(e.territorios[id]?.tropas))
-  return sirve ? { v: 1, estado: e, eventos: g.eventos!, marcas: Array.isArray(g.marcas) ? g.marcas : [], vieron: Array.isArray(g.vieron) ? g.vieron : [] } : null
+  const r = g?.reloj, reloj = typeof r?.clave === 'string' && typeof r.resta === 'number' ? { reloj: { clave: r.clave, resta: r.resta } } : {}
+  return sirve ? { ...reloj, v: 1, estado: e, eventos: g.eventos!, marcas: Array.isArray(g.marcas) ? g.marcas : [], vieron: Array.isArray(g.vieron) ? g.vieron : [] } : null
 }
 export const guardarMesa = (m: Mesa): void => { escribir(MESA, m) }
 export function mesaGuardada(): Mesa | null {

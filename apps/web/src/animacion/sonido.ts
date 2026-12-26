@@ -1,7 +1,7 @@
 /** Sonidos cortos hechos con Web Audio: no hay archivos. */
 import type { Viento } from '@vendaval/engine'
 
-type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'tactica' | 'victoria'
+type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'tactica' | 'victoria' | 'tic'
 let ctx: AudioContext | null = null
 let ruido: AudioBuffer | null = null
 let activo = localStorage.getItem('vendaval.sonido') !== 'no'
@@ -98,6 +98,7 @@ export function sonar(r: Ruido): void {
     case 'rafaga': soplo(c, t, 1.3, 620, 0.32, 0.9); soplo(c, t + 0.25, 1, 940, 0.18, 1.4); break
     case 'tactica': nota(c, t, 440, 0.12, 0.12, 'triangle', 660); nota(c, t + 0.1, 660, 0.24, 0.12); break
     case 'victoria': [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => nota(c, t + i * 0.13, f, i === 6 ? 1.1 : 0.32, 0.17)); break
+    case 'tic': soplo(c, t, 0.03, 2400, 0.12, 6); nota(c, t, 880, 0.045, 0.035, 'sine'); break
     case 'continente': [392, 523, 659, 784, 1047].forEach((f, i) => nota(c, t + i * 0.1, f, 0.55, 0.14)); break
   }
 }

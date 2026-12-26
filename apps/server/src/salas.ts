@@ -3,13 +3,13 @@
  * El servidor es el único que tiene el estado completo; hacia afuera salen solo `vistaPara` y `eventosPara`.
  */
 import {
-  AccionInvalida, aplicar, CONFIG, crearPartida, decidir, eventosPara, turnoDe, vistaPara,
+  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, eventosPara, segundosDe, turnoDe, vistaPara,
   type Accion, type Casa, type Estado, type Evento, type Opciones,
 } from '@vendaval/engine'
 import { randomInt, randomUUID } from 'node:crypto'
 import type { Deposito, LugarGuardado, SalaGuardada } from './guardado.ts'
 import { leerAccion, leerCasa, leerCodigo, leerMensaje, leerNombre, leerOpciones } from './leer.ts'
-import type { AlDispositivo, PasoVisto } from './protocolo.ts'
+import type { AlDispositivo, PasoVisto, RelojVisto } from './protocolo.ts'
 
 /** Un dispositivo conectado, sin importar por dónde. */
 export interface Dispositivo { mandar(texto: string): void }
@@ -20,6 +20,8 @@ export interface Ajustes {
   ritmo: number
   /** Cuánto se aguanta un corte antes de avisarles a los demás. */
   gracia?: number
+  /** Milisegundos que dura un segundo del reloj: 1000, salvo en las pruebas. */
+  segundo?: number
 }
 /** Sin letras que se confundan ni vocales, así no se arman palabras. */
 const LETRAS = 'BCDFGHJKLMNPQRSTVWXZ'
@@ -45,6 +47,9 @@ class Sala {
   /** Miran la sala para elegir color, pero todavía no entraron. */
   readonly curiosos = new Set<Dispositivo>()
   private bot: NodeJS.Timeout | undefined
+  /** El tiempo del turno. `desde`: cuándo empezó (o empieza) a correr; null, en pausa. */
+  private reloj: { clave: string; resta: number; desde: number | null } | null = null
+  private aviso: NodeJS.Timeout | undefined
   private readonly deposito: Deposito
   private readonly ajustes: Ajustes
   constructor(codigo: string, deposito: Deposito, ajustes: Ajustes) { this.codigo = codigo; this.deposito = deposito; this.ajustes = ajustes }
@@ -55,16 +60,19 @@ class Sala {
     s.lugares = g.lugares.map((l) => ({ ...l, aparatos: new Set(), conectado: l.llave !== null, reloj: undefined }))
     for (const l of s.lugares) if (l.llave) s.esperarVuelta(l, 6000)
     Object.assign(s, { opciones: { ...CONFIG.opciones, ...g.opciones }, estado: g.estado, eventos: g.eventos, n: g.n, tocada: g.tocada })
+    // Hasta que vuelva quien tenía que jugar, queda en pausa.
+    if (g.reloj) s.reloj = { ...g.reloj, desde: null }
     return s
   }
   guardar(): void {
     this.tocada = Date.now()
     this.deposito.guardar({
       v: 1, codigo: this.codigo, tocada: this.tocada, opciones: this.opciones, n: this.n, estado: this.estado, eventos: this.eventos,
+      reloj: this.reloj && { clave: this.reloj.clave, resta: this.loQueResta() },
       lugares: this.lugares.map(({ nombre, casa, control, llave, suplente }) => ({ nombre, casa, control, llave, suplente })),
     })
   }
-  cerrar(): void { clearTimeout(this.bot); for (const l of this.lugares) clearTimeout(l.reloj) }
+  cerrar(): void { clearTimeout(this.bot); clearTimeout(this.aviso); for (const l of this.lugares) clearTimeout(l.reloj) }
 
   // ---------- Quién está ----------
 
@@ -89,12 +97,16 @@ class Sala {
     void this.contarSala()
     if (volvio) this.repartirPaso(null, [])
     this.mandarFoto(l, d)
+    this.moverReloj()
     this.moverBots([])
   }
   desconectar(d: Dispositivo): void {
     this.curiosos.delete(d)
     const l = this.lugares.find((x) => x.aparatos.delete(d))
-    if (l && !l.aparatos.size) this.esperarVuelta(l, this.ajustes.gracia ?? 2500)
+    if (!l || l.aparatos.size) return
+    this.esperarVuelta(l, this.ajustes.gracia ?? 2500)
+    // El reloj frena en el acto: el corte no le come tiempo a nadie.
+    if (this.estado) this.moverReloj()
   }
   /** Recargar la página corta un instante: solo se avisa si no vuelve. */
   private esperarVuelta(l: Lugar, ms: number): void {
@@ -115,6 +127,7 @@ class Sala {
     this.cambiarControl(l, 'tranquilo')
     void this.contarSala()
     this.repartirPaso(null, [])
+    this.moverReloj()
     this.moverBots([])
   }
   sacar(i: number): void {
@@ -140,9 +153,12 @@ class Sala {
     this.estado = estado
     this.eventos = eventos
     this.n++
+    this.reloj = null
+    this.ajustarReloj(0)
     this.guardar()
     void this.contarSala()
     for (const l of this.lugares) for (const d of l.aparatos) this.mandarFoto(l, d)
+    this.contarReloj()
     this.moverBots([])
   }
   jugar(accion: Accion): void {
@@ -154,8 +170,10 @@ class Sala {
     this.estado = paso.estado
     this.eventos = [...this.eventos, ...paso.eventos].slice(-MEMORIA)
     this.n++
+    this.ajustarReloj(this.ajustes.ritmo * pausaDelReloj(paso.eventos))
     this.guardar()
     this.repartirPaso(accion, paso.eventos)
+    this.contarReloj()
     this.moverBots(paso.eventos)
   }
   /** Si le toca a un bot, juega solo. Sin nadie mirando, espera. */
@@ -168,6 +186,33 @@ class Sala {
     this.bot = setTimeout(() => {
       try { this.jugar(decidir(vistaPara(e, yo), yo, control, Math.random)) } catch (err) { console.error(`Sala ${this.codigo}: el bot no pudo jugar.`, err) }
     }, this.ajustes.ritmo * loQueTarda(e, vistos))
+  }
+
+  // ---------- El reloj ----------
+
+  /** Milisegundos que le quedan al turno. */
+  private loQueResta(): number { const r = this.reloj; return !r ? 0 : Math.max(0, r.resta - (r.desde === null ? 0 : Math.max(0, Date.now() - r.desde))) }
+  /** Lo pone al día con la partida: arranca de nuevo si cambió el turno, y corre solo si quien juega está conectado. `pausa`: lo que tarda en verse la última jugada. */
+  private ajustarReloj(pausa: number): void {
+    clearTimeout(this.aviso)
+    const e = this.estado, segundos = e ? segundosDe(e) : 0
+    if (!e || !segundos) { this.reloj = null; return }
+    const yo = turnoDe(e), clave = claveDelReloj(e), mismo = this.reloj?.clave === clave, corre = this.lugares[yo]!.control === 'humano' && this.lugares[yo]!.aparatos.size > 0
+    const resta = mismo ? this.loQueResta() : segundos * (this.ajustes.segundo ?? 1000)
+    // Si todavía se estaba viendo la jugada anterior, esa pausa se respeta.
+    const falta = Math.max(pausa, mismo && this.reloj!.desde !== null ? this.reloj!.desde - Date.now() : 0)
+    this.reloj = { clave, resta, desde: corre ? Date.now() + falta : null }
+    if (!corre) return
+    this.aviso = setTimeout(() => {
+      try { this.jugar({ tipo: 'tiempo_agotado', jugador: yo }) } catch (err) { console.error(`Sala ${this.codigo}: no pude cerrar el turno.`, err) }
+    }, resta + falta)
+  }
+  private moverReloj(): void { this.ajustarReloj(0); this.contarReloj() }
+  private contarReloj(): void { for (const l of this.lugares) for (const d of l.aparatos) this.mandarA(d, { t: 'reloj', reloj: this.relojVisto() }) }
+  private relojVisto(): RelojVisto | null {
+    const r = this.reloj, e = this.estado
+    if (!r || !e || this.lugares[turnoDe(e)]!.control !== 'humano') return null
+    return { jugador: turnoDe(e), resta: Math.round(this.loQueResta()), espera: r.desde === null ? 0 : Math.max(0, Math.round(r.desde - Date.now())), corre: r.desde !== null }
   }
 
   // ---------- Contarle a cada uno ----------
@@ -205,6 +250,14 @@ function loQueTarda(e: Estado, vistos: readonly Evento[]): number {
   const gano = vistos.some((ev) => ev.tipo === 'territorio_conquistado')
   if (tiradas) return 3900 + (tiradas - 1) * 1500 + (gano ? 900 : 600)
   return vistos.length ? 650 : 300
+}
+
+/** Cuánto se queda quieto el reloj para que se vea la jugada. Ubicar tropas o elegir un país no lo frena. */
+function pausaDelReloj(vistos: readonly Evento[]): number {
+  const hay = (...tipos: Evento['tipo'][]): boolean => vistos.some((ev) => tipos.includes(ev.tipo)), tiradas = vistos.filter((ev) => ev.tipo === 'dados_tirados').length
+  return (tiradas ? 3900 + (tiradas - 1) * 1500 + (hay('territorio_conquistado') ? 900 : 600) : 0)
+    + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('viento_cambio') ? 1800 : 0) + (hay('tactica_jugada') ? 1000 : 0)
+    + (hay('tropas_movidas', 'carta_levantada', 'canje_realizado', 'bono_pais_usado') ? 700 : 0)
 }
 
 export class Salas {

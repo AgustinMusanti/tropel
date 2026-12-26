@@ -13,7 +13,7 @@ import { levantar } from './apps/server/src/servidor.ts'
 const puerto = Number(process.env.PORT ?? 5173), web = process.env.VENDAVAL_WEB ?? fileURLToPath(new URL('apps/web/dist', import.meta.url))
 try {
   await build({ root: fileURLToPath(new URL('apps/web', import.meta.url)), logLevel: 'warn', mode: process.env.VENDAVAL_MODO ?? 'production', build: { outDir: web, emptyOutDir: true } })
-  await levantar({ puerto, host: '0.0.0.0', web, datos: process.env.VENDAVAL_DATOS ?? join(homedir(), '.vendaval', 'salas'), ritmo: Number(process.env.VENDAVAL_RITMO ?? 1) })
+  await levantar({ puerto, host: '0.0.0.0', web, datos: process.env.VENDAVAL_DATOS ?? join(homedir(), '.vendaval', 'salas'), ritmo: Number(process.env.VENDAVAL_RITMO ?? 1), segundo: Number(process.env.VENDAVAL_SEGUNDO ?? 1000) })
 } catch (err) {
   console.error((err as NodeJS.ErrnoException).code === 'EADDRINUSE' ? `El puerto ${puerto} ya está en uso: seguramente Vendaval ya está abierto en otra ventana.` : err)
   process.exit(1)

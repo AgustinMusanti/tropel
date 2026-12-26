@@ -24,6 +24,8 @@ export interface Configuracion {
   puertoWeb?: number | undefined
   ritmo?: number
   gracia?: number
+  /** Milisegundos que dura un segundo del reloj, para las pruebas. */
+  segundo?: number
   /** Mensajes por segundo que se le aceptan a cada dispositivo antes de cortarle. Una persona no pasa de unos pocos. */
   tope?: number
 }
@@ -34,7 +36,7 @@ export async function levantar(c: Configuracion): Promise<Servidor> {
   let puerto = c.puerto
   const salas = new Salas(new Deposito(c.datos), {
     direccion: async () => c.direccion ?? `http://${await ipDeLaRed()}:${c.puertoWeb ?? puerto}`,
-    ritmo: c.ritmo ?? 1, ...(c.gracia !== undefined && { gracia: c.gracia }),
+    ritmo: c.ritmo ?? 1, ...(c.gracia !== undefined && { gracia: c.gracia }), ...(c.segundo !== undefined && { segundo: c.segundo }),
   })
   const http = createServer((pedido, respuesta) => {
     const raiz = c.web && resolve(c.web)

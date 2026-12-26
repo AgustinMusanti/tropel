@@ -5,7 +5,11 @@ export const CONFIG = {
   jugadoresMin: 2,
   jugadoresMax: 6,
   /** Modo tranquilo: viento, tácticas y comandante se prenden en "Opciones de partida". */
-  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, viento: false, tacticas: false, comandante: false } as Opciones,
+  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, viento: false, tacticas: false, comandante: false, tiempo: 150 } as Opciones,
+  /** Segundos por turno que se pueden elegir; 0, sin límite. */
+  tiempos: [0, 90, 150, 240],
+  /** En el reparto el reloj es por país elegido. */
+  segundosEleccion: 20,
 
   preparacion: {
     2: { territorios: 12, neutrales: 13, tropasExtra: 18 },

@@ -117,3 +117,11 @@ export const debeCanjear = (t: Tablero, cartas: number): boolean => t.fase === '
 
 /** A quién le toca. En la ubicación inicial, el primero del orden que no confirmó. */
 export const turnoDe = (t: Tablero): number => (t.fase === 'ubicacion' ? t.orden.find((id) => !t.jugadores[id]!.listo) ?? t.orden[0]! : jugadorActivo(t))
+
+// ---------- Reloj: cuánto hay y para qué. La hora la lleva quien maneja la partida. ----------
+
+/** Segundos para lo que toca jugar ahora; 0 si se juega sin límite. */
+export const segundosDe = (t: Tablero): number => (!t.opciones.tiempo || t.fase === 'fin' ? 0 : t.fase === 'eleccion' ? CONFIG.segundosEleccion : t.opciones.tiempo)
+/** Cambia cuando el reloj tiene que arrancar de nuevo: otro turno, otra vuelta u otra elección. */
+export const claveDelReloj = (t: Tablero): string =>
+  `${t.fase === 'eleccion' ? `e${IDS.length - territoriosDe(t, NEUTRAL).length}` : t.fase === 'ubicacion' ? `u${t.vuelta}` : `r${t.ronda}`}-${turnoDe(t)}`

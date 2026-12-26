@@ -40,12 +40,24 @@ export interface SalaVista {
 }
 export interface PasoVisto { n: number; accion: { tipo: Accion['tipo']; jugador: number } | null; eventos: Evento[]; vista: Vista }
 
+/** El reloj del turno, en milisegundos. Se manda cuando cambia; entre medio, cada pantalla descuenta sola. */
+export interface RelojVisto {
+  jugador: number
+  resta: number
+  /** Cuánto falta para que empiece a correr: mientras se ven los dados está quieto. */
+  espera: number
+  /** Falso si se cortó quien tiene que jugar. */
+  corre: boolean
+}
+
 export type AlDispositivo =
   | { t: 'adentro'; codigo: string; llave: string }
   | { t: 'sala'; sala: SalaVista }
   /** La mesa entera, sin animar: al empezar y al volver. */
   | { t: 'foto'; n: number; vista: Vista; eventos: Evento[] }
   | ({ t: 'paso' } & PasoVisto)
+  /** null: se juega sin límite, o le toca a un bot. */
+  | { t: 'reloj'; reloj: RelojVisto | null }
   /** `afuera`: ya no estás en esa sala, no tiene sentido reintentar. */
   | { t: 'error'; texto: string; afuera: boolean }
   | { t: 'latido' }
