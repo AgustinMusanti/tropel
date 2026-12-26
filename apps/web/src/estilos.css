@@ -127,7 +127,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 [data-reparto='true'] .realces { display: none; }
 .eleccion .indicacion { display: flex; align-items: center; gap: 10px; animation: aparece 220ms var(--sale); }
 .eleccion .indicacion b { font-weight: 800; white-space: nowrap; }
-.metas { display: grid; gap: 4px; font-size: 18px; }
+.pide { display: grid; gap: 4px; font-size: 18px; }
 
 .lupa { position: absolute; right: var(--borde); top: calc(var(--libre-arriba) + 8px); display: grid; border-radius: 5px; overflow: hidden; box-shadow: var(--sombra); background: var(--papel); border: 1.500px solid var(--tinta-2); }
 .lupa button, .cuadrado, .ajustes button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; }
@@ -209,10 +209,24 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .espiar .icono { width: 28px; height: 28px; }
 .espiar small { display: block; font-size: 14px; font-weight: 500; color: var(--tinta-2); margin-top: 2px; }
 .a-la-vista { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 5; width: max-content; min-width: 340px; max-width: calc(100vw - 2 * var(--borde)); padding: 14px 16px; }
-.objetivo h2, .ventana h2 { font: 700 21px/1.1 var(--atlas); margin-bottom: 6px; }
-.objetivo li { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; max-width: 480px; }
-.objetivo b { font-weight: 800; }
-.objetivo .cumplida { color: var(--tinta-2); text-decoration: line-through; }
+.ventana h2 { font: 700 21px/1.1 var(--atlas); margin-bottom: 6px; }
+/* Lo que falta se lee primero; lo cumplido lleva un tilde y queda más callado. */
+.metas { display: grid; gap: 7px; max-width: 480px; }
+.metas + .aclaracion { margin-top: 12px; }
+.metas .titulo { font: 700 21px/1.1 var(--atlas); }
+.metas b { font-weight: 800; }
+.las-dos { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-bottom: 5px; border-bottom: 1px solid var(--papel-3); }
+.condicion { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.casilla { width: 22px; height: 22px; display: grid; place-items: center; border: 1.8px solid var(--tinta); border-radius: 50%; }
+.casilla .icono { width: 17px; height: 17px; stroke-width: 3; }
+.condicion .cuenta { font-weight: 700; font-variant-numeric: tabular-nums; }
+.condicion.cumplida { color: var(--tinta-2); }
+.condicion.cumplida .casilla { background: var(--tinta); color: #fff7df; }
+.condicion.pendiente .casilla, .condicion.pendiente .falta { color: var(--lacre); border-color: var(--lacre); }
+.falta { display: block; }
+.logrado { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 4px; background: var(--tinta); color: var(--papel); font-weight: 800; line-height: 1.15; }
+.logrado .icono, .aviso-logrado .icono { width: 20px; height: 20px; flex: none; stroke-width: 3; }
+.aviso-logrado .papel { font-size: 18px; animation: aparece 220ms var(--sale); }
 .mano { display: flex; gap: 8px; margin: 12px 0 8px; }
 .naipe { position: relative; width: 132px; padding: 8px; border-radius: 6px; border: 1.800px solid var(--tinta); background: #fbf4e0; display: grid; justify-items: center; align-content: start; text-align: center; line-height: 1.12; font-size: 14px; }
 .naipe .simbolo { justify-self: start; display: flex; align-items: center; gap: 3px; font-size: 14px; }
@@ -368,11 +382,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* ---------- Cada uno en el suyo ---------- */
 .propias { display: grid; gap: 5px; width: 268px; padding: 8px 12px; text-align: left; font-size: 15px; line-height: 1.15; }
 .propias:hover { background: var(--grano), var(--papel-2); }
-.mi-objetivo { display: grid; gap: 2px; }
-.mi-objetivo strong { font: 700 17px/1.1 var(--atlas); }
-.mi-objetivo > span { display: flex; justify-content: space-between; gap: 10px; }
-.mi-objetivo b { font-weight: 800; }
-.mi-objetivo .cumplida .que { text-decoration: line-through; color: var(--tinta-2); }
+.cortas { gap: 3px; }
+.cortas .titulo { font-size: 17px; }
+.cortas .las-dos { padding-bottom: 0; border: 0; }
+.cortas .condicion { grid-template-columns: 15px minmax(0, 1fr) auto; gap: 6px; }
+.cortas .casilla { width: 15px; height: 15px; margin-top: 1px; border-width: 1.5px; }
+.cortas .casilla .icono { width: 12px; height: 12px; }
+.cortas .logrado { padding: 3px 7px; }
 .mis-cartas { display: flex; flex-wrap: wrap; gap: 3px 10px; padding-top: 5px; border-top: 1px solid var(--papel-3); }
 .mis-cartas > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .mis-cartas .icono { width: 16px; height: 16px; }
@@ -582,7 +598,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .en-linea .secretos { right: var(--borde); flex-direction: row; align-items: flex-end; }
   .en-linea .usar { flex: none; }
   .propias { flex: 1; width: auto; min-width: 0; max-width: 420px; padding: 6px 10px; font-size: 14px; }
-  .mi-objetivo strong { font-size: 16px; }
+  .cortas .titulo { font-size: 16px; }
   .en-linea .panel-accion { min-height: 160px; }
   .turno-mio { position: absolute; right: 12px; top: 7px; padding: 1px 9px 2px; font-size: 15px; }
   .en-linea .tirada { margin-right: 82px; }
@@ -590,7 +606,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .propias { width: 214px; padding: 5px 9px; font-size: 14px; gap: 3px; bottom: calc(100% + 5px); }
-  .mi-objetivo strong { font-size: 15px; }
+  .cortas .titulo { font-size: 15px; }
   .turno-mio { padding-inline: 7px; font-size: 14px; }
   .te-toca { top: calc(var(--libre-arriba) + 4px); }
   .te-toca p { font-size: 28px; }

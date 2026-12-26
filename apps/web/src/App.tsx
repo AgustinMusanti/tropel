@@ -4,6 +4,7 @@ import { CASAS, DefsEmblemas } from './casas.tsx'
 import { DefsSimbolos } from './iconos.tsx'
 import { faltaPasar, leFaltaMirar, posibles, turnoDe, usarJuego, vistaDe } from './juego.ts'
 import { Objetivo } from './ui/Objetivo.tsx'
+import { Cumplido } from './ui/Metas.tsx'
 import { Mapa } from './mapa/Mapa.tsx'
 import { relatar } from './relato.ts'
 import { PanelAccion } from './ui/Accion.tsx'
@@ -54,6 +55,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
         {!pasar && !fin && mira === null && <Secretos vista={vista} alUsarCartas={() => { setPropuesta([]); setVentana('cartas') }} />}
         {!pasar && !fin && mira === null && <PanelAccion vista={vista} desde={desde} hacia={hacia} modo={modo} alCanjear={(trio) => { setPropuesta(trio); setVentana('cartas') }} />}
       </div>}
+      {!barra && !pasar && !fin && mira === null && <Cumplido vista={vista} />}
       {enLinea && <><TeToca vista={vista} /><Ausentes /></>}
       {mira !== null && 'azar' in estado && (presente === mira ? <Objetivo estado={estado} quien={mira} /> : <Traspaso vista={vista} quien={mira} novedades={[]} />)}
       {pasar && <Traspaso vista={vista} quien={turnoDe(vista)} novedades={eventos.slice(marcas[turnoDe(vista)] ?? 0)} />}

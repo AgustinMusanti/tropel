@@ -51,12 +51,12 @@ const lista = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.sli
 export function textoCondicion(c: Condicion): string {
   switch (c.tipo) {
     case 'regiones': return `completar ${lista(c.regiones.map((r) => region(r).nombre))}`
-    case 'entre': return `tener ${c.cantidad} territorios entre ${lista(c.regiones.map((r) => region(r).nombre))}`
-    case 'territorios': return `tener ${c.cantidad} territorios en total`
-    case 'guarnicion': return `tener ${c.cantidad} territorios con ${c.tropas} tropas o más cada uno`
+    case 'entre': return `tener ${c.cantidad} países entre ${lista(c.regiones.map((r) => region(r).nombre))}`
+    case 'territorios': return `tener ${c.cantidad} países en total`
+    case 'guarnicion': return `tener ${c.cantidad} países con ${c.tropas} tropas o más cada uno`
     case 'rutas': return `controlar las dos puntas de ${c.cantidad} rutas marítimas`
-    case 'presencia': return `tener al menos ${c.porRegion} ${c.porRegion === 1 ? 'territorio' : 'territorios'} en cada uno de los 6 continentes`
-    case 'costa': return `tener ${c.cantidad} territorios de los que salga una ruta marítima`
+    case 'presencia': return `tener al menos ${c.porRegion} ${c.porRegion === 1 ? 'país' : 'países'} en cada uno de los 6 continentes`
+    case 'costa': return `tener ${c.cantidad} países de los que salga una ruta marítima`
   }
 }
 export function textoObjetivo(o: Objetivo): string {
@@ -95,7 +95,15 @@ export function avanceObjetivo(t: Tablero, j: number, o: Objetivo, suponiendo?: 
   })
 }
 export const cumpleObjetivo = (t: Tablero, j: number, o: Objetivo): boolean =>
-  avanceObjetivo(t, j, o).every((a) => a.actual >= a.meta)
+  avanceObjetivo(t, j, o).every(cumplida)
+export const cumplida = (a: Avance): boolean => a.actual >= a.meta
+/** Lo que falta de una condición, en palabras. null si ya está. */
+export function textoFalta({ condicion: c, actual, meta }: Avance): string | null {
+  const n = meta - actual
+  if (n <= 0) return null
+  const cosa = c.tipo === 'rutas' ? (n === 1 ? 'ruta' : 'rutas') : n === 1 ? 'país' : 'países'
+  return `Te ${n === 1 ? 'falta' : 'faltan'} ${n} ${cosa}`
+}
 /** De 0 a 1. */
 export const progreso = (avances: Avance[]): number =>
   avances.reduce((s, a) => s + Math.min(1, a.actual / a.meta), 0) / avances.length

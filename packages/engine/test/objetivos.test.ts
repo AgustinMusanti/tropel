@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  avanceObjetivo, CONFIG, cumpleObjetivo, IDS, IDS_OBJETIVOS, MAPA, objetivo, progreso, region, textoObjetivo, type Condicion, type Objetivo,
+  aplicar, avanceObjetivo, CONFIG, cumplida, cumpleObjetivo, textoFalta, IDS, IDS_OBJETIVOS, MAPA, objetivo, progreso, region, textoObjetivo, type Condicion, type Objetivo,
 } from '../src/index.ts'
 import { escena, type Puesta } from './ayuda.ts'
 
@@ -18,7 +18,8 @@ describe('objetivos', () => {
         expect(cumpleObjetivo(lleno, 0, objetivo(id, n)), id).toBe(true)
         expect(cumpleObjetivo(lleno, 1, objetivo(id, n)), id).toBe(false)
         // Si pidiera tantos territorios como el dominio, el objetivo no serviría para nada.
-        for (const c of objetivo(id, n).condiciones) if (c.tipo === 'territorios') expect(c.cantidad, `${id} ${n}`).toBeLessThan(CONFIG.dominio[n]!)
+        for (const c of objetivo(id, n).condiciones) if (c.tipo === 'territorios') expect(CONFIG.dominio[n]! - c.cantidad, `${id} ${n}`).toBeGreaterThanOrEqual(4)
+        expect(objetivo(id, n).condiciones.length, id).toBeLessThanOrEqual(2)
       }
     }
     expect(() => objetivo('nada', 2)).toThrow()
@@ -44,6 +45,35 @@ describe('objetivos', () => {
     expect(progreso(avanceObjetivo(e, 0, o, 'nigeria'))).toBe(1)
   })
   it('escribe el singular cuando corresponde', () => {
-    expect(textoObjetivo(suelto({ tipo: 'presencia', porRegion: 1 }))).toContain('1 territorio en')
+    expect(textoObjetivo(suelto({ tipo: 'presencia', porRegion: 1 }))).toContain('1 país en')
+  })
+})
+
+/** Suelta países, de a uno y empezando por `antes`, mientras el resto siga alcanzando. */
+function loJusto(alcanza: (ids: string[]) => boolean, antes: (id: string) => number = () => 0): string[] {
+  let ids = [...IDS].sort((a, b) => antes(b) - antes(a))
+  for (const id of [...ids]) { const quedan = ids.filter((x) => x !== id); if (alcanza(quedan)) ids = quedan }
+  return ids
+}
+describe.each(IDS_OBJETIVOS)('la partida con %s', (id) => {
+  it.each([2, 3, 4, 5, 6])('termina solo con todo cumplido (%i jugadores)', (n) => {
+    const o = objetivo(id, n), k = o.condiciones.length
+    const avance = (ids: readonly string[]) => avanceObjetivo(escena(todos(ids, 9), n), 0, o)
+    const cerrar = (ids: readonly string[]) => {
+      const e = escena({ ...todos(ids, 9), [IDS.find((x) => !ids.includes(x))!]: [1, 1] }, n)
+      e.jugadores[0]!.objetivo = id
+      return aplicar(e, { tipo: 'terminar_turno', jugador: 0 }).estado
+    }
+    const justo = loJusto((ids) => avance(ids).every(cumplida))
+    expect(cerrar(justo).resultado).toEqual({ ganador: 0, motivo: 'objetivo' })
+    for (let falta = 0; falta < k; falta++) {
+      // Todo lo demás cumplido y esta no: es lo que en pantalla se leía como ganado.
+      const suma = (x: string): number => avance([x])[falta]!.actual
+      const ids = k === 1 ? justo.slice(1) : loJusto((q) => avance(q).every((a, i) => i === falta || cumplida(a)), suma)
+      const como = avance(ids)
+      expect(como.map(cumplida), String(falta)).toEqual(como.map((_, i) => i !== falta))
+      expect(textoFalta(como[falta]!)).toMatch(/^Te faltan? \d+ (país|países|ruta|rutas)$/)
+      expect(cerrar(ids).resultado).toBeNull()
+    }
   })
 })

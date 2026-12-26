@@ -43,22 +43,23 @@ export const CONFIG = {
   dominio: { 2: 30, 3: 24, 4: 22, 5: 20, 6: 19 } as Record<number, number>,
   rondasPartidaCorta: 10,
 
-  /** Metas de los objetivos secretos para [2, 3, 4, 5, 6] jugadores. Qué pide cada uno está en objetivos.ts. */
+  /** Metas de los objetivos secretos para [2, 3, 4, 5, 6] jugadores. Qué pide cada uno está en objetivos.ts.
+   * Las cantidades de países quedan siempre 4 o más por debajo de Dominio: si no, el objetivo no serviría para nada. */
   objetivos: {
-    ruta_de_la_seda: [28, 20, 17, 14, 12],
-    gira_europea: [28, 18, 16, 14, 13],
-    vuelta_al_pacifico: [27, 20, 16, 11, 10],
-    tango_y_safari: [29, 23, 21, 18, 16],
-    alaska_a_ushuaia: [29, 23, 21, 18, 16],
-    orillas_del_atlantico: [28, 18, 16, 14, 13],
+    ruta_de_la_seda: [25, 18, 17, 15, 13],
+    gira_europea: [26, 19, 17, 15, 14],
+    vuelta_al_pacifico: [26, 20, 18, 16, 15],
+    tango_y_safari: [26, 19, 17, 14, 13],
+    alaska_a_ushuaia: [26, 19, 17, 14, 14],
+    orillas_del_atlantico: [25, 18, 16, 16, 15],
     orillas_del_atlantico_entre: [10, 9, 8, 7, 7],
-    mesa_mediterranea: [28, 20, 18, 15, 15],
-    mesa_mediterranea_entre: [11, 10, 9, 9, 9],
-    capitan_de_puerto: [12, 11, 11, 10, 10],
+    mesa_mediterranea: [26, 20, 18, 15, 15],
+    mesa_mediterranea_entre: [12, 11, 10, 10, 9],
+    capitan_de_puerto: [13, 12, 11, 10, 9],
     pasaporte_por_continente: [2, 2, 1, 1, 1],
-    pasaporte_completo: [27, 16, 14, 11, 9],
-    muelle_propio: [21, 17, 16, 14, 14],
-    nadie_desprevenido: [26, 18, 16, 14, 13],
-    pocos_pero_firmes: [9, 12, 11, 10, 10],
+    pasaporte_completo: [25, 16, 15, 12, 10],
+    muelle_propio: [19, 17, 16, 14, 14],
+    nadie_desprevenido: [25, 17, 16, 14, 13],
+    pocos_pero_firmes: [8, 11, 11, 9, 10],
   },
 }
