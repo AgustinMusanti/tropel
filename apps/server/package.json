@@ -1,0 +1,22 @@
+{
+  "name": "@vendaval/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./protocolo": "./src/protocolo.ts",
+    "./red": "./src/red.ts"
+  },
+  "scripts": {
+    "start": "node src/index.ts",
+    "tipos": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vendaval/engine": "*",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

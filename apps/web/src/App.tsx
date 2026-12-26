@@ -9,6 +9,7 @@ import { relatar } from './relato.ts'
 import { PanelAccion } from './ui/Accion.tsx'
 import { Cartas } from './ui/Cartas.tsx'
 import { Final } from './ui/Final.tsx'
+import { Ausentes, TeToca } from './ui/EnLinea.tsx'
 import { Franja } from './ui/Franja.tsx'
 import { Inicio } from './ui/Inicio.tsx'
 import { Secretos } from './ui/Mano.tsx'
@@ -28,7 +29,7 @@ export function App({ barra }: { barra?: ReactNode }): ReactNode {
 function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const estado = usarJuego((j) => j.estado), mesa = usarJuego((j) => j.mesa), clima = usarJuego((j) => j.clima), sonido = usarJuego((j) => j.sonido), eventos = usarJuego((j) => j.eventos), marcas = usarJuego((j) => j.marcas)
   const desde = usarJuego((j) => j.desde), hacia = usarJuego((j) => j.hacia), modo = usarJuego((j) => j.modo)
-  const animando = usarJuego((j) => j.animando), presente = usarJuego((j) => j.presente), vieron = usarJuego((j) => j.vieron)
+  const animando = usarJuego((j) => j.animando), enLinea = usarJuego((j) => j.enLinea), presente = usarJuego((j) => j.presente), vieron = usarJuego((j) => j.vieron)
   const [ventana, setVentana] = useState<'opciones' | 'cartas' | null>(null)
   const [propuesta, setPropuesta] = useState<number[]>([])
   const vista = useMemo(() => vistaDe(estado, mesa, presente, clima), [estado, mesa, presente, clima])
@@ -45,7 +46,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const casa = CASAS[vista.jugadores[mira ?? turnoDe(vista)]!.casa]
   const pasar = !barra && !animando && faltaPasar(estado, presente), fin = !barra && !animando && estado.fase === 'fin'
   return (
-    <main className={`mesa ${barra ? 'es-demo' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
+    <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
       <h1 className="solo-lector">Vendaval</h1>
       <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} />
       <Franja vista={vista} registro={contado} alAbrirOpciones={() => setVentana('opciones')} />
@@ -53,7 +54,8 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
         {!pasar && !fin && mira === null && <Secretos vista={vista} alUsarCartas={() => { setPropuesta([]); setVentana('cartas') }} />}
         {!pasar && !fin && mira === null && <PanelAccion vista={vista} desde={desde} hacia={hacia} modo={modo} alCanjear={(trio) => { setPropuesta(trio); setVentana('cartas') }} />}
       </div>}
-      {mira !== null && (presente === mira ? <Objetivo estado={estado} quien={mira} /> : <Traspaso vista={vista} quien={mira} novedades={[]} />)}
+      {enLinea && <><TeToca vista={vista} /><Ausentes /></>}
+      {mira !== null && 'azar' in estado && (presente === mira ? <Objetivo estado={estado} quien={mira} /> : <Traspaso vista={vista} quien={mira} novedades={[]} />)}
       {pasar && <Traspaso vista={vista} quien={turnoDe(vista)} novedades={eventos.slice(marcas[turnoDe(vista)] ?? 0)} />}
       {fin && <Final vista={vista} />}
       {ventana === 'opciones' && <Opciones alCerrar={() => setVentana(null)} />}

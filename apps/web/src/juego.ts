@@ -1,12 +1,14 @@
 /**
  * La partida en pantalla. `estado` es la verdad del motor; `mesa` es lo que se está mostrando,
  * que durante una animación va un paso atrás.
+ * En línea, `estado` es la vista que mandó el servidor: no tiene nada ajeno, y las jugadas las resuelve él.
  */
 import {
-  aplicar, cadenaPropia, crearPartida, decidir, elegibles, IDS, jugadorActivo, mejorCanje, motivoNoAtacar, motivoNoReagrupar, motivoNoSabotear,
-  nombre, objetivosDeAtaque, territoriosDe, vistaPara, AccionInvalida,
+  aplicar, cadenaPropia, crearPartida, decidir, elegibles, IDS, mejorCanje, motivoNoAtacar, motivoNoReagrupar, motivoNoSabotear,
+  nombre, objetivosDeAtaque, territoriosDe, turnoDe, vistaPara, AccionInvalida,
   type Accion, type Estado, type Evento, type Tablero, type Tactica, type Vista,
 } from '@vendaval/engine'
+import type { PasoVisto } from '@vendaval/server/protocolo'
 import { create } from 'zustand'
 import type { Escenario, Tirada, Velocidad } from './animacion/escenario.ts'
 import { mostrar, type Mesa } from './animacion/mostrar.ts'
@@ -19,7 +21,11 @@ export type Clima = Pick<Estado, 'viento' | 'pronostico' | 'ronda'>
 const climaDe = ({ viento, pronostico, ronda }: Clima): Clima => ({ viento, pronostico, ronda })
 interface Juego {
   pantalla: 'inicio' | 'partida'
-  estado: Estado
+  /** Se juega por sala: este dispositivo es de una sola persona. */
+  enLinea: boolean
+  /** Se mandó una jugada y todavía no contestó el servidor. */
+  enviando: boolean
+  estado: Estado | Vista
   mesa: Mesa
   /** El viento que se está mostrando: cambia cuando pasa la ráfaga. */
   clima: Clima
@@ -48,11 +54,13 @@ const vacia = crearPartida({ semilla: 1, jugadores: [{ nombre: '', casa: 'brasa'
 const LIMPIO = { desde: null, hacia: null, modo: null, aviso: null } as const
 
 export const usarJuego = create<Juego>()(() => ({
-  pantalla: 'inicio', estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, vieron: [], ...LIMPIO, tirada: null, animando: false, duracion: 0,
+  pantalla: 'inicio', enLinea: false, enviando: false, estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, vieron: [], ...LIMPIO, tirada: null, animando: false, duracion: 0,
   velocidad: guardada === 'rapida' || guardada === 'instantanea' ? guardada : 'normal',
   sonido: haySonido(),
 }))
 const { setState: poner, getState: leer } = usarJuego
+/** El estado completo. Existe solo cuando se juega en este dispositivo. */
+const local = (): Estado => leer().estado as Estado
 
 let escenario: Escenario | null = null
 /** Las páginas de prueba no guardan nada. */
@@ -64,30 +72,30 @@ export const saltear = (): void => { salteoEn = performance.now(); escenario?.sa
 export const apurar = (): void => { if (performance.now() - salteoEn > 350) { salteoEn = performance.now(); escenario?.apurar() } }
 export const mostrarTirada = (tirada: Tirada): void => poner({ tirada })
 /** Una carta levantada se da vuelta en pantalla solo si quien juega es la única persona del dispositivo. */
-export const seVeLaCarta = (jugador: number): boolean => { const { estado } = leer(); return esHumano(estado, jugador) && !comparten(estado) }
+export const seVeLaCarta = (jugador: number): boolean => { const { estado, enLinea, presente } = leer(); return enLinea ? jugador === presente : esHumano(estado, jugador) && !comparten(estado) }
 export const aplicarAMesa = (ev: Evento): void => poner((j) => ({ mesa: mostrar(j.mesa, ev), ...(ev.tipo === 'viento_cambio' && { clima: climaDe(ev) }) }))
 export const bajaEnMesa = (id: string): void => poner((j) => ({ mesa: { ...j.mesa, [id]: { ...j.mesa[id]!, tropas: j.mesa[id]!.tropas - 1 } } }))
 
 // ---------- Quién juega y quién mira ----------
 
-/** A quién le toca. En la ubicación inicial, en un mismo dispositivo, se va por turnos. */
-export const turnoDe = (t: Tablero): number => (t.fase === 'ubicacion' ? t.orden.find((id) => !t.jugadores[id]!.listo) ?? t.orden[0]! : jugadorActivo(t))
+export { turnoDe }
 const esHumano = (t: Tablero, j: number): boolean => t.jugadores[j]!.control === 'humano'
-export const comparten = (t: Tablero): boolean => t.jugadores.filter((j) => j.control === 'humano').length > 1
+export const comparten = (t: Tablero): boolean => !leer().enLinea && t.jugadores.filter((j) => j.control === 'humano').length > 1
 /** Hay que pasarle el dispositivo a otra persona antes de seguir. */
-export const faltaPasar = (e: Estado, presente: number | null): boolean => e.fase !== 'eleccion' && e.fase !== 'fin' && esHumano(e, turnoDe(e)) && presente !== turnoDe(e)
+export const faltaPasar = (e: Tablero, presente: number | null): boolean => !leer().enLinea && e.fase !== 'eleccion' && e.fase !== 'fin' && esHumano(e, turnoDe(e)) && presente !== turnoDe(e)
 
 /** Antes de repartir, cada persona mira su objetivo. A quién le falta; null si ya está. */
-export const leFaltaMirar = (e: Estado, vieron: readonly number[]): number | null =>
-  e.fase === 'eleccion' ? e.orden.find((id) => esHumano(e, id) && !vieron.includes(id)) ?? null : null
+export const leFaltaMirar = (e: Tablero, vieron: readonly number[]): number | null =>
+  !leer().enLinea && e.fase === 'eleccion' ? e.orden.find((id) => esHumano(e, id) && !vieron.includes(id)) ?? null : null
 /** El reparto es público y va sin traspasos: el dispositivo es de quien elige. */
-export function quienMira(e: Estado, presente: number | null): number | null {
+export function quienMira(e: Tablero, presente: number | null): number | null {
   if (e.fase !== 'eleccion' || !comparten(e)) return presente
   return esHumano(e, turnoDe(e)) ? turnoDe(e) : null
 }
 
 /** Lo que puede ver quien tiene el dispositivo. Si se comparte, los secretos existen solo durante el turno propio. */
-export function vistaDe(estado: Estado, mesa: Mesa, presente: number | null, clima: Clima): Vista {
+export function vistaDe(estado: Estado | Vista, mesa: Mesa, presente: number | null, clima: Clima): Vista {
+  if ('yo' in estado) return { ...estado, ...clima, territorios: mesa }
   presente = quienMira(estado, presente)
   const ajeno = presente !== turnoDe(estado) && comparten(estado)
   return { ...vistaPara(estado, ajeno ? null : presente), ...clima, territorios: mesa }
@@ -97,7 +105,7 @@ export function vistaDe(estado: Estado, mesa: Mesa, presente: number | null, cli
 
 function abrir(estado: Estado, eventos: Evento[], marcas: number[], vieron: number[] = []): void {
   const humanos = estado.jugadores.filter((j) => j.control === 'humano')
-  poner({ pantalla: 'partida', estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas, vieron, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, tirada: null, animando: false })
+  poner({ pantalla: 'partida', enLinea: false, enviando: false, estado, mesa: estado.territorios, clima: climaDe(estado), eventos, marcas, vieron, presente: humanos.length === 1 ? humanos[0]!.id : null, ...LIMPIO, tirada: null, animando: false })
   guardar()
   seguir()
 }
@@ -113,17 +121,19 @@ export function continuar(): void {
   if (g) abrir(g.estado, g.eventos, g.marcas, g.vieron)
 }
 export function revancha(): void {
+  if (leer().enLinea) return remoto?.revancha()
   const { jugadores, opciones } = leer().estado
   empezar({ jugadores: jugadores.map(({ nombre: n, casa, control }) => ({ nombre: n, casa, control })), opciones })
 }
 export function irAlInicio(): void {
   vuelta++
   if (leer().animando) saltear()
-  poner({ pantalla: 'inicio', ...LIMPIO })
+  if (leer().enLinea) { cola = []; remoto?.salir() }
+  poner({ pantalla: 'inicio', enLinea: false, enviando: false, animando: false, ...LIMPIO })
 }
 export function tomarDispositivo(): void {
   despertarSonido()
-  const { estado, vieron } = leer()
+  const { vieron } = leer(), estado = local()
   poner({ presente: leFaltaMirar(estado, vieron) ?? turnoDe(estado), ...LIMPIO })
 }
 /** Ya vio su objetivo: le toca a la próxima persona, o arranca el reparto. */
@@ -141,7 +151,7 @@ export function ponerEscena(estado: Estado, desde: string | null, hacia: string 
 let avisado = false
 function guardar(): void {
   if (ensayo) return
-  const { estado, eventos, marcas, vieron } = leer()
+  const { eventos, marcas, vieron } = leer(), estado = local()
   if (estado.fase === 'fin') return borrarPartida()
   if (!guardarPartida({ v: 1, estado, eventos, marcas, vieron }) && !avisado) {
     avisado = true
@@ -156,15 +166,69 @@ export function avisar(texto: string): void {
   reloj = window.setTimeout(() => poner({ aviso: null }), 2600)
 }
 
+// ---------- En línea ----------
+
+/** Lo que `sala.ts` sabe hacer con el servidor. */
+export interface Remoto { jugar: (a: Accion) => boolean; salir: () => void; revancha: () => void }
+let remoto: Remoto | null = null
+export const conectarRemoto = (r: Remoto): void => { remoto = r }
+/** La mesa entera (`foto`) o una jugada para animar. */
+type Llegada = { foto: true; vista: Vista; eventos: Evento[] } | ({ foto: false } & PasoVisto)
+let cola: Llegada[] = []
+let mostrando = false
+
+export function recibirFoto(vista: Vista, eventos: Evento[]): void {
+  // Lo que faltaba ver ya está en la foto.
+  cola = [{ foto: true, vista, eventos }]
+  if (leer().animando) saltear()
+  void vaciarCola()
+}
+export function recibirPaso(p: PasoVisto): void {
+  if (!leer().enLinea && !cola.length) return
+  cola.push({ foto: false, ...p })
+  // Con la pantalla apagada no hay nada que animar: al volver, ya está al día.
+  if (document.hidden && leer().animando) saltear()
+  void vaciarCola()
+}
+export const noSalio = (): void => poner({ enviando: false })
+/** El servidor no espera a nadie: acá se muestran las jugadas en orden, y más rápido si se juntaron varias. */
+async function vaciarCola(): Promise<void> {
+  if (mostrando) return
+  mostrando = true
+  try {
+    for (let x = cola.shift(); x; x = cola.shift()) {
+      if (x.foto) { vuelta++; ponerFoto(x.vista, x.eventos); continue }
+      const { estado } = leer(), { vista, eventos, accion } = x
+      poner((j) => ({ estado: vista, animando: true, enviando: false, aviso: null, modo: null, tirada: accion && esHumano(estado, accion.jugador) ? null : j.tirada, eventos: [...j.eventos, ...eventos].slice(-MEMORIA) }))
+      const suya = accion ? ritmo(estado, accion, eventos) : 'instantanea', dados = eventos.some((ev) => ev.tipo === 'dados_tirados')
+      const atraso = cola.length
+      await animar(vista, eventos, accion, document.hidden || atraso >= (dados ? 6 : 4) ? 'instantanea' : atraso >= 2 && suya === 'normal' ? 'rapida' : suya, vuelta)
+    }
+  } finally { mostrando = false }
+}
+function ponerFoto(vista: Vista, eventos: Evento[]): void {
+  const { desde, hacia, estado, enLinea } = leer()
+  // Si nada cambió mientras no había conexión, queda elegido lo que estaba.
+  const igual = enLinea && JSON.stringify(estado) === JSON.stringify(vista)
+  poner({ pantalla: 'partida', enLinea: true, enviando: false, estado: vista, mesa: vista.territorios, clima: climaDe(vista), eventos, marcas: [], vieron: [], presente: vista.yo, ...LIMPIO, ...(igual ? { desde, hacia } : { tirada: null }), animando: false })
+}
+
 // ---------- Jugar ----------
 
 /** Con esto sobra para el registro y para el "mientras tanto". */
 const MEMORIA = 400
 
 export async function jugar(accion: Accion): Promise<void> {
-  const { estado, animando } = leer()
-  if (animando) return
+  const { animando, enLinea, enviando } = leer()
+  if (animando || enviando) return
   despertarSonido()
+  if (enLinea) {
+    // El servidor contesta con el paso ya resuelto, igual para todos.
+    if (remoto?.jugar(accion)) poner({ enviando: true, aviso: null })
+    else avisar('Sin conexión: tu jugada no salió.')
+    return
+  }
+  const estado = local()
   let paso
   try {
     paso = aplicar(estado, accion)
@@ -181,19 +245,23 @@ export async function jugar(accion: Accion): Promise<void> {
   })
   // Se guarda antes de animar: cerrar la página en medio de un combate no vuelve a tirar los dados.
   guardar()
-  const t0 = performance.now()
-  try {
-    await escenario?.reproducir(paso.eventos, ritmo(estado, accion, paso.eventos))
-  } finally {
-    // Pase lo que pase con la animación, la mesa termina igual que el motor. Salvo que ya se haya abierto otra partida.
-    if (leer().estado === paso.estado) poner({ animando: false, mesa: paso.estado.territorios, clima: climaDe(paso.estado), duracion: Math.round(performance.now() - t0), ...seleccion(paso.estado, accion) })
-    else if (mia === vuelta) poner({ animando: false })
-  }
+  await animar(paso.estado, paso.eventos, accion, ritmo(estado, accion, paso.eventos), mia)
   if (mia === vuelta) seguir()
 }
 
+async function animar(queda: Estado | Vista, eventos: readonly Evento[], accion: Pick<Accion, 'tipo' | 'jugador'> | null, velocidad: Velocidad, mia: number): Promise<void> {
+  const t0 = performance.now()
+  try {
+    await escenario?.reproducir(eventos, velocidad)
+  } finally {
+    // Pase lo que pase con la animación, la mesa termina igual que el motor. Salvo que ya se haya abierto otra partida.
+    if (leer().estado === queda) poner({ animando: cola.length > 0, mesa: queda.territorios, clima: climaDe(queda), duracion: Math.round(performance.now() - t0), ...(accion ? seleccion(queda, accion) : {}) })
+    else if (mia === vuelta) poner({ animando: false })
+  }
+}
+
 /** Lo que hace un bot pasa rápido, salvo los dados: esos se leen siempre igual. */
-function ritmo(e: Estado, a: Accion, eventos: readonly Evento[]): Velocidad {
+function ritmo(e: Tablero, a: Pick<Accion, 'jugador'>, eventos: readonly Evento[]): Velocidad {
   const { velocidad } = leer()
   if (velocidad === 'instantanea' || esHumano(e, a.jugador)) return velocidad
   if (e.fase === 'ubicacion') return 'instantanea'
@@ -208,21 +276,21 @@ const PAUSA: Record<Velocidad, number> = { normal: 260, rapida: 110, instantanea
 const PAUSA_REPARTO: Record<Velocidad, number> = { normal: 700, rapida: 350, instantanea: 0 }
 /** Si le toca a un bot, juega solo. */
 function seguir(): void {
-  const { estado, velocidad, pantalla, vieron } = leer(), quien = turnoDe(estado)
+  const { velocidad, pantalla, vieron, enLinea } = leer(), estado = local(), quien = turnoDe(estado)
   const control = estado.jugadores[quien]!.control
   const mia = ++vuelta
-  if (pantalla !== 'partida' || estado.fase === 'fin' || control === 'humano' || leFaltaMirar(estado, vieron) !== null) return
+  if (enLinea || pantalla !== 'partida' || estado.fase === 'fin' || control === 'humano' || leFaltaMirar(estado, vieron) !== null) return
   // El bot decide con lo mismo que vería una persona en su lugar.
   const accion = decidir(vistaPara(estado, quien), quien, control, Math.random)
   setTimeout(() => { if (mia === vuelta) void jugar(accion) }, accion.tipo === 'atacar' ? PAUSA[velocidad] : accion.tipo === 'elegir_pais' ? PAUSA_REPARTO[velocidad] : 0)
 }
 
 /** Qué queda elegido después de cada jugada: seguir atacando no tiene que costar toques de más. */
-function seleccion(e: Estado, a: Accion): Pick<Juego, 'desde' | 'hacia'> {
-  const { desde, hacia } = leer()
+function seleccion(e: Tablero, a: Pick<Accion, 'tipo' | 'jugador'>): Pick<Juego, 'desde' | 'hacia'> {
+  const { desde, hacia, enLinea, presente } = leer()
   const p = e.turno.pendiente
   const yo = turnoDe(e), nada = { desde: null, hacia: null }
-  if (!esHumano(e, yo) || a.jugador !== yo) return nada
+  if (!esHumano(e, yo) || a.jugador !== yo || (enLinea && yo !== presente)) return nada
   if (p) return { desde: p.desde, hacia: p.hacia }
   const puede = (id: string): boolean => objetivosDeAtaque(e, yo, id).length > 0
   if (a.tipo === 'atacar' || a.tipo === 'relanzar' || (a.tipo === 'jugar_tactica' && e.fase === 'ataque')) {
@@ -236,8 +304,9 @@ function seleccion(e: Estado, a: Accion): Pick<Juego, 'desde' | 'hacia'> {
 /** Territorios que se pueden tocar como próximo paso. */
 export function posibles(v: Vista, desde: string | null, modo: Modo | null): string[] {
   const yo = turnoDe(v)
-  if (v.fase === 'eleccion') return elegibles(v, yo)
+  if (v.fase === 'eleccion' && !leer().enLinea) return elegibles(v, yo)
   if (v.yo !== yo) return []
+  if (v.fase === 'eleccion') return elegibles(v, yo)
   if (modo) return modo.tipo === 'tactica' && modo.tactica === 'sabotaje' ? IDS.filter((id) => motivoNoSabotear(v, yo, id) === null) : territoriosDe(v, yo)
   if (!desde || v.turno.pendiente) return []
   if (v.fase === 'ataque') return objetivosDeAtaque(v, yo, desde)

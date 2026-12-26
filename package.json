@@ -10,6 +10,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev": "node dev.ts",
+    "build": "npm run build -w @vendaval/web",
+    "start": "npm run start -w @vendaval/server",
     "mapa": "npm run mapa -w @vendaval/engine",
     "test": "npm run test --workspaces --if-present",
     "cobertura": "npm run cobertura -w @vendaval/engine",

@@ -1,12 +1,14 @@
 import { avanceObjetivo, cuantosTiene, objetivo, puntosDe, type Vista } from '@vendaval/engine'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { CASAS, Emblema } from '../casas.tsx'
-import { irAlInicio, revancha } from '../juego.ts'
+import { irAlInicio, revancha, usarJuego } from '../juego.ts'
+import { usarSala } from '../sala.ts'
 
 /** Con el foco puesto pero sin correr la hoja: arriba dice quién ganó. */
 const enfocar = (el: HTMLElement | null): void => el?.focus({ preventScroll: true })
 
 export function Final({ vista: v }: { vista: Vista }): ReactNode {
+  const enLinea = usarJuego((j) => j.enLinea), sala = usarSala((x) => x.sala)
   const r = v.resultado!, g = v.jugadores[r.ganador]!, c = CASAS[g.casa]
   const motivo = {
     objetivo: `Cumplió su objetivo secreto: ${objetivo(g.objetivo!, v.jugadores.length).titulo}.`,
@@ -45,7 +47,8 @@ export function Final({ vista: v }: { vista: Vista }): ReactNode {
             })}
           </tbody>
         </table>
-        <div className="botones"><button type="button" className="boton principal" ref={enfocar} onClick={revancha}>Revancha</button><button type="button" className="boton" onClick={irAlInicio}>Volver al inicio</button></div>
+        {enLinea && sala && sala.yo !== 0 && <p className="aclaracion">La revancha la empieza {sala.lugares[0]!.nombre}.</p>}
+        <div className="botones">{(!enLinea || sala?.yo === 0) && <button type="button" className="boton principal" ref={enfocar} onClick={revancha}>Revancha</button>}<button type="button" className="boton" onClick={irAlInicio}>Volver al inicio</button></div>
       </section>
     </div>
   )

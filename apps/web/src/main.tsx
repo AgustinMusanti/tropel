@@ -23,5 +23,10 @@ if (ruta === '/demo-combate') {
   const [{ escenaDeMuestra }, { ponerEscena }] = await Promise.all([import('./demo.ts'), import('./juego.ts')])
   const e = escenaDeMuestra()
   ponerEscena(e.estado, e.desde, e.hacia, e.eventos)
+} else {
+  const { arrancar } = await import('./sala.ts')
+  arrancar()
 }
+// Las partidas de prueba miran el estado de cada pantalla; en la versión normal esto no existe.
+if (import.meta.env.MODE === 'prueba') Object.assign(window, { vendaval: await import('./juego.ts') })
 createRoot(document.getElementById('app')!).render(<StrictMode><App barra={barra} /></StrictMode>)

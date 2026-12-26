@@ -1,0 +1,244 @@
+import { decidir, IDS_OBJETIVOS, turnoDe, type Carta, type Estado, type Evento, type Vista } from '@vendaval/engine'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { WebSocket } from 'ws'
+import type { AlDispositivo, AlServidor, SalaVista } from '../src/protocolo.ts'
+import { direcciones, ipDeLaRed } from '../src/red.ts'
+import { levantar, type Servidor } from '../src/servidor.ts'
+
+let datos: string, servidor: Servidor
+// Los tests juegan mucho más rápido que una persona.
+const prender = async (puerto = 0, tope = 5000): Promise<void> => { servidor = await levantar({ puerto, host: '127.0.0.1', datos, web: null, puertoWeb: 5173, ritmo: 0, gracia: 40, tope }) }
+beforeEach(async () => { datos = mkdtempSync(join(tmpdir(), 'vendaval-')); await prender() })
+afterEach(async () => { await servidor.cerrar(); rmSync(datos, { recursive: true, force: true }) })
+
+/** Un dispositivo de prueba: guarda cada byte que le llega. */
+class Aparato {
+  crudos: string[] = []
+  sala: SalaVista | null = null
+  vista: Vista | null = null
+  n = -1
+  llave = ''
+  errores: { texto: string; afuera: boolean }[] = []
+  alRecibir: ((m: AlDispositivo, crudo: string) => void) | null = null
+  private ws: WebSocket | null = null
+  async abrir(primero: AlServidor): Promise<this> {
+    this.ws = new WebSocket(`ws://127.0.0.1:${servidor.puerto}/ws`)
+    this.ws.on('message', (x) => {
+      const crudo = String(x), m = JSON.parse(crudo) as AlDispositivo
+      this.crudos.push(crudo)
+      if (m.t === 'sala') this.sala = m.sala
+      if (m.t === 'adentro') this.llave = m.llave
+      if (m.t === 'foto' || m.t === 'paso') { this.vista = m.vista; this.n = m.n }
+      if (m.t === 'error') this.errores.push(m)
+      this.alRecibir?.(m, crudo)
+    })
+    this.ws.on('error', () => undefined)
+    await new Promise((ok) => this.ws!.once('open', ok))
+    this.mandar(primero)
+    return this
+  }
+  mandar(m: AlServidor | Record<string, unknown>): void { this.ws!.send(JSON.stringify(m)) }
+  cortar(): void { this.ws!.terminate() }
+}
+const hasta = async (f: () => unknown, que = 'algo que no llegó'): Promise<void> => {
+  for (let i = 0; i < 1000; i++) { if (f()) return; await new Promise((ok) => setTimeout(ok, 5)) }
+  throw new Error(`Se venció esperando ${que}`)
+}
+async function armar(nombres: string[], bots = 0, opciones: Record<string, boolean> = {}): Promise<Aparato[]> {
+  const casas = ['brasa', 'petrel', 'anzuelo', 'junco'] as const, uno = await new Aparato().abrir({ t: 'crear', nombre: nombres[0]!, casa: 'brasa' })
+  await hasta(() => uno.sala)
+  const todos = [uno]
+  for (const [i, nombre] of nombres.slice(1).entries()) { const a = await new Aparato().abrir({ t: 'entrar', codigo: uno.sala!.codigo, nombre, casa: casas[i + 1]! }); await hasta(() => a.sala?.yo === i + 1); todos.push(a) }
+  for (let i = 0; i < bots; i++) uno.mandar({ t: 'sumar_bot', nivel: 'picante' })
+  uno.mandar({ t: 'opciones', opciones })
+  await hasta(() => uno.sala!.lugares.length === nombres.length + bots)
+  uno.mandar({ t: 'empezar' })
+  await hasta(() => todos.every((a) => a.vista), 'el comienzo')
+  return todos
+}
+const codigo = (a: Aparato): string => a.sala!.codigo
+const real = (a: Aparato): Estado => servidor.salas.estadoDe(codigo(a))!
+/** Juega solo por quienes les toque, con lo que ve cada uno en su pantalla. */
+async function avanzar(todos: Aparato[], basta: () => boolean): Promise<void> {
+  for (let i = 0; i < 6000 && !basta(); i++) {
+    const v = todos[0]!.vista!, yo = turnoDe(v), n = todos[0]!.n
+    if (v.fase === 'fin') return
+    if (yo < todos.length && v.jugadores[yo]!.control === 'humano') {
+      const a = todos[yo]!
+      await hasta(() => a.n >= n)
+      if (a.n !== n) continue
+      a.mandar({ t: 'jugar', n, accion: decidir(a.vista!, yo, 'picante', Math.random) })
+    }
+    await hasta(() => todos[0]!.n > n, `el paso ${n + 1}`)
+  }
+}
+
+/** Todas las cartas que aparecen en un mensaje, estén donde estén. */
+function cartasEn(x: unknown, res: Carta[] = []): Carta[] {
+  if (x && typeof x === 'object') { if ('simbolo' in x && 'pais' in x) res.push(x as Carta); else for (const v of Object.values(x)) cartasEn(v, res) }
+  return res
+}
+/** Revisa lo que de verdad viajó: nada que ese dispositivo no pueda ver. */
+function vigilar(todos: Aparato[]): { revisados: () => number } {
+  let revisados = 0
+  todos.forEach((a, yo) => {
+    a.alRecibir = (m, crudo) => {
+      revisados++
+      for (const clave of ['azar', 'semilla', 'mazo', 'descarte']) expect(crudo, clave).not.toContain(`"${clave}"`)
+      for (const [i, otro] of todos.entries()) if (i !== yo && otro.llave) expect(crudo).not.toContain(otro.llave)
+      if (m.t !== 'paso' && m.t !== 'foto') return
+      if (m.vista.fase === 'fin') return
+      const mio = m.vista.jugadores[yo]!
+      for (const o of IDS_OBJETIVOS) if (o !== mio.objetivo) expect(crudo).not.toContain(`"${o}"`)
+      for (const j of m.vista.jugadores) if (j.id !== yo) { expect(j.mano).toBeNull(); expect(j.objetivo).toBeNull() }
+      // Lo que se muestra sobre la mesa lo ve todo el mundo; el resto, solo su dueño.
+      const privados = m.eventos.filter((ev: Evento) => ev.tipo !== 'canje_realizado' && ev.tipo !== 'bono_pais_usado')
+      for (const ev of privados) if (cartasEn(ev).length) expect((ev as { jugador: number }).jugador).toBe(yo)
+      const permitidas = new Set([...mio.mano!, ...(m.vista.turno.espia?.mano ?? [])].map((c) => c.id))
+      for (const c of cartasEn(m.vista)) expect(permitidas.has(c.id), `una carta ajena en la vista de ${yo}`).toBe(true)
+      if (m.vista.turno.espia) expect(turnoDe(m.vista)).toBe(yo)
+    }
+  })
+  return { revisados: () => revisados }
+}
+
+describe('salas', () => {
+  it('se arma una sala, se entra con el código y se ven los lugares', async () => {
+    const a = await new Aparato().abrir({ t: 'crear', nombre: '  Agus  ', casa: 'brasa' })
+    await hasta(() => a.sala)
+    expect(codigo(a)).toMatch(/^[A-Z]{4}$/)
+    expect(a.sala!.direccion).toBe(`http://${await ipDeLaRed()}:5173`)
+    if (direcciones().length) expect(a.sala!.direccion).not.toMatch(/localhost|127\.0/)
+    const b = await new Aparato().abrir({ t: 'mirar', codigo: codigo(a).toLowerCase() })
+    await hasta(() => b.sala)
+    expect(b.sala!.yo).toBeNull()
+    b.mandar({ t: 'entrar', codigo: codigo(a), nombre: 'Valen', casa: 'brasa' })
+    b.mandar({ t: 'entrar', codigo: codigo(a), nombre: 'agus', casa: 'petrel' })
+    await hasta(() => b.errores.length === 2)
+    expect(b.errores.map((e) => e.texto)).toEqual(['Ese color ya lo tiene Agus.', 'Ya hay alguien con ese nombre.'])
+    b.mandar({ t: 'entrar', codigo: codigo(a), nombre: 'Valen', casa: 'petrel' })
+    await hasta(() => a.sala!.lugares.length === 2)
+    expect(a.sala!.lugares.map((l) => l.nombre)).toEqual(['Agus', 'Valen'])
+    // Solo decide quien la creó.
+    b.mandar({ t: 'empezar' })
+    await hasta(() => b.errores.length === 3)
+    a.mandar({ t: 'sacar', lugar: 1 })
+    await hasta(() => b.errores.length === 4)
+    expect(b.errores[3]!.afuera).toBe(true)
+    const c = await new Aparato().abrir({ t: 'mirar', codigo: 'NADA' })
+    await hasta(() => c.errores.length)
+    expect(c.errores[0]!.afuera).toBe(true)
+  })
+  it('no se puede entrar a una partida empezada, ni más de seis', async () => {
+    const [a] = await armar(['Agus', 'Valen'], 1)
+    const x = await new Aparato().abrir({ t: 'entrar', codigo: codigo(a!), nombre: 'Tarde', casa: 'nudo' })
+    await hasta(() => x.errores.length)
+    expect(x.errores[0]!.texto).toBe('Esa partida ya empezó.')
+    const b = await new Aparato().abrir({ t: 'crear', nombre: 'Sola', casa: 'nudo' })
+    for (let i = 0; i < 6; i++) b.mandar({ t: 'sumar_bot', nivel: 'tranquilo' })
+    await hasta(() => b.errores.length)
+    expect(b.sala!.lugares).toHaveLength(6)
+  })
+})
+
+describe('partida', () => {
+  it('nada secreto sale hacia quien no corresponde, en partidas enteras con todo prendido', async () => {
+    for (const opciones of [{ viento: true, tacticas: true, comandante: true, partidaCorta: true }, {}] as Record<string, boolean>[]) {
+      const todos = await armar(['Agus', 'Valen', 'Lola'], 1, opciones), v = vigilar(todos)
+      await avanzar(todos, () => false)
+      expect(todos[0]!.vista!.fase).toBe('fin')
+      expect(todos.flatMap((a) => a.errores)).toEqual([])
+      expect(v.revisados()).toBeGreaterThan(200)
+      // Al final se revela todo.
+      expect(todos[1]!.vista!.jugadores.every((j) => j.objetivo)).toBe(true)
+    }
+  }, 60_000)
+  it('valida cada jugada: ni fuera de turno, ni por otro, ni inventada, ni sobre una mesa vieja', async () => {
+    const todos = await armar(['Agus', 'Valen'])
+    const activo = turnoDe(real(todos[0]!)), yo = todos[activo]!, otro = todos[1 - activo]!, antes = JSON.stringify(real(yo))
+    otro.mandar({ t: 'jugar', n: otro.n, accion: { tipo: 'elegir_pais', jugador: activo, territorio: 'brasil' } })
+    await hasta(() => otro.errores.length === 1)
+    for (const accion of [{ tipo: 'elegir_pais', territorio: '__proto__' }, { tipo: 'elegir_pais' }, { tipo: 'regalar' }, { tipo: 'ubicar', territorio: 'brasil', cantidad: 1e9 }, null]) yo.mandar({ t: 'jugar', n: yo.n, accion })
+    yo.mandar({ t: 'jugar', n: yo.n - 1, accion: { tipo: 'elegir_pais', territorio: 'brasil' } })
+    await hasta(() => yo.errores.length === 6)
+    expect(JSON.stringify(real(yo))).toBe(antes)
+    const n = yo.n
+    yo.mandar({ t: 'jugar', n, accion: { tipo: 'elegir_pais', territorio: 'brasil' } })
+    yo.mandar({ t: 'jugar', n, accion: { tipo: 'elegir_pais', territorio: 'argentina' } })
+    await hasta(() => otro.n === n + 1 && yo.errores.length === 7)
+    expect(real(yo).territorios.brasil!.dueno).toBe(activo)
+    expect(real(yo).territorios.argentina!.dueno).toBe(-1)
+  })
+  it('quien se corta vuelve a su lugar con todo lo suyo', async () => {
+    const todos = await armar(['Agus', 'Valen'])
+    await avanzar(todos, () => todos[0]!.vista!.ronda >= 2)
+    const b = todos[1]!, antes = b.vista
+    b.cortar()
+    await hasta(() => todos[0]!.sala!.lugares[1]!.conectado === false, 'el aviso de desconexión')
+    const vuelto = await new Aparato().abrir({ t: 'volver', codigo: codigo(b), llave: b.llave })
+    await hasta(() => vuelto.vista && todos[0]!.sala!.lugares[1]!.conectado)
+    expect(vuelto.vista).toEqual(antes)
+    const falso = await new Aparato().abrir({ t: 'volver', codigo: codigo(b), llave: 'inventada' })
+    await hasta(() => falso.errores.length)
+    expect(falso.vista).toBeNull()
+  })
+  it('un bot lo reemplaza y al volver recupera el lugar', async () => {
+    const todos = await armar(['Agus', 'Valen'])
+    const [a, b] = todos as [Aparato, Aparato]
+    await avanzar(todos, () => a.vista!.fase === 'refuerzos')
+    b.mandar({ t: 'reemplazar', lugar: 0 })
+    a.mandar({ t: 'reemplazar', lugar: 1 })
+    await hasta(() => a.errores.length && b.errores.length)
+    b.cortar()
+    await hasta(() => !a.sala!.lugares[1]!.conectado)
+    a.mandar({ t: 'reemplazar', lugar: 1 })
+    await hasta(() => a.sala!.lugares[1]!.suplente && a.vista!.jugadores[1]!.control === 'tranquilo')
+    const ronda = a.vista!.ronda
+    await avanzar([a], () => a.vista!.ronda > ronda + 1 || a.vista!.fase === 'fin')
+    if (a.vista!.fase === 'fin') return
+    const vuelto = await new Aparato().abrir({ t: 'volver', codigo: codigo(b), llave: b.llave })
+    await hasta(() => vuelto.vista?.jugadores[1]!.control === 'humano' && !a.sala!.lugares[1]!.suplente)
+    expect(vuelto.vista!.jugadores[1]!.objetivo).toBe(b.vista!.jugadores[1]!.objetivo)
+  }, 20_000)
+  it('si se reinicia el servidor, la partida sigue donde estaba', async () => {
+    const todos = await armar(['Agus', 'Valen'], 1)
+    await avanzar(todos, () => todos[0]!.vista!.fase === 'refuerzos')
+    const quieto = todos[0]!.vista!.jugadores[turnoDe(todos[0]!.vista!)]!.control === 'humano'
+    const { puerto } = servidor
+    await servidor.cerrar()
+    const antes = todos.map((a) => a.vista!)
+    await prender(puerto)
+    const nuevos = await Promise.all(todos.map((a) => new Aparato().abrir({ t: 'volver', codigo: codigo(a), llave: a.llave })))
+    await hasta(() => nuevos.every((a) => a.vista && a.sala))
+    if (quieto) expect(nuevos.map((a) => a.vista)).toEqual(antes)
+    expect(nuevos[0]!.n).toBeGreaterThanOrEqual(todos[0]!.n)
+    const n = nuevos[0]!.n
+    await avanzar(nuevos, () => nuevos[0]!.n > n + 20)
+    expect(nuevos.flatMap((a) => a.errores)).toEqual([])
+  }, 20_000)
+})
+
+it('sirve la web compilada y nada de afuera de su carpeta', async () => {
+  mkdirSync(join(datos, 'web'))
+  writeFileSync(join(datos, 'web', 'index.html'), 'la web')
+  writeFileSync(join(datos, 'secreto.txt'), 'no')
+  const s = await levantar({ puerto: 0, host: '127.0.0.1', datos, web: `${datos}/web`.replaceAll('\\', '/') })
+  try {
+    for (const ruta of ['/', '/?sala=ABCD', '/demo-mesa', '/..%2fsecreto.txt', '/..%5csecreto.txt']) expect(await (await fetch(`http://127.0.0.1:${s.puerto}${ruta}`)).text(), ruta).toBe('la web')
+  } finally { await s.cerrar() }
+})
+
+it('a quien manda mensajes sin parar se le corta', async () => {
+  await servidor.cerrar()
+  await prender(0, 40)
+  const ws = new WebSocket(`ws://127.0.0.1:${servidor.puerto}/ws`)
+  let cerro = false
+  ws.on('close', () => { cerro = true })
+  ws.on('error', () => undefined)
+  await new Promise((ok) => ws.once('open', ok))
+  for (let i = 0; i < 200; i++) ws.send('{"t":"latido"}')
+  await hasta(() => cerro, 'el corte')
+})

@@ -9,7 +9,7 @@ const NOMBRES: Record<keyof TOpciones, string> = { repartoAlAzar: 'reparto al az
 
 export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null)
-  const opciones = usarJuego((j) => j.estado.opciones), velocidad = usarJuego((j) => j.velocidad)
+  const opciones = usarJuego((j) => j.estado.opciones), velocidad = usarJuego((j) => j.velocidad), enLinea = usarJuego((j) => j.enLinea)
   useEffect(() => { ref.current?.showModal() }, [])
   const prendidas = (Object.keys(NOMBRES) as (keyof TOpciones)[]).filter((k) => opciones[k]).map((k) => NOMBRES[k])
   return (
@@ -24,7 +24,7 @@ export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
           <h3>Esta partida</h3>
           <p>{prendidas.length ? `Se juega con ${new Intl.ListFormat('es').format(prendidas)}.` : 'Se juega con las reglas de siempre, sin agregados.'}</p>
           <button type="button" className="boton" onClick={irAlInicio}>Salir al inicio</button>
-          <p className="aclaracion">Queda guardada en este dispositivo y la podés continuar.</p>
+          <p className="aclaracion">{enLinea ? 'Tu lugar te espera: volvés desde el inicio, con este mismo dispositivo.' : 'Queda guardada en este dispositivo y la podés continuar.'}</p>
         </section>
         <footer>
           <h3>Créditos</h3>

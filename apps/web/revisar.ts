@@ -1,7 +1,7 @@
 /** Se ejecuta en la página: busca paneles fuera de pantalla, encimados, con texto cortado o botones chicos. */
 export function revisar(): string[] {
   const fallas: string[] = []
-  const paneles = [...document.querySelectorAll<HTMLElement>('.franja,.jugadores,.panel-viento,.ajustes,.panel-accion,.barra-demo,.lupa,.espiar,.usar')]
+  const paneles = [...document.querySelectorAll<HTMLElement>('.franja,.jugadores,.panel-viento,.ajustes,.panel-accion,.barra-demo,.lupa,.espiar,.usar,.propias,.ausentes .papel')]
     .filter((e) => e.getClientRects().length > 0)
   const cajas = paneles.map((e) => [e.className, e.getBoundingClientRect(), e] as const)
   for (const e of document.querySelectorAll<HTMLElement>('.hoja-inicio,.cartel,.ventana')) {

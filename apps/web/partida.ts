@@ -6,8 +6,9 @@
  * tiene que ser exactamente lo que da el motor.
  */
 import { chromium, type Page } from '@playwright/test'
-import { aplicar, decidir, objetivo, vistaPara, type Accion, type Estado } from '@vendaval/engine'
+import { aplicar, decidir, objetivo, vistaPara, type Estado } from '@vendaval/engine'
 import { deepStrictEqual } from 'node:assert'
+import { manosDe } from './manos.ts'
 import { revisar } from './revisar.ts'
 
 const URL_BASE = process.env.URL_BASE ?? 'http://localhost:5173/'
@@ -35,8 +36,7 @@ async function jugarEntera(c: Caso): Promise<void> {
     if (c.fotos) await p.screenshot({ path: foto(`${c.fotos}-${donde}`) })
   }
   const guardada = async (): Promise<Estado | null> => JSON.parse((await p.evaluate(() => localStorage.getItem('vendaval.partida'))) ?? 'null')?.estado ?? null
-  const boton = (n: string | RegExp) => p.getByRole('button', { name: n, exact: typeof n === 'string' })
-  const pais = (id: string): Promise<void> => p.evaluate((x) => document.getElementById(`ficha-${x}`)!.closest('button')!.click(), id)
+  const { boton, pais } = manosDe(p)
   /** Espera a que sea el momento de una persona: terminó la animación y no hay bots jugando. */
   const listo = async (): Promise<'juega' | 'objetivo' | 'pasar' | 'fin'> => {
     const h = await p.waitForFunction(() => {
@@ -48,65 +48,7 @@ async function jugarEntera(c: Caso): Promise<void> {
     }, undefined, { timeout: 60_000 })
     return (await h.jsonValue())!
   }
-  const cantidad = async (n: number): Promise<void> => {
-    const ver = async (): Promise<number> => Number(await p.locator('.cantidad output').textContent())
-    for (let v = await ver(); v !== n; v = await ver()) await boton(v > n ? 'Una menos' : 'Una más').click()
-  }
-  const comandante = async (va: boolean): Promise<void> => { const q = p.getByLabel('Va el comandante'); if (await q.count()) await q.setChecked(va) }
-  const elegir = async (desde: string, hacia: string): Promise<void> => {
-    if (!(await p.locator(`.ficha.origen #ficha-${desde}`).count())) await pais(desde)
-    await p.waitForSelector(`.ficha.origen #ficha-${desde}`)
-    if (!(await p.locator(`.ficha.destino #ficha-${hacia}`).count())) await pais(hacia)
-    await p.waitForSelector(`.ficha.destino #ficha-${hacia}`)
-  }
-  const carta = async (e: Estado, ids: number[]): Promise<void> => {
-    await boton('Usar cartas').click()
-    const mano = e.jugadores[turnoDe(e)]!.mano
-    for (const id of ids) await p.locator('.cartas .mano').first().locator('button').nth(mano.findIndex((x) => x.id === id)).click()
-  }
-
-  /** Hace la jugada con la interfaz y devuelve las acciones que el motor tendría que haber recibido. */
-  const tocar = async (e: Estado, a: Accion): Promise<Accion[]> => {
-    const j = e.jugadores[a.jugador]!
-    switch (a.tipo) {
-      case 'elegir_pais': await pais(a.territorio); return [a]
-      case 'ubicar':
-        for (let i = 0; i < a.cantidad; i++) { await pais(a.territorio); await p.waitForSelector('[data-animando=false], .cartel') }
-        return Array.from({ length: a.cantidad }, () => ({ ...a, cantidad: 1 }))
-      case 'repartir_por_mi': await boton('Repartir por mí').click(); return [a]
-      case 'confirmar_ubicacion': await boton('Confirmar').click(); return [a]
-      case 'ubicar_comandante': await boton('Mover comandante').click(); await pais(a.territorio); return [a]
-      case 'terminar_refuerzos': await boton('Pasar al ataque').click(); return [a]
-      case 'atacar': {
-        await elegir(a.desde, a.hacia)
-        await boton(a.modo === 'asalto' ? 'Un asalto' : 'A fondo').click()
-        return [a.modo === 'asalto' ? a : { ...a, hastaQuedar: 1, usarComandante: true }]
-      }
-      case 'relanzar': await boton(a.usar ? 'Tirar de nuevo' : 'Dejarlo así').click(); return [a]
-      case 'ocupar': {
-        await cantidad(a.tropas); await comandante(a.comandante === true); await boton('Mover').click(); return [a]
-      }
-      case 'reagrupar': await elegir(a.desde, a.hacia); await cantidad(a.tropas); await comandante(a.comandante === true); await boton('Mover').click(); return [a]
-      case 'terminar_ataque': await boton('Terminar ataque').click(); return [a]
-      case 'terminar_turno':
-        if (e.fase === 'ataque') { await boton('Terminar ataque').click(); return [{ tipo: 'terminar_ataque', jugador: a.jugador }] }
-        await boton('Terminar turno').click(); return [a]
-      case 'canjear': await carta(e, a.cartas); if (!vistos.has('canje')) { vistos.add('canje'); await mirar('canje') } await p.locator('.cartas').getByRole('button', { name: /^Canjear por/ }).click(); return [a]
-      case 'levantar_carta': if (!vistos.has('mazo')) { vistos.add('mazo'); await mirar('mazo') } await boton('Levantar una carta').click(); return [a]
-      case 'usar_bono': await carta(e, [a.carta]); await p.locator('.cartas').getByRole('button', { name: /^\+3 en/ }).click(); return [a]
-      case 'jugar_tactica': {
-        await carta(e, [a.carta])
-        const t = j.mano.find((x) => x.id === a.carta)!.tactica
-        if (t === 'espia') { await p.locator('.a-quien').getByRole('button', { name: e.jugadores[a.rival!]!.nombre, exact: true }).click(); await p.waitForSelector('.espiada'); await p.keyboard.press('Escape') }
-        else if (t === 'paso_secreto') {
-          const { MAPA, nombre } = await import('@vendaval/engine')
-          await p.locator('.a-quien').getByRole('button', { name: MAPA.rutas.find((r) => r.id === a.ruta)!.entre.map(nombre).join(' – '), exact: true }).click()
-        } else if (a.territorio) { await boton(/^Elegir dónde va/).click(); await p.waitForSelector('.jugada >> text=Cancelar'); await pais(a.territorio) } else await boton(/^Jugar /).click()
-        return [a]
-      }
-      default: throw new Error(`La prueba no sabe hacer ${a.tipo}`)
-    }
-  }
+  const { tocar } = manosDe(p, async (que) => { if (!vistos.has(que)) { vistos.add(que); await mirar(que) } })
 
   const t0 = performance.now()
   let rondas = 0, ultima = ''
@@ -115,6 +57,7 @@ async function jugarEntera(c: Caso): Promise<void> {
     await p.waitForSelector('.hoja-inicio')
     await p.evaluate(() => { localStorage.setItem('vendaval.velocidad', 'instantanea') })
     await p.reload()
+    await boton(/^En este dispositivo/).click()
     for (let i = 2; i < c.lugares.length; i++) await boton('Sumar jugador').click()
     for (const [i, l] of c.lugares.entries()) await p.locator('.lugares select').nth(i).selectOption(l)
     await p.getByText('Opciones de partida').click()

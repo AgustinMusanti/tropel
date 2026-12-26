@@ -36,14 +36,15 @@ function Cantidad({ texto, valor, min, max, alCambiar }: { texto: string; valor:
 /** El único panel de jugada: dice qué toca hacer y tiene los botones para hacerlo. */
 export function PanelAccion({ vista, desde, hacia, modo, alCanjear }: { vista: Vista; desde: string | null; hacia: string | null; modo: Modo | null; alCanjear: (trio: number[]) => void }): ReactNode {
   const animando = usarJuego((j) => j.animando), aviso = usarJuego((j) => j.aviso), tirada = usarJuego((j) => j.tirada)
-  const quien = vista.jugadores[turnoDe(vista)]!, mio = vista.yo === quien.id
+  const quien = vista.jugadores[turnoDe(vista)]!, mio = vista.yo === quien.id, enLinea = usarJuego((j) => j.enLinea), enviando = usarJuego((j) => j.enviando)
   return (
-    <section className="papel panel-accion" aria-label={mio ? 'Tu jugada' : `Juega ${quien.nombre}`} data-animando={animando} data-tirada={tirada !== null}>
+    <section className="papel panel-accion" aria-label={mio ? 'Tu jugada' : `Juega ${quien.nombre}`} data-animando={animando || enviando} data-tirada={tirada !== null}>
       {tirada && <Tirada t={tirada} vista={vista} />}
+      {enLinea && mio && vista.fase !== 'fin' && <span className="turno-mio">Te toca</span>}
       <Fases fase={vista.fase} />
       {vista.fase === 'eleccion' ? <Eleccion vista={vista} /> : mio
         ? <Contenido key={`${vista.fase}${desde}${hacia}${vista.turno.pendiente?.tipo}${modo?.tipo}`} vista={vista} desde={desde} hacia={hacia} modo={modo} alCanjear={alCanjear} />
-        : <div className="jugada"><p className="indicacion">Juega <strong>{quien.nombre}</strong>.</p><div className="botones"><button type="button" className="boton" disabled={!animando} onClick={saltear}>Saltear</button></div></div>}
+        : <div className="jugada">{enLinea ? <p className="indicacion quien-juega" style={{ '--casa': CASAS[quien.casa].color, '--sobre': CASAS[quien.casa].sobre } as CSSProperties}><span className="sello"><Emblema casa={quien.casa} /></span><span>Está jugando <strong>{quien.nombre}</strong></span></p> : <p className="indicacion">Juega <strong>{quien.nombre}</strong>.</p>}<div className="botones">{(!enLinea || animando) && <button type="button" className="boton" disabled={!animando} onClick={saltear}>Saltear</button>}</div></div>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
       {animando && mio && vista.fase !== 'eleccion' && <button type="button" className="tapa" onClick={saltear}><span>Saltear</span></button>}
     </section>
@@ -67,14 +68,14 @@ function Tirada({ t, vista }: { t: TTirada; vista: Vista }): ReactNode {
 
 /** Reparto: el turno cambia a cada toque, así que quién elige tiene que saltar a la vista. */
 function Eleccion({ vista: v }: { vista: Vista }): ReactNode {
-  const j = v.jugadores[turnoDe(v)]!, u = v.ultimaEleccion, humano = j.control === 'humano'
+  const j = v.jugadores[turnoDe(v)]!, u = v.ultimaEleccion, humano = j.control === 'humano', enLinea = usarJuego((x) => x.enLinea), yo = enLinea && v.yo === j.id
   return (
     <div className="jugada eleccion">
       <p className="indicacion" key={j.id}>
         <span className="sello"><Emblema casa={j.casa} /></span>
-        <span><strong>{j.nombre}</strong>{humano ? ', elegí un país. ' : ' está eligiendo. '}<b>{Math.min(cuantosTiene(v, j.id) + 1, cupoDe(v))} de {cupoDe(v)}</b></span>
+        <span><strong>{yo ? 'Elegí un país.' : j.nombre}</strong>{yo ? ' ' : humano && !enLinea ? ', elegí un país. ' : ' está eligiendo. '}<b>{Math.min(cuantosTiene(v, j.id) + 1, cupoDe(v))} de {cupoDe(v)}</b></span>
       </p>
-      {u && v.jugadores[u.jugador]!.control === 'humano' && <div className="botones"><button type="button" className="boton" onClick={() => void jugar({ tipo: 'deshacer', jugador: u.jugador })}>Deshacer {nombre(u.territorio)}</button></div>}
+      {u && (enLinea ? u.jugador === v.yo : v.jugadores[u.jugador]!.control === 'humano') && <div className="botones"><button type="button" className="boton" onClick={() => void jugar({ tipo: 'deshacer', jugador: u.jugador })}>Deshacer {nombre(u.territorio)}</button></div>}
     </div>
   )
 }

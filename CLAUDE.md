@@ -2,22 +2,25 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: 4 terminado, con `REPARTO-Y-CARTAS.md` aplicado; ✋ punto de control: esperar los comentarios del usuario después de su partida.** No arrancar el 5 (online) antes.
+**Hito actual: 5 (partida por sala, versión simple) terminado; ✋ punto de control: esperar los comentarios del usuario después de probarlo con otro celular.** No está publicado en internet: no hacerlo sin pedido.
 
 ## Comandos
+- `npm run dev`: compila la web y levanta el juego con sus salas en un solo proceso y puerto (5173 o `PORT`), y muestra la dirección para el celular. No se actualiza al tocar el código. `npm run build` y `npm start` hacen lo mismo por separado, para publicarlo (variables en `apps/server/src/index.ts`).
 - `npm test` · `npm run cobertura` · `npm run tipos`
 - `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
 - `npm run mapa`: regenera `packages/engine/src/mapa.datos.ts` y las líneas de agua de la web a partir de Natural Earth. Países, fichas y rutas se editan en `packages/engine/scripts/mundo.ts`.
-- `npm run dev -w @vendaval/web`: puerto 5173. `/` es el juego. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, viento, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?completo&viento=pampero`).
+- `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, viento, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?completo&viento=pampero`).
 - `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 15 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
 - `npm run partida -w @vendaval/web`: juega 4 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor. Una sola: `-- 0` a `-- 3`.
+- `npm run en-linea -w @vendaval/web`: partidas por sala con varios navegadores, recarga, reinicio del servidor y reemplazo por bot. Levanta su propio servidor. Una sola: `-- 0` o `-- 1`.
 
 ## Arquitectura
 - `packages/engine`: motor puro. Node corre los `.ts` directo, así que los imports llevan extensión y no hay sintaxis que no se pueda borrar (enums, etc.).
   - `config.ts` todos los números · `motor.ts` `aplicar(estado, acción) → { estado, eventos }` · `tablero.ts` consultas y motivos ("La ruta está cerrada por Pampero") · `combate.ts` dados y probabilidad exacta · `vista.ts` lo único que puede salir hacia un jugador · `bots.ts` deciden con una `Vista`, no con el estado.
   - Una acción inválida lanza `AccionInvalida` con un mensaje listo para mostrar.
 - `sim/`: partidas entre bots y simulador en paralelo.
-- `apps/web`: `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
+- `apps/server`: `salas.ts` quién está, turnos, bots y qué ve cada uno · `servidor.ts` HTTP (sirve la web compilada) y WebSocket en `/ws` · `leer.ts` arma de nuevo todo lo que llega de afuera · `guardado.ts` un archivo por sala en `~/.vendaval/salas` · `protocolo.ts` los mensajes · `red.ts` la IP de la casa.
+- `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
 
 ## Decisiones
 - `opciones.viento/tacticas/comandante` vienen apagadas; apagadas no aparecen en pantalla y el motor rechaza sus acciones.
@@ -38,6 +41,18 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Los bots juegan a velocidad rápida, salvo cuando atacan: los dados se leen siempre igual. Pausan solo antes de atacar.
 - En un dispositivo compartido nada delata qué carta salió: se levanta boca abajo y el +3 se usa desde "Usar cartas".
 - Una partida nueva recuerda los jugadores pero no las opciones: arranca siempre con todo apagado. La revancha las conserva.
+
+### Partida por sala
+- El servidor es el único con el estado completo. Hacia afuera salen solo `vistaPara` y `eventosPara`; `servidor.test.ts` revisa cada mensaje de partidas enteras.
+- El azar se renueva con el del sistema en cada jugada, y el mazo se mezcla aparte: no se pueden deducir de lo que se ve.
+- En la web, `estado` pasa a ser la vista que mandó el servidor (`enLinea`). Los pasos se encolan en `juego.ts`; si se juntan, se ven más rápido y al final instantáneos. Al reconectar llega una `foto`, sin animar.
+- Cada jugada lleva el número del último paso visto: sobre una mesa vieja, no vale.
+- El lugar es una llave al azar guardada en el navegador, por dirección: quien entró por la IP no lo encuentra en `localhost`.
+- Se guarda antes de avisar a nadie. Las salas sin tocar vencen a la semana.
+- Un corte se avisa a los 2,5 s, para que recargar no moleste. Sin nadie conectado, los bots esperan.
+- Quien armó la sala es siempre el lugar 0: decide opciones, reemplazos y revancha. Si la cierra antes de empezar, se cierra para todos; salir de una partida empezada no libera el lugar.
+- El objetivo está a la vista durante todo el reparto, así que no hay pantalla previa. En el reparto el cartel dice "está eligiendo".
+- `npm run dev` sirve la web compilada: la de Vite abre su propio WebSocket y, apagado, le trababa la conexión al juego.
 
 ### Visual
 - El sistema visual está en `DESIGN.md`; el contrato de dirección, en `apps/web/.impeccable/surfaces/`. Los fija `CAMBIO-MAPA.md`.

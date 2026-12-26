@@ -114,3 +114,6 @@ export function motivoNoBono(t: Tablero, j: number, c: Carta): string | null {
 }
 /** Mano llena al empezar el turno: hay que canjear antes que nada. */
 export const debeCanjear = (t: Tablero, cartas: number): boolean => t.fase === 'refuerzos' && cartas >= CONFIG.manoMaxima
+
+/** A quién le toca. En la ubicación inicial, el primero del orden que no confirmó. */
+export const turnoDe = (t: Tablero): number => (t.fase === 'ubicacion' ? t.orden.find((id) => !t.jugadores[id]!.listo) ?? t.orden[0]! : jugadorActivo(t))

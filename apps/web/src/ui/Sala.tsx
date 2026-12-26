@@ -1,0 +1,136 @@
+import { CONFIG, type Casa } from '@vendaval/engine'
+import type { SalaVista } from '@vendaval/server/protocolo'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { renderSVG } from 'uqr'
+import { CASAS, Emblema } from '../casas.tsx'
+import { Icono } from '../iconos.tsx'
+import { despertarSonido } from '../animacion/sonido.ts'
+import { ORDEN } from '../nombres.ts'
+import { dejarSala, enSala, entrarASala, linkDe, usarSala } from '../sala.ts'
+import { prendidas, Reglas } from './Reglas.tsx'
+
+const colores = (casa: Casa): CSSProperties => ({ '--casa': CASAS[casa].color, '--sobre': CASAS[casa].sobre }) as CSSProperties
+const YO = 'vendaval.nombre'
+
+/** Nombre, color y emblema de quien está con este dispositivo. */
+export function MiLugar({ titulo, boton, ocupados, alListo, alVolver }: {
+  titulo: string; boton: string; ocupados: readonly { nombre: string; casa: Casa }[]; alListo: (nombre: string, casa: Casa) => void; alVolver: () => void
+}): ReactNode {
+  const [nombre, setNombre] = useState(() => localStorage.getItem(YO) ?? '')
+  const [elegida, setElegida] = useState<Casa | null>(null)
+  const error = usarSala((s) => s.error)
+  const libre = (c: Casa): boolean => !ocupados.some((l) => l.casa === c)
+  const casa = elegida && libre(elegida) ? elegida : ORDEN.find(libre)!
+  const listo = nombre.trim().length > 0
+  return (
+    <form onSubmit={(ev) => {
+      ev.preventDefault()
+      if (!listo) return
+      despertarSonido()
+      try { localStorage.setItem(YO, nombre.trim()) } catch { /* la próxima lo escribe de nuevo */ }
+      alListo(nombre.trim(), casa)
+    }}>
+      <h2>{titulo}</h2>
+      {error && <p className="problema" role="alert">{error}</p>}
+      <label className="campo">Tu nombre<input value={nombre} maxLength={12} autoComplete="off" spellCheck={false} onChange={(ev) => setNombre(ev.target.value)} /></label>
+      <fieldset className="emblemas">
+        <legend>Tu color y emblema</legend>
+        {ORDEN.map((c) => {
+          const de = ocupados.find((l) => l.casa === c)
+          return (
+            <label key={c} style={colores(c)}>
+              <input type="radio" name="casa" aria-label={de ? `${CASAS[c].nombre}: lo tiene ${de.nombre}` : CASAS[c].nombre} checked={casa === c} disabled={!!de} onChange={() => setElegida(c)} />
+              <span className="sello"><Emblema casa={c} /></span>
+            </label>
+          )
+        })}
+      </fieldset>
+      <div className="arrancar">
+        <button type="button" className="boton callado" onClick={alVolver}>Volver</button>
+        <button type="submit" className="boton principal" style={colores(casa)} disabled={!listo}>{boton}</button>
+      </div>
+    </form>
+  )
+}
+
+/** La sala antes de empezar: elegir lugar, o esperar a los demás. */
+export function EnSala(): ReactNode {
+  const { codigo, sala, conectado, error } = usarSala()
+  if (!sala) {
+    return (
+      <>
+        <p className="indicacion" role="status">{error ?? `Entrando a la sala ${codigo}…`}</p>
+        <div className="arrancar"><button type="button" className="boton" onClick={dejarSala}>Volver</button></div>
+      </>
+    )
+  }
+  if (sala.yo === null) {
+    const lleno = sala.empezada ? 'Esa partida ya empezó: no se puede entrar.' : sala.lugares.length >= CONFIG.jugadoresMax ? 'La sala está llena.' : null
+    if (lleno) return <><p className="indicacion" role="status">{lleno}</p><div className="arrancar"><button type="button" className="boton" onClick={dejarSala}>Volver</button></div></>
+    return <MiLugar titulo={`Sala ${sala.codigo}, con ${new Intl.ListFormat('es').format(sala.lugares.map((l) => l.nombre))}`} boton="Entrar" ocupados={sala.lugares} alListo={entrarASala} alVolver={dejarSala} />
+  }
+  return <Espera sala={sala} yo={sala.yo} conectado={conectado} error={error} />
+}
+
+function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; conectado: boolean; error: string | null }): ReactNode {
+  const creador = yo === 0, hayLugar = sala.lugares.length < CONFIG.jugadoresMax, faltan = sala.lugares.length < CONFIG.jugadoresMin, con = prendidas(sala.opciones)
+  return (
+    <div className="espera">
+      {creador ? <Invitacion sala={sala} /> : <h2>Sala {sala.codigo}</h2>}
+      <div>
+        <h2>Quiénes juegan</h2>
+        <ul className="lugares sentados">
+          {sala.lugares.map((l, i) => (
+            <li key={l.casa} style={colores(l.casa)}>
+              <span className="sello"><Emblema casa={l.casa} /></span>
+              <span><strong>{l.nombre}</strong>{i === yo ? ' (vos)' : ''}<small>{l.control === 'tranquilo' ? 'Bot tranquilo' : l.control === 'picante' ? 'Bot picante' : !l.conectado ? 'Se desconectó, esperando…' : i === 0 ? 'Armó la sala' : 'Listo'}</small></span>
+              {creador && i > 0 && <button type="button" className="quitar" aria-label={`Sacar a ${l.nombre}`} onClick={() => enSala({ t: 'sacar', lugar: i })}><Icono de="cerrar" /></button>}
+            </li>
+          ))}
+        </ul>
+        {creador && hayLugar && (
+          <div className="sumar-bots">
+            <button type="button" className="boton callado sumar" onClick={() => enSala({ t: 'sumar_bot', nivel: 'tranquilo' })}><Icono de="mas" />Bot tranquilo</button>
+            <button type="button" className="boton callado sumar" onClick={() => enSala({ t: 'sumar_bot', nivel: 'picante' })}><Icono de="mas" />Bot picante</button>
+          </div>
+        )}
+        {creador ? <Reglas opciones={sala.opciones} alCambiar={(opciones) => enSala({ t: 'opciones', opciones })} />
+          : <p className="aclaracion">{con.length ? `Opciones: ${new Intl.ListFormat('es').format(con).toLowerCase()}.` : 'Se juega con las reglas de siempre, sin agregados.'}</p>}
+        {(error || !conectado) && <p className="problema" role="alert">{conectado ? error : 'Sin conexión. Volviendo a la sala…'}</p>}
+        <div className="arrancar">
+          {!creador && <p role="status">Esperando a que {sala.lugares[0]!.nombre} empiece.</p>}
+          {creador && faltan && <p role="status">Falta alguien más.</p>}
+          <button type="button" className="boton callado" onClick={dejarSala}>{creador ? 'Cerrar la sala' : 'Salir'}</button>
+          {creador && <button type="button" className="boton principal" disabled={faltan || !conectado} onClick={() => { despertarSonido(); enSala({ t: 'empezar' }) }}>Empezar</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Invitacion({ sala }: { sala: SalaVista }): ReactNode {
+  const link = linkDe(sala)
+  const qr = useMemo(() => renderSVG(link, { border: 2, ecc: 'M', blackColor: '#3d2a1b', whiteColor: '#fbf4e0' }), [link])
+  const [copiado, setCopiado] = useState<boolean | null>(null)
+  return (
+    <section className="invitacion" aria-label="Para invitar">
+      <p>Código de la sala</p>
+      <strong className="codigo" aria-label={[...sala.codigo].join(' ')}>{sala.codigo}</strong>
+      <div className="qr" role="img" aria-label="QR para entrar a la sala" dangerouslySetInnerHTML={{ __html: qr }} />
+      <p className="link">{link}</p>
+      <button type="button" className="boton" onClick={() => void copiar(link).then(setCopiado)}>{copiado ? 'Copiado' : 'Copiar el link'}</button>
+      {copiado === false && <p role="status">No pude copiarlo: mantené apretado el link y copialo.</p>}
+    </section>
+  )
+}
+/** Fuera de https los navegadores no dejan usar el portapapeles nuevo, y en la red de la casa se juega por http. */
+async function copiar(texto: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(texto); return true } catch { /* se prueba de la otra forma */ }
+  const t = document.createElement('textarea')
+  t.value = texto
+  t.style.position = 'fixed'
+  t.style.opacity = '0'
+  document.body.append(t)
+  t.select()
+  try { return document.execCommand('copy') } catch { return false } finally { t.remove() }
+}
