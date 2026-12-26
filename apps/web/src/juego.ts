@@ -12,7 +12,7 @@ import type { PasoVisto, RelojVisto } from '@vendaval/server/protocolo'
 import { create } from 'zustand'
 import type { Escenario, Tirada, Velocidad } from './animacion/escenario.ts'
 import { mostrar, type Mesa } from './animacion/mostrar.ts'
-import { despertarSonido, haySonido, ponerSonido } from './animacion/sonido.ts'
+import { audioGuardado, despertarSonido, ponerAudio, type Audio } from './animacion/sonido.ts'
 import { borrarPartida, guardarMesa, guardarPartida, partidaGuardada, type Mesa as Configuracion } from './guardado.ts'
 
 /** Cuando hay que tocar un país para algo que no es atacar ni mover. */
@@ -45,7 +45,7 @@ interface Juego {
   /** La última tirada, a la vista en el panel hasta que una persona juegue otra cosa. */
   tirada: Tirada | null
   velocidad: Velocidad
-  sonido: boolean
+  audio: Audio
   /** El tiempo del turno, si se juega con límite. `desde`: cuándo empezó a correr; null, en pausa. */
   reloj: Reloj | null
   /** A quién se le acaba de terminar el tiempo, mientras se avisa. */
@@ -63,7 +63,7 @@ const LIMPIO = { desde: null, hacia: null, modo: null, aviso: null } as const
 export const usarJuego = create<Juego>()(() => ({
   pantalla: 'inicio', enLinea: false, enviando: false, estado: vacia, mesa: vacia.territorios, clima: climaDe(vacia), eventos: [], marcas: [], presente: null, vieron: [], ...LIMPIO, tirada: null, animando: false, duracion: 0, reloj: null, seAcabo: null, ensayo: false,
   velocidad: guardada === 'rapida' || guardada === 'instantanea' ? guardada : 'normal',
-  sonido: haySonido(),
+  audio: audioGuardado(),
 }))
 const { setState: poner, getState: leer } = usarJuego
 /** El estado completo. Existe solo cuando se juega en este dispositivo. */
@@ -379,4 +379,11 @@ export function mejorTrio(v: Vista): number[] | null {
   return trio && trio.map((c) => c.id)
 }
 export function cambiarVelocidad(velocidad: Velocidad): void { try { localStorage.setItem(VELOCIDAD, velocidad) } catch { /* vale solo por esta vez */ } poner({ velocidad }) }
-export function cambiarSonido(sonido: boolean): void { ponerSonido(sonido); if (sonido) despertarSonido(); poner({ sonido }) }
+export function cambiarAudio(audio: Audio): void { ponerAudio(audio); despertarSonido(); poner({ audio }) }
+export const hayAudio = (a: Audio): boolean => a.musica.si || a.efectos.si
+let antes: Audio | null = null
+/** El botón de la franja calla todo, y al volver a tocarlo queda como estaba. */
+export function callarTodo(): void {
+  const { audio: a } = leer(), poner2 = (musica: boolean, efectos: boolean): void => cambiarAudio({ musica: { ...a.musica, si: musica }, efectos: { ...a.efectos, si: efectos } })
+  if (hayAudio(a)) { antes = a; poner2(false, false) } else poner2(antes?.musica.si ?? true, antes?.efectos.si ?? true)
+}

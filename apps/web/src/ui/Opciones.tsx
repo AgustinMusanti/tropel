@@ -2,11 +2,29 @@ import type { Opciones as TOpciones } from '@vendaval/engine'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Velocidad } from '../animacion/escenario.ts'
 import { Icono } from '../iconos.tsx'
-import { cambiarVelocidad, irAlInicio, usarJuego } from '../juego.ts'
+import { cambiarAudio, cambiarVelocidad, irAlInicio, usarJuego } from '../juego.ts'
 import { tiempoDe } from './Reglas.tsx'
 
 const VELOCIDADES: [Velocidad, string][] = [['normal', 'Normal'], ['rapida', 'Rápida'], ['instantanea', 'Instantánea']]
 const NOMBRES: Record<Exclude<keyof TOpciones, 'tiempo'>, string> = { repartoAlAzar: 'reparto al azar', viento: 'viento', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
+
+/** Música y efectos por separado: silencio y volumen. Se recuerda en este dispositivo. */
+function Sonido(): ReactNode {
+  const audio = usarJuego((j) => j.audio)
+  return (
+    <section className="sonidos" aria-label="Sonido">
+      {([['musica', 'Música'], ['efectos', 'Efectos']] as const).map(([k, nombre]) => {
+        const c = audio[k], poner = (x: Partial<typeof c>): void => cambiarAudio({ ...audio, [k]: { ...c, ...x } })
+        return (
+          <div key={k}>
+            <button type="button" className="cuadrado" aria-label={`${c.si ? 'Silenciar' : 'Activar'}: ${nombre.toLowerCase()}`} aria-pressed={!c.si} onClick={() => poner({ si: !c.si, ...(!c.si && !c.volumen && { volumen: 0.5 }) })}><Icono de={c.si ? 'sonido' : 'silencio'} /></button>
+            <label><span>{nombre}</span><input type="range" min="0" max="100" step="5" value={c.si ? Math.round(c.volumen * 100) : 0} onChange={(ev) => { const v = Number(ev.target.value) / 100; poner({ volumen: v, si: v > 0 }) }} /></label>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
 
 export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null)
@@ -21,6 +39,7 @@ export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
           <legend>Animaciones</legend>
           {VELOCIDADES.map(([v, n]) => <label key={v}><input type="radio" name="velocidad" checked={velocidad === v} onChange={() => cambiarVelocidad(v)} /><span>{n}</span></label>)}
         </fieldset>
+        <Sonido />
         <section>
           <h3>Esta partida</h3>
           <p>{prendidas.length ? `Se juega con ${new Intl.ListFormat('es').format(prendidas)}.` : 'Se juega con las reglas de siempre, sin agregados.'} {opciones.tiempo ? `Hay ${tiempoDe(opciones)}.` : 'Sin límite de tiempo.'}</p>

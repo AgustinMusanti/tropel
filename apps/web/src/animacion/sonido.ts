@@ -1,24 +1,68 @@
 /** Sonidos cortos hechos con Web Audio: no hay archivos. */
 import type { Viento } from '@vendaval/engine'
+import { Musica, type Nivel } from './musica.ts'
 
 type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'tactica' | 'victoria' | 'tic'
 let ctx: AudioContext | null = null
 let ruido: AudioBuffer | null = null
-let activo = localStorage.getItem('vendaval.sonido') !== 'no'
+/** Por acá pasa todo lo que no es música. */
+let efectos: GainNode | null = null
+let musica: Musica | null = null
+let nivel: Nivel | null = null
 
-export const haySonido = (): boolean => activo
-export function ponerSonido(si: boolean): void {
-  activo = si
-  localStorage.setItem('vendaval.sonido', si ? 'si' : 'no')
+// ---------- Lo que eligió cada uno, guardado en este dispositivo ----------
+
+export interface Canal { si: boolean; volumen: number }
+export interface Audio { musica: Canal; efectos: Canal }
+const AUDIO = 'vendaval.audio'
+function leerAudio(): Audio {
+  // Quien ya tenía todo en silencio lo sigue teniendo.
+  let si = true, g: Partial<Audio> | null = null
+  try { si = localStorage.getItem('vendaval.sonido') !== 'no'; g = JSON.parse(localStorage.getItem(AUDIO) ?? 'null') as Partial<Audio> | null } catch { /* con lo de siempre */ }
+  const canal = (c: Partial<Canal> | undefined, volumen: number): Canal => ({ si: typeof c?.si === 'boolean' ? c.si : si, volumen: typeof c?.volumen === 'number' && c.volumen >= 0 && c.volumen <= 1 ? c.volumen : volumen })
+  return { musica: canal(g?.musica, 0.5), efectos: canal(g?.efectos, 0.8) }
+}
+let audio = leerAudio()
+export const audioGuardado = (): Audio => audio
+export function ponerAudio(a: Audio): void {
+  audio = a
+  try { localStorage.setItem(AUDIO, JSON.stringify(a)) } catch { /* vale solo por esta vez */ }
+  mezclar()
+}
+const cuanto = (c: Canal): number => (c.si ? c.volumen : 0)
+function mezclar(): void {
+  if (!ctx) return
+  // En 0,8 los efectos suenan como sonaron siempre.
+  efectos!.gain.setTargetAtTime(cuanto(audio.efectos) ** 2 / 0.64, ctx.currentTime, 0.05)
+  musica!.ponerVolumen(cuanto(audio.musica))
+  musicar(nivel)
 }
 /** Los navegadores solo dejan sonar después de un toque. */
 export function despertarSonido(): void {
-  ctx ??= new AudioContext()
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (!ctx) {
+    ctx = new AudioContext()
+    efectos = ctx.createGain()
+    efectos.gain.value = 0
+    efectos.connect(ctx.destination)
+    musica = new Musica(ctx, ruidoBlanco(ctx))
+    mezclar()
+    setInterval(() => { if (ctx?.state === 'running') musica!.avanzar() }, 400)
+  }
+  if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
   soplar()
 }
-// En segundo plano no suena nada.
+// En segundo plano no suena nada. Al volver, algunos celulares piden otro toque.
 document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx?.suspend(); else void ctx?.resume() })
+for (const ev of ['pointerup', 'keydown'] as const) addEventListener(ev, () => { if (ctx?.state !== 'running') despertarSonido() }, { capture: true, passive: true })
+
+/** La música de fondo según lo que pasa; null, sin música. Apagada no se toca nada: tampoco gasta. */
+export function musicar(n: Nivel | null): void { nivel = n; musica?.pedir(cuanto(audio.musica) > 0 ? n : null) }
+
+/** Terminó la partida: si venía sonando, cierra con lo suyo en vez de apagarse. */
+export function cerrarMusica(): void {
+  if (nivel && ctx?.state === 'running' && cuanto(audio.musica) > 0) musica!.cerrar()
+  nivel = null
+}
 
 const AMBIENTE: Record<Viento, [volumen: number, frecuencia: number, vaiven: number]> = {
   calma: [0.012, 260, 0.08], sudestada: [0.03, 420, 0.16], pampero: [0.034, 560, 0.2], popa: [0.026, 380, 0.12], vendaval: [0.06, 760, 0.33],
@@ -38,7 +82,7 @@ function soplar(): void {
     filtro.Q.value = 1.4
     volumen.gain.value = 0
     lento.connect(ola).connect(volumen.gain)
-    f.connect(filtro).connect(volumen).connect(c.destination)
+    f.connect(filtro).connect(volumen).connect(efectos!)
     f.start()
     lento.start()
     fondo = { filtro, volumen, lento, ola }
@@ -66,7 +110,7 @@ function soplo(c: AudioContext, t: number, dura: number, frec: number, vol: numb
   filtro.Q.value = q
   g.gain.setValueAtTime(vol, t)
   g.gain.exponentialRampToValueAtTime(0.0008, t + dura)
-  f.connect(filtro).connect(g).connect(c.destination)
+  f.connect(filtro).connect(g).connect(efectos!)
   f.start(t, Math.random() * 0.2, dura)
 }
 function nota(c: AudioContext, t: number, frec: number, dura: number, vol: number, tipo: OscillatorType = 'triangle', hasta = frec): void {
@@ -77,14 +121,19 @@ function nota(c: AudioContext, t: number, frec: number, dura: number, vol: numbe
   g.gain.setValueAtTime(0.0008, t)
   g.gain.exponentialRampToValueAtTime(vol, t + 0.012)
   g.gain.exponentialRampToValueAtTime(0.0008, t + dura)
-  o.connect(g).connect(c.destination)
+  o.connect(g).connect(efectos!)
   o.start(t)
   o.stop(t + dura + 0.02)
 }
 
+/** Los que tienen que oírse por encima de la música. */
+const COMBATE: ReadonlySet<Ruido> = new Set(['paso', 'dado', 'choque', 'defensa', 'conquista', 'caida', 'rafaga', 'continente'])
 export function sonar(r: Ruido): void {
-  if (!activo || ctx?.state !== 'running') return
+  if (ctx?.state !== 'running') return
+  if (r === 'victoria' && nivel && cuanto(audio.musica) > 0) return cerrarMusica()
+  if (!cuanto(audio.efectos)) return
   const c = ctx, t = c.currentTime
+  if (COMBATE.has(r)) musica!.agachar()
   switch (r) {
     case 'paso': for (let i = 0; i < 4; i++) soplo(c, t + i * 0.11, 0.05, i % 2 ? 420 : 340, 0.22, 2); break
     case 'dado': for (let i = 0; i < 6; i++) soplo(c, t + i * i * 0.014, 0.035, 1700 + (i % 3) * 420, 0.3, 5); break
@@ -103,5 +152,5 @@ export function sonar(r: Ruido): void {
   }
 }
 
-/** Vibración corta, solo donde el dispositivo la tiene y con el sonido prendido. */
-export const vibrar = (...ms: number[]): void => { if (activo) navigator.vibrate?.(ms) }
+/** Vibración corta, solo donde el dispositivo la tiene y con los efectos prendidos. */
+export const vibrar = (...ms: number[]): void => { if (audio.efectos.si) navigator.vibrate?.(ms) }

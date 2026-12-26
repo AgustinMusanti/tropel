@@ -2,14 +2,14 @@ import { CONFIG, cuantosTiene, territoriosDe, type Vista } from '@vendaval/engin
 import type { CSSProperties, ReactNode } from 'react'
 import { CASAS, Emblema } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
-import { cambiarSonido, turnoDe, usarJuego } from '../juego.ts'
+import { callarTodo, hayAudio, turnoDe, usarJuego } from '../juego.ts'
 import { Reloj } from './Reloj.tsx'
 import { PanelViento } from './Viento.tsx'
 
 /** Jugadores, registro y ajustes: todo en una sola franja. */
 export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; registro: string; alAbrirOpciones: () => void }): ReactNode {
   const activo = turnoDe(vista), meta = CONFIG.dominio[vista.jugadores.length]!
-  const sonido = usarJuego((j) => j.sonido)
+  const sonido = usarJuego((j) => hayAudio(j.audio))
   return (
     <header className="franja">
       <ol className="jugadores" aria-label="Jugadores">
@@ -31,7 +31,7 @@ export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; reg
       <p className="registro" aria-live="polite">{registro}</p>
       {vista.opciones.viento && <PanelViento viento={vista.viento} pronostico={vista.pronostico} ronda={vista.ronda} />}
       <div className="ajustes">
-        <button type="button" aria-label={sonido ? 'Silenciar' : 'Activar el sonido'} aria-pressed={!sonido} onClick={() => cambiarSonido(!sonido)}><Icono de={sonido ? 'sonido' : 'silencio'} /></button>
+        <button type="button" aria-label={sonido ? 'Silenciar' : 'Activar el sonido'} aria-pressed={!sonido} onClick={callarTodo}><Icono de={sonido ? 'sonido' : 'silencio'} /></button>
         <button type="button" aria-label="Opciones" onClick={alAbrirOpciones}><Icono de="opciones" /></button>
       </div>
     </header>

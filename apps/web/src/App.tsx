@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { ambientar } from './animacion/sonido.ts'
+import { nivelDe } from './animacion/nivel.ts'
+import { ambientar, cerrarMusica, musicar } from './animacion/sonido.ts'
 import { CASAS, DefsEmblemas } from './casas.tsx'
 import { DefsSimbolos } from './iconos.tsx'
 import { faltaPasar, leFaltaMirar, posibles, turnoDe, usarJuego, vistaDe } from './juego.ts'
@@ -29,7 +30,7 @@ export function App({ barra }: { barra?: ReactNode }): ReactNode {
 }
 
 function Partida({ barra }: { barra?: ReactNode }): ReactNode {
-  const estado = usarJuego((j) => j.estado), mesa = usarJuego((j) => j.mesa), clima = usarJuego((j) => j.clima), sonido = usarJuego((j) => j.sonido), eventos = usarJuego((j) => j.eventos), marcas = usarJuego((j) => j.marcas)
+  const estado = usarJuego((j) => j.estado), mesa = usarJuego((j) => j.mesa), clima = usarJuego((j) => j.clima), eventos = usarJuego((j) => j.eventos), marcas = usarJuego((j) => j.marcas)
   const desde = usarJuego((j) => j.desde), hacia = usarJuego((j) => j.hacia), modo = usarJuego((j) => j.modo)
   const animando = usarJuego((j) => j.animando), enLinea = usarJuego((j) => j.enLinea), presente = usarJuego((j) => j.presente), vieron = usarJuego((j) => j.vieron)
   const [ventana, setVentana] = useState<'opciones' | 'cartas' | null>(null)
@@ -41,9 +42,12 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const ultimo = useMemo(() => relatar(eventos, vista).at(-1) ?? '', [eventos, estado])
   if (!animando && contado !== ultimo) setContado(ultimo)
   // El viento se escucha de fondo, y cambia con la ronda.
-  const sopla = sonido && vista.opciones.viento && estado.fase !== 'fin' ? clima.viento : null
+  const sopla = vista.opciones.viento && estado.fase !== 'fin' ? clima.viento : null
   useEffect(() => { ambientar(sopla) }, [sopla])
-  useEffect(() => () => ambientar(null), [])
+  // La música va con lo que se está mostrando, así no se adelanta a los dados. En las páginas de prueba no hay.
+  const musica = nivelDe(vista), ensayo = usarJuego((j) => j.ensayo)
+  useEffect(() => { if (ensayo) return; if (musica) musicar(musica); else if (!animando) cerrarMusica() }, [musica, ensayo, animando])
+  useEffect(() => () => { ambientar(null); musicar(null) }, [])
   const mira = barra ? null : leFaltaMirar(estado, vieron)
   const casa = CASAS[vista.jugadores[mira ?? turnoDe(vista)]!.casa]
   const pasar = !barra && !animando && faltaPasar(estado, presente), fin = !barra && !animando && estado.fase === 'fin'
