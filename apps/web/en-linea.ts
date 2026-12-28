@@ -17,10 +17,11 @@ import { revisar } from './revisar.ts'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const foto = (n: string): string => join(RAIZ, 'docs', 'capturas', `${n}.png`)
-interface Caso { nombre: string; puerto: number; gente: { nombre: string; ancho: number; alto: number }[]; bots: number; opciones: string[]; fotos: boolean }
+interface Caso { nombre: string; puerto: number; gente: { nombre: string; ancho: number; alto: number }[]; bots: number; opciones: string[]; equipos?: boolean; fotos: boolean }
 const CASOS: Caso[] = [
   { nombre: 'compu y celular', puerto: 5183, gente: [{ nombre: 'Agus', ancho: 1440, alto: 900 }, { nombre: 'Valen', ancho: 390, alto: 844 }], bots: 0, opciones: [], fotos: true },
   { nombre: 'tres personas y un bot, todo prendido', puerto: 5193, gente: [{ nombre: 'Agus', ancho: 1920, alto: 945 }, { nombre: 'Valen', ancho: 844, alto: 390 }, { nombre: 'Lola', ancho: 375, alto: 667 }], bots: 1, opciones: ['Cartas tácticas', 'Comandante', 'Partida corta'], fotos: false },
+  { nombre: '2 contra 2: dos personas juntas contra dos bots', puerto: 5203, gente: [{ nombre: 'Agus', ancho: 1440, alto: 900 }, { nombre: 'Valen', ancho: 844, alto: 390 }], bots: 2, opciones: [], equipos: true, fotos: false },
 ]
 const TAMANOS = [[1920, 945], [1366, 650], [1440, 900], [1024, 768], [768, 1024], [844, 390], [667, 375], [390, 844], [375, 667]] as const
 const navegador = await chromium.launch({ channel: 'chrome' })
@@ -112,8 +113,20 @@ async function jugarEntera(c: Caso): Promise<void> {
       await hacer[i]!.boton('Entrar a la sala').click()
       await x.p.waitForSelector('.sentados')
     }
+    if (c.equipos) {
+      await a.p.getByRole('radio', { name: '2 contra 2' }).click({ force: true })
+      await a.p.waitForSelector('.titulo-equipo')
+      if (await hacer[0]!.boton('Empezar').isEnabled()) fallas.push('se puede empezar 2 contra 2 sin ser cuatro')
+      if (await hacer[1]!.boton(/^Pasar a/).count()) fallas.push('cualquiera puede cambiar los equipos')
+    }
     for (let i = 0; i < c.bots; i++) await hacer[0]!.boton('Bot picante').click()
-    await a.p.waitForFunction((n) => document.querySelectorAll('.sentados li').length === n, todos.length + c.bots)
+    await a.p.waitForFunction((n) => document.querySelectorAll('.sentados li:not(.vacio)').length === n, todos.length + c.bots)
+    if (c.equipos) {
+      // Se separan y se vuelven a juntar: cambia de lugar con el último del otro equipo.
+      const suEquipo = (): Promise<string | null> => a.p.evaluate(() => [...document.querySelectorAll('.sentados')].findIndex((u) => u.textContent!.includes('Valen')).toString())
+      for (const [boton, queda] of [['Pasar a Valen al equipo Plata', '1'], ['Pasar a Valen al equipo Cobre', '0']] as const) { await hacer[0]!.boton(boton).click(); await a.p.waitForFunction((q) => [...document.querySelectorAll('.sentados')].findIndex((u) => u.textContent!.includes('Valen')).toString() === q, queda) }
+      if (await suEquipo() !== '0') fallas.push('no volvió a su equipo')
+    }
     if (c.opciones.length) { await a.p.getByText('Opciones de partida').click(); for (const o of c.opciones) await a.p.getByRole('switch', { name: o }).click() }
     await hacer[0]!.boton('Copiar el link').click()
     await hacer[0]!.boton('Copiado').waitFor()
@@ -143,7 +156,8 @@ async function jugarEntera(c: Caso): Promise<void> {
       for (const [i, x] of todos.entries()) {
         const { texto, panel, propias } = await x.p.evaluate(() => ({ texto: document.querySelector('#app')!.textContent!, panel: document.querySelector('.panel-accion')?.getAttribute('aria-label'), propias: document.querySelector<HTMLElement>('.propias')?.innerText ?? '' }))
         if ((panel === 'Tu jugada') !== (i === yo)) fallas.push(`${x.quien} ${i === yo ? 'no puede jugar en su turno' : 'puede jugar fuera de turno'}`)
-        for (const j of e.jugadores) {
+        if (c.equipos && !/\d+\/30/.test(propias)) fallas.push(`${x.quien} no ve el marcador`)
+        if (!c.equipos) for (const j of e.jugadores) {
           const titulo = objetivo(j.objetivo, e.jugadores.length).titulo
           if (j.id === i ? !propias.includes(titulo) : texto.includes(titulo)) fallas.push(j.id === i ? `${x.quien} no ve su objetivo` : `${x.quien} ve un objetivo ajeno`)
         }
@@ -152,6 +166,14 @@ async function jugarEntera(c: Caso): Promise<void> {
       if (unaVez('reparto', e.fase === 'eleccion' && k > 3)) for (const x of todos) await revisarla(x, 'reparto')
       if (unaVez('turno', e.ronda === 2 && e.fase === 'ataque')) for (const x of todos) await revisarla(x, 'turno')
       if (unaVez('cartas', e.ronda >= 3 && e.fase === 'refuerzos' && e.jugadores[yo]!.mano.length > 1)) for (const x of todos) await revisarla(x, 'cartas')
+      // Los compañeros se ven las cartas.
+      if (c.equipos && unaVez('compañero', e.ronda >= 2 && e.jugadores[0]!.mano.length > 0 && e.fase === 'ataque')) {
+        await b.p.locator('.propias').click()
+        await b.p.waitForSelector('text=Las cartas de Agus')
+        await revisarla(b, 'compañero', false)
+        await b.p.screenshot({ path: foto('linea-celular-companero') })
+        await b.p.locator('.propias').click()
+      }
       // Lo propio siempre a la vista tiene que entrar en cualquier pantalla, juegue quien juegue.
       if (unaVez('tamaños', e.ronda >= 3 && e.fase === 'ataque' && e.jugadores.every((j) => j.mano.length > 0))) for (const x of todos) {
         const era = x.p.viewportSize()!
@@ -181,7 +203,7 @@ async function jugarEntera(c: Caso): Promise<void> {
         for (const [i, x] of todos.entries()) { await x.p.waitForSelector('text=Sin conexión', { state: 'detached' }); deepStrictEqual(await alDia(x, i), vistas[i], 'al reiniciar el servidor cambió la partida') }
         continue
       }
-      if (unaVez('reemplazo', e.ronda >= 3 && c.bots > 0 && yo !== 1)) {
+      if (unaVez('reemplazo', e.ronda >= 3 && c.bots > 0 && todos.length > 2 && yo !== 1)) {
         await b.p.close()
         await a.p.waitForSelector('text=Valen se desconectó, esperando…')
         for (const x of [a, todos[2]!]) await revisarla(x, 'desconectado')
@@ -206,7 +228,7 @@ async function jugarEntera(c: Caso): Promise<void> {
       for (let n = 0; JSON.stringify(real()) === antes; n++) { if (n > 200) throw new Error('la jugada no llegó al servidor'); await new Promise((ok) => setTimeout(ok, 15)) }
     }
     if (real().fase !== 'fin') fallas.push('la partida no terminó')
-    for (const q of ['recarga', c.bots ? 'reemplazo' : 'reinicio']) if (!hechos.has(q)) fallas.push(`no llegó a probar: ${q}`)
+    for (const q of ['recarga', c.equipos ? 'compañero' : c.bots ? 'reemplazo' : 'reinicio']) if (!hechos.has(q)) fallas.push(`no llegó a probar: ${q}`)
     for (const x of todos) { await x.p.waitForSelector('text=Países al final'); await revisarla(x, 'final') }
     for (const x of todos) {
       const { avisos, tapo } = await x.p.evaluate(() => { const w = window as unknown as { avisos: number; tapo: string[] }; return { avisos: w.avisos, tapo: w.tapo } })

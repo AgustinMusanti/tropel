@@ -31,7 +31,7 @@ describe('partidas guardadas con viento', () => {
   /** Como quedaba en el disco antes de este cambio. */
   const vieja = (viento: boolean): Estado => {
     const { terreno: _, ...e } = nueva(3, 8, { terreno: viento })
-    const { terreno: __, obras: ___, ...o } = e.opciones
+    const { terreno: __, obras: ___, equipos: _q, pactos: _p, ...o } = e.opciones
     return { ...e, version: 3, viento: 'pampero', pronostico: 'vendaval', opciones: { ...o, viento }, turno: { ...e.turno, pasoSecreto: 'espana-argelia' } } as unknown as Estado
   }
   it('se siguen jugando, con el terreno en lugar del viento', () => {
@@ -48,8 +48,8 @@ describe('partidas guardadas con viento', () => {
     const e = nueva()
     expect(estadoAlDia(e)).toBe(e)
     expect(opcionesAlDia(e.opciones)).toBe(e.opciones)
-    expect(opcionesAlDia({ viento: true } as unknown as Opciones)).toEqual({ terreno: true, obras: false })
-    expect([1, 2, 3, 4, VERSION, 99, null].map(seActualiza)).toEqual([false, false, true, true, true, false, false])
+    expect(opcionesAlDia({ viento: true } as unknown as Opciones)).toEqual({ terreno: true, obras: false, equipos: false, pactos: false })
+    expect([1, 2, 3, 4, 5, VERSION, 99, null].map(seActualiza)).toEqual([false, false, true, true, true, true, false, false])
   })
   it('el registro conserva la cantidad de eventos', () => {
     const viejos = [{ tipo: 'viento_cambio', ronda: 2, viento: 'popa', pronostico: 'calma' }, { tipo: 'turno_iniciado', jugador: 0 }, { tipo: 'dados_tirados', popa: true }, { tipo: 'ubicacion_confirmada', jugador: 1 }] as unknown as Evento[]

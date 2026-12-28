@@ -1,5 +1,5 @@
 import { CONFIG, type Casa, type Control } from '@vendaval/engine'
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { despertarSonido } from '../animacion/sonido.ts'
 import { CASAS, Emblema } from '../casas.tsx'
 import { hayPartidaVieja, mesaGuardada, partidaGuardada, type Mesa } from '../guardado.ts'
@@ -10,6 +10,7 @@ import { NOMBRES, ORDEN } from '../nombres.ts'
 import { MAPA } from '@vendaval/engine'
 import { acostar, iconoOfrecido, ofrecerIcono } from '../pantalla.ts'
 import { crearSala, mirarSala, pase, usarSala, volverASala } from '../sala.ts'
+import { Modo, TituloEquipo } from './Equipos.tsx'
 import { Reglas } from './Reglas.tsx'
 import { EnSala, MiLugar } from './Sala.tsx'
 
@@ -95,15 +96,26 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
   const falta = nombres.some((n) => !n) ? 'Falta un nombre.'
     : new Set(nombres).size < nombres.length ? 'Hay dos nombres iguales.'
       : !jugadores.some((j) => j.control === 'humano') ? 'Tiene que jugar al menos una persona.' : null
-  const sumar = (): void => {
-    const nombre = NOMBRES.find((n) => !nombres.includes(n.toLowerCase())) ?? `Jugador ${jugadores.length + 1}`
-    setMesa({ ...mesa, jugadores: [...jugadores, { nombre, casa: libres[0]!, control: 'tranquilo' }] })
+  const otroMas = (js: Lugar[]): Lugar[] => [...js, {
+    nombre: NOMBRES.find((n) => !js.some((j) => j.nombre.trim().toLowerCase() === n.toLowerCase())) ?? `Jugador ${js.length + 1}`,
+    casa: ORDEN.find((c) => !js.some((j) => j.casa === c))!, control: 'tranquilo',
+  }]
+  const enEquipos = opciones.equipos, cuatro = CONFIG.equipos.jugadores
+  // En equipos la mesa es siempre de cuatro: los dos primeros contra los otros dos.
+  const cambiarModo = (equipos: boolean): void => {
+    let js = jugadores
+    while (equipos && js.length < cuatro) js = otroMas(js)
+    setMesa({ jugadores: js, opciones: { ...opciones, equipos } })
   }
+  /** Cambia de lugar con quien está a la misma altura en el otro equipo. */
+  const cruzar = (i: number): void => { const k = (i + 2) % cuatro; setMesa({ ...mesa, jugadores: jugadores.map((j, n) => (n === i ? jugadores[k]! : n === k ? jugadores[i]! : j)) }) }
+  const filas = jugadores.map((j, i) => ({ j, i }))
   return (
-    <form onSubmit={(ev) => { ev.preventDefault(); if (falta) return; void acostar(); empezar({ ...mesa, jugadores: jugadores.map((j) => ({ ...j, nombre: j.nombre.trim() })) }) }}>
+    <form onSubmit={(ev) => { ev.preventDefault(); if (falta) return; void acostar(); empezar({ ...mesa, jugadores: jugadores.map(({ nombre, casa, control }, i) => ({ nombre: nombre.trim(), casa, control, ...(enEquipos && { equipo: i < 2 ? 0 : 1 }) })) }) }}>
       <h2>Nueva partida</h2>
-      <ul className={`lugares ${jugadores.length <= CONFIG.jugadoresMin ? 'justos' : ''}`}>
-        {jugadores.map((j, i) => {
+      <Modo equipos={enEquipos} sobran={jugadores.length > cuatro} alCambiar={cambiarModo} />
+      {(enEquipos ? [filas.slice(0, 2), filas.slice(2)] : [filas]).map((grupo, g) => <Fragment key={g}>{enEquipos && <TituloEquipo cual={g} />}<ul className={`lugares ${!enEquipos && jugadores.length <= CONFIG.jugadoresMin ? 'justos' : ''}`}>
+        {grupo.map(({ j, i }) => {
           const c = CASAS[j.casa]
           return (
             <li key={j.casa} style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>
@@ -112,12 +124,12 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
               <select value={j.control} aria-label={`Quién maneja a ${j.nombre || `jugador ${i + 1}`}`} onChange={(ev) => cambiar(i, { control: ev.target.value as Control })}>
                 {CONTROLES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
               </select>
-              <button type="button" className="quitar" aria-label={`Sacar a ${j.nombre || `jugador ${i + 1}`}`} disabled={jugadores.length <= CONFIG.jugadoresMin} onClick={() => setMesa({ ...mesa, jugadores: jugadores.filter((_, k) => k !== i) })}><Icono de="cerrar" /></button>
+              {enEquipos ? <button type="button" className="quitar" aria-label={`Pasar a ${j.nombre || `jugador ${i + 1}`} al otro equipo`} onClick={() => cruzar(i)}><Icono de="cambiar" /></button> : <button type="button" className="quitar" aria-label={`Sacar a ${j.nombre || `jugador ${i + 1}`}`} disabled={jugadores.length <= CONFIG.jugadoresMin} onClick={() => setMesa({ ...mesa, jugadores: jugadores.filter((_, k) => k !== i) })}><Icono de="cerrar" /></button>}
             </li>
           )
         })}
-      </ul>
-      {jugadores.length < CONFIG.jugadoresMax && <button type="button" className="boton callado sumar" onClick={sumar}><Icono de="mas" />Sumar jugador</button>}
+      </ul></Fragment>)}
+      {!enEquipos && jugadores.length < CONFIG.jugadoresMax && <button type="button" className="boton callado sumar" onClick={() => setMesa({ ...mesa, jugadores: otroMas(jugadores) })}><Icono de="mas" />Sumar jugador</button>}
       <Reglas opciones={opciones} alCambiar={(c) => setMesa({ ...mesa, opciones: { ...opciones, ...c } })} />
       <div className="arrancar">
           <button type="button" className="boton callado" onClick={alVolver}>Volver</button>

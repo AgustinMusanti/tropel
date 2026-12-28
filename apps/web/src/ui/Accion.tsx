@@ -1,5 +1,5 @@
 import {
-  catapultasListas, CONFIG, condicionesDe, debeCanjear, IDS, INFO_OBRA, motivoNoBono, motivoNoConstruir, motivoNoDisparar, OBRAS, obrasDe, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Blanco, type Fase, type Obra, type Vista,
+  catapultasListas, companeroDe, CONFIG, condicionesDe, debeCanjear, IDS, INFO_OBRA, motivoNoBono, motivoNoConstruir, motivoNoDisparar, OBRAS, obrasDe, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, sonCompaneros, valorCanje, type Blanco, type Fase, type Obra, type Vista,
 } from '@vendaval/engine'
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { caraDado } from '../animacion/figuras.ts'
@@ -173,7 +173,7 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
   }
   if (v.fase === 'carta') {
     const nueva = j.mano!.find((c) => v.turno.levantadas.includes(c.id))
-    if (!nueva) {
+    if (!v.turno.levantadas.length) {
       return (
         <div className="jugada levantar">
           <p className="indicacion"><strong>Conquistaste: te toca una carta.</strong> <span className="detalle">Tocá el mazo.</span></p>
@@ -185,22 +185,23 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
     const sostener = comparten(v)
     return (
       <div className="jugada">
-        <p className="indicacion">{sostener ? <><strong>Carta nueva.</strong> <span className="detalle">Mirala manteniendo apretado. Si el país es tuyo, te da {CONFIG.bonoPais} tropas.</span></> : <>Levantaste <strong>{nombre(nueva.pais)}</strong>.</>}</p>
+        <p className="indicacion">{sostener ? <><strong>Carta nueva.</strong> <span className="detalle">Mirala manteniendo apretado. Si el país es tuyo, te da {CONFIG.bonoPais} tropas.</span></> : nueva ? <>Levantaste <strong>{nombre(nueva.pais)}</strong>.</> : 'Ya diste tu carta. Terminá el turno.'}</p>
         <div className="botones">
-          {!sostener && motivoNoBono(v, yo, nueva) === null && boton(`+${CONFIG.bonoPais} en ${nombre(nueva.pais)}`, () => void jugar({ tipo: 'usar_bono', jugador: yo, carta: nueva.id }), 'principal')}
-          {boton('Terminar turno', () => void jugar({ tipo: 'terminar_turno', jugador: yo }), !sostener && motivoNoBono(v, yo, nueva) === null ? '' : 'principal')}
+          {!sostener && nueva && motivoNoBono(v, yo, nueva) === null && boton(`+${CONFIG.bonoPais} en ${nombre(nueva.pais)}`, () => void jugar({ tipo: 'usar_bono', jugador: yo, carta: nueva.id }), 'principal')}
+          {boton('Terminar turno', () => void jugar({ tipo: 'terminar_turno', jugador: yo }), !sostener && nueva && motivoNoBono(v, yo, nueva) === null ? '' : 'principal')}
         </div>
       </div>
     )
   }
   if (v.fase === 'reagrupar') {
+    const socio = companeroDe(v, yo), ayuda = socio !== null && v.jugadores[socio]!.vivo ? v.jugadores[socio]!.nombre : null, regalo = hacia !== null && sonCompaneros(v, yo, v.territorios[hacia]!.dueno)
     return (
       <div className="jugada">
         {desde && hacia
-          ? <><p className="indicacion">De <strong>{nombre(desde)}</strong> a <strong>{nombre(hacia)}</strong></p><Cantidad texto="Van" valor={n} min={1} max={maximo} alCambiar={setN} />{conComandante}</>
-          : <p className="indicacion">{!v.turno.reagrupesRestantes ? 'Ya reagrupaste. Terminá tu turno.' : desde ? `¿A dónde van las tropas de ${nombre(desde)}?` : 'Podés mover tropas entre dos países tuyos conectados.'}</p>}
+          ? <><p className="indicacion">De <strong>{nombre(desde)}</strong> a <strong>{nombre(hacia)}</strong>{regalo && <>. <span className="detalle">Pasan a ser de {ayuda}.</span></>}</p><Cantidad texto="Van" valor={n} min={1} max={maximo} alCambiar={setN} />{!regalo && conComandante}</>
+          : <p className="indicacion">{!v.turno.reagrupesRestantes ? 'Ya reagrupaste. Terminá tu turno.' : desde ? `¿A dónde van las tropas de ${nombre(desde)}?` : ayuda ? `Podés mover tropas entre países tuyos conectados, o pasárselas a un vecino de ${ayuda}.` : 'Podés mover tropas entre dos países tuyos conectados.'}</p>}
         <div className="botones">
-          {desde && hacia && boton('Mover', () => void jugar({ tipo: 'reagrupar', jugador: yo, desde, hacia, tropas: n, comandante: lleva }), 'principal')}
+          {desde && hacia && boton('Mover', () => void jugar({ tipo: 'reagrupar', jugador: yo, desde, hacia, tropas: n, comandante: lleva && !regalo }), 'principal')}
           {deshacer}
           {boton('Terminar turno', () => void jugar({ tipo: 'terminar_turno', jugador: yo }), desde && hacia ? 'callado' : 'principal')}
         </div>

@@ -5,7 +5,7 @@ export const CONFIG = {
   jugadoresMin: 2,
   jugadoresMax: 6,
   /** Modo tranquilo: tácticas y comandante se prenden en "Opciones de partida". */
-  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, terreno: true, obras: true, tacticas: false, comandante: false, tiempo: 150 } as Opciones,
+  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, terreno: true, obras: true, equipos: false, pactos: true, tacticas: false, comandante: false, tiempo: 150 } as Opciones,
   /** Segundos por turno que se pueden elegir; 0, sin límite. */
   tiempos: [0, 90, 150, 240],
   /** En el reparto el reloj es por país elegido. */
@@ -62,6 +62,11 @@ export const CONFIG = {
 
   dominio: { 2: 30, 3: 24, 4: 22, 5: 20, 6: 19 } as Record<number, number>,
   rondasPartidaCorta: 10,
+
+  /** 2 contra 2: se juega con la preparación de cuatro. `dominio`: países entre los dos. */
+  equipos: { jugadores: 4, dominio: 30 },
+  /** `rondas`: cuánto dura firmado. Una propuesta sin respuesta vence cuando le vuelve a tocar a quien la hizo. */
+  pactos: { jugadoresMin: 4, rondas: 2 },
 
   /** Metas de los objetivos secretos para [2, 3, 4, 5, 6] jugadores. Qué pide cada uno está en objetivos.ts.
    * Las cantidades de países quedan siempre 4 o más por debajo de Dominio: si no, el objetivo no serviría para nada. */

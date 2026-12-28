@@ -60,6 +60,10 @@ export function manosDe(p: Page, alVer: (que: 'canje' | 'mazo') => Promise<void>
       case 'ocupar': {
         await cantidad(a.tropas); await comandante(a.comandante === true); await boton('Mover').click(); return [a]
       }
+      case 'dar_carta': await carta(e, [a.carta]); await p.locator('.cartas').getByRole('button', { name: /^Dársela a/ }).click(); return [a]
+      case 'proponer_pacto': await boton(`Pactos: ${e.jugadores[a.rival]!.nombre}`).click(); await boton('Proponer').click(); return [a]
+      case 'romper_pacto': await boton(`Pactos: ${j.nombre}`).click(); await boton('Romper el pacto').click(); await boton('Romperlo').click(); return [a]
+      case 'responder_pacto': await boton(`Pactos: ${e.jugadores[a.rival]!.nombre}`).click(); await p.locator('.trato').getByRole('button', { name: a.acepta ? 'Aceptar' : 'Rechazar' }).click(); return [a]
       case 'reagrupar': await elegir(a.desde, a.hacia); await cantidad(a.tropas); await comandante(a.comandante === true); await boton('Mover').click(); return [a]
       case 'terminar_ataque': await boton('Terminar ataque').click(); return [a]
       case 'terminar_turno':

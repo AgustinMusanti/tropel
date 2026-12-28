@@ -4,8 +4,8 @@
  * En línea, `estado` es la vista que mandó el servidor: no tiene nada ajeno, y las jugadas las resuelve él.
  */
 import {
-  aplicar, blancosDe, cadenaPropia, catapultasListas, crearPartida, decidir, elegibles, IDS, mejorCanje, motivoNoAtacar, motivoNoCargar, motivoNoConstruir, motivoNoDisparar, motivoNoReagrupar, motivoNoSabotear,
-  nombre, objetivosDeAtaque, territoriosDe, turnoDe, vistaPara, AccionInvalida,
+  aplicar, blancosDe, catapultasListas, crearPartida, decidir, destinosDe, elegibles, IDS, mejorCanje, motivoNoAtacar, motivoNoCargar, motivoNoConstruir, motivoNoDisparar, motivoNoReagrupar, motivoNoSabotear,
+  nombre, objetivosDeAtaque, sonCompaneros, territoriosDe, turnoDe, vistaPara, AccionInvalida,
   type Accion, type Estado, type Evento, type Obra, type Tablero, type Tactica, type Vista,
 } from '@vendaval/engine'
 import type { PasoVisto, RelojVisto } from '@vendaval/server/protocolo'
@@ -90,9 +90,9 @@ export const comparten = (t: Tablero): boolean => !leer().enLinea && t.jugadores
 /** Hay que pasarle el dispositivo a otra persona antes de seguir. */
 export const faltaPasar = (e: Tablero, presente: number | null): boolean => !leer().enLinea && e.fase !== 'eleccion' && e.fase !== 'fin' && esHumano(e, turnoDe(e)) && presente !== turnoDe(e)
 
-/** Antes de repartir, cada persona mira su objetivo. A quién le falta; null si ya está. */
+/** Antes de repartir, cada persona mira su objetivo; en equipos no hay. A quién le falta; null si ya está. */
 export const leFaltaMirar = (e: Tablero, vieron: readonly number[]): number | null =>
-  !leer().enLinea && e.fase === 'eleccion' ? e.orden.find((id) => esHumano(e, id) && !vieron.includes(id)) ?? null : null
+  !leer().enLinea && !e.opciones.equipos && e.fase === 'eleccion' ? e.orden.find((id) => esHumano(e, id) && !vieron.includes(id)) ?? null : null
 /** El reparto es público y va sin traspasos: el dispositivo es de quien elige. */
 export function quienMira(e: Tablero, presente: number | null): number | null {
   if (e.fase !== 'eleccion' || !comparten(e)) return presente
@@ -104,7 +104,7 @@ export function vistaDe(estado: Estado | Vista, mesa: Mesa, presente: number | n
   if ('yo' in estado) return { ...estado, ...clima, territorios: mesa }
   presente = quienMira(estado, presente)
   const ajeno = presente !== turnoDe(estado) && comparten(estado)
-  return { ...vistaPara(estado, ajeno ? null : presente), ...clima, territorios: mesa }
+  return { ...vistaPara(estado, ajeno ? null : presente, !comparten(estado)), ...clima, territorios: mesa }
 }
 
 // ---------- Empezar, seguir, salir ----------
@@ -130,7 +130,7 @@ export function continuar(): void {
 export function revancha(): void {
   if (leer().enLinea) return remoto?.revancha()
   const { jugadores, opciones } = leer().estado
-  empezar({ jugadores: jugadores.map(({ nombre: n, casa, control }) => ({ nombre: n, casa, control })), opciones })
+  empezar({ jugadores: jugadores.map(({ nombre: n, casa, control, equipo }) => ({ nombre: n, casa, control, ...(equipo !== null && { equipo }) })), opciones })
 }
 export function irAlInicio(): void {
   vuelta++
@@ -290,12 +290,12 @@ async function animar(queda: Estado | Vista, eventos: readonly Evento[], accion:
   }
 }
 
-/** Lo que hace un bot pasa rápido, salvo los dados y los disparos: esos se ven siempre igual. */
+/** Lo que hace un bot pasa rápido, salvo los dados, los disparos y los pactos: esos se ven siempre igual. */
 function ritmo(e: Tablero, a: Pick<Accion, 'jugador'>, eventos: readonly Evento[]): Velocidad {
   const { velocidad } = leer()
   if (velocidad === 'instantanea' || esHumano(e, a.jugador)) return velocidad
   if (e.fase === 'ubicacion') return 'instantanea'
-  return eventos.some((ev) => ev.tipo === 'dados_tirados' || ev.tipo === 'catapulta_disparada') ? velocidad : 'rapida'
+  return eventos.some((ev) => ev.tipo === 'dados_tirados' || ev.tipo === 'catapulta_disparada' || ev.tipo === 'pacto_firmado' || ev.tipo === 'pacto_roto') ? velocidad : 'rapida'
 }
 
 /** Cambia cada vez que se abre o se deja una partida: corta a los bots que quedaron pensando. */
@@ -311,7 +311,7 @@ function seguir(): void {
   const mia = ++vuelta
   if (enLinea || pantalla !== 'partida' || estado.fase === 'fin' || control === 'humano' || leFaltaMirar(estado, vieron) !== null) return
   // El bot decide con lo mismo que vería una persona en su lugar.
-  const accion = decidir(vistaPara(estado, quien), quien, control, Math.random)
+  const accion = decidir(vistaPara(estado, quien, !comparten(estado)), quien, control, Math.random)
   setTimeout(() => { if (mia === vuelta) void jugar(accion) }, accion.tipo === 'atacar' || accion.tipo === 'disparar' ? PAUSA[velocidad] : accion.tipo === 'elegir_pais' ? PAUSA_REPARTO[velocidad] : 0)
 }
 
@@ -342,7 +342,7 @@ export function posibles(v: Vista, desde: string | null, modo: Modo | null): str
   if (modo) return modo.tipo === 'tactica' && modo.tactica === 'sabotaje' ? IDS.filter((id) => motivoNoSabotear(v, yo, id) === null) : territoriosDe(v, yo)
   if (!desde || v.turno.pendiente) return []
   if (v.fase === 'ataque') return objetivosDeAtaque(v, yo, desde)
-  return v.fase === 'reagrupar' && v.turno.reagrupesRestantes > 0 ? [...cadenaPropia(v, yo, desde)].filter((id) => id !== desde) : []
+  return v.fase === 'reagrupar' && v.turno.reagrupesRestantes > 0 ? destinosDe(v, yo, desde).filter((id) => id !== desde) : []
 }
 
 export function tocar(id: string): void {
@@ -375,7 +375,7 @@ export function tocar(id: string): void {
   if (id === desde) return poner({ desde: null, hacia: null })
   if (estado.fase === 'reagrupar') {
     if (!estado.turno.reagrupesRestantes) return avisar('Ya reagrupaste este turno.')
-    if (desde && t.dueno === yo) {
+    if (desde && (t.dueno === yo || sonCompaneros(estado, yo, t.dueno))) {
       const motivo = motivoNoReagrupar(estado, yo, desde, id)
       return motivo ? avisar(motivo) : poner({ hacia: id })
     }

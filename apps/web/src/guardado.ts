@@ -2,7 +2,7 @@
 import { estadoAlDia, eventosAlDia, IDS, seActualiza, VERSION, type Casa, type Control, type Estado, type Evento, type Opciones } from '@vendaval/engine'
 
 export interface Guardada { v: 1; estado: Estado; eventos: Evento[]; marcas: number[]; vieron?: number[]; reloj?: { clave: string; resta: number } }
-export interface Mesa { jugadores: { nombre: string; casa: Casa; control: Control }[]; opciones: Opciones }
+export interface Mesa { jugadores: { nombre: string; casa: Casa; control: Control; equipo?: number }[]; opciones: Opciones }
 const PARTIDA = 'vendaval.partida', MESA = 'vendaval.mesa'
 
 function leer(clave: string): unknown {

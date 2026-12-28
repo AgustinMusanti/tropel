@@ -15,8 +15,8 @@ export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupa
 
 /** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
-/** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. 4: condiciones del terreno en vez de viento. 5: catapultas y castillos. Desde la 3 se actualiza (`version.ts`); antes, no se puede seguir. */
-export const VERSION = 5
+/** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. 4: condiciones del terreno en vez de viento. 5: catapultas y castillos. 6: equipos y pactos. Desde la 3 se actualiza (`version.ts`); antes, no se puede seguir. */
+export const VERSION = 6
 
 /** `usada`: ya dio sus tropas de país. Se borra cuando la carta vuelve al mazo. */
 export interface Carta { id: number; pais: string; simbolo: Simbolo; tactica: Tactica; usada: boolean }
@@ -44,6 +44,8 @@ export interface JugadorBase {
   nombre: string
   casa: Casa
   control: Control
+  /** 0 o 1 en 2 contra 2; null si juega por su cuenta. */
+  equipo: number | null
   vivo: boolean
   comandante: Comandante
   porUbicar: number
@@ -53,6 +55,7 @@ export interface JugadorBase {
   listo: boolean
   deshacer: Inversa[]
 }
+/** `objetivo`: vacío en 2 contra 2, que se gana solo por Dominio conjunto. */
 export interface Jugador extends JugadorBase { mano: Carta[]; objetivo: string }
 export interface JugadorVisto extends JugadorBase {
   mano: Carta[] | null
@@ -69,6 +72,12 @@ export type Pendiente =
   | { tipo: 'relanzar'; desde: string; hacia: string; dadosAtaque: number[]; dadosDefensa: number[] }
   | { tipo: 'ocupar'; desde: string; hacia: string; maximo: number }
 
+/**
+ * No agresión entre dos jugadores, a la vista de todos. `ronda`: en cuál se propuso o, si está firme, en cuál se firmó.
+ * `roto`: ya se anunció, y deja de valer cuando termina el turno de quien lo rompió.
+ */
+export interface Pacto { de: number; a: number; estado: 'propuesto' | 'firme' | 'roto'; ronda: number }
+
 export interface Combate { desde: string; hacia: string; asaltos: number; bajasAtaque: number; bajasDefensa: number }
 
 export interface Turno {
@@ -81,6 +90,8 @@ export interface Turno {
   relanceUsado: boolean
   /** Países cuyas catapultas ya dispararon este turno. */
   disparos: string[]
+  /** Ya le dio una carta a su compañero. */
+  cartaDada: boolean
   combate: Combate | null
   pendiente: Pendiente | null
   /** Cartas levantadas al cerrar este turno. Privado del jugador activo. */
@@ -98,6 +109,10 @@ export interface Opciones {
   terreno: boolean
   /** Catapultas y castillos. Prendidos de fábrica. */
   obras: boolean
+  /** 2 contra 2: dos equipos de dos, sin objetivos secretos. */
+  equipos: boolean
+  /** Pactos de no agresión. Prendidos de fábrica; valen todos contra todos, desde cuatro jugadores. */
+  pactos: boolean
   /** Los dos sistemas opcionales. Apagados, no aparecen en pantalla. */
   tacticas: boolean
   comandante: boolean
@@ -133,6 +148,7 @@ export interface Tablero {
   terreno: Terreno
   pronostico: Terreno
   canjes: number
+  pactos: Pacto[]
   resultado: Resultado | null
   resumen: Resumen
 }
@@ -178,6 +194,11 @@ export type Accion =
   | { tipo: 'levantar_carta'; jugador: number }
   /** Suma tropas en el país de la carta, que sigue en la mano. */
   | { tipo: 'usar_bono'; jugador: number; carta: number }
+  /** Al compañero, una por turno. No se deshace. */
+  | { tipo: 'dar_carta'; jugador: number; carta: number }
+  | { tipo: 'proponer_pacto'; jugador: number; rival: number }
+  | { tipo: 'responder_pacto'; jugador: number; rival: number; acepta: boolean }
+  | { tipo: 'romper_pacto'; jugador: number }
   | { tipo: 'deshacer'; jugador: number }
   /** La manda quien maneja el reloj, nunca una persona: resuelve solo lo que quedó por hacer y pasa el turno. */
   | { tipo: 'tiempo_agotado'; jugador: number }
@@ -220,8 +241,15 @@ export type Evento =
   | { tipo: 'comandante_cae'; jugador: number; territorio: string; por: number }
   | { tipo: 'region_completada'; jugador: number; region: string }
   | { tipo: 'jugador_eliminado'; jugador: number; por: number; cartas: number }
-  | { tipo: 'tropas_movidas'; jugador: number; desde: string; hacia: string; tropas: number; comandante: boolean; motivo: 'ocupar' | 'reagrupar' }
+  | { tipo: 'tropas_movidas'; jugador: number; desde: string; hacia: string; tropas: number; comandante: boolean; motivo: 'ocupar' | 'reagrupar'; /** El compañero que se las queda. */ para?: number }
   | { tipo: 'carta_levantada'; jugador: number; carta: Carta | null }
+  | { tipo: 'carta_dada'; jugador: number; para: number; carta: Carta | null }
+  | { tipo: 'pacto_propuesto'; jugador: number; rival: number }
+  | { tipo: 'pacto_firmado'; jugador: number; rival: number; rondas: number }
+  | { tipo: 'pacto_rechazado'; jugador: number; rival: number }
+  | { tipo: 'pacto_roto'; jugador: number; rival: number }
+  /** `cumplido`: pasaron sus rondas. `sin_respuesta`: era una propuesta. `quedan_dos`: ya no hay con quién pactar. */
+  | { tipo: 'pacto_terminado'; jugador: number; rival: number; motivo: 'cumplido' | 'sin_respuesta' | 'quedan_dos' }
   | { tipo: 'bono_pais_usado'; jugador: number; carta: Carta; territorio: string; tropas: number }
   | { tipo: 'tiempo_agotado'; jugador: number }
   | { tipo: 'deshecho'; jugador: number; inversa: Inversa }

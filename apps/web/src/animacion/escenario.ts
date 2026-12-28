@@ -17,7 +17,7 @@ type Conquista = Extract<Evento, { tipo: 'territorio_conquistado' }>
 
 /** Duraciones en milisegundos a velocidad normal. */
 export const TIEMPOS = {
-  marcha: 500, mar: 700, borde: 550, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, terreno: 1500, tactica: 1000, obra: 1000, disparo: 1100, comandante: 1200, victoria: 3000,
+  marcha: 500, mar: 700, borde: 550, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, terreno: 1500, tactica: 1000, pacto: 1050, obra: 1000, disparo: 1100, comandante: 1200, victoria: 3000,
 }
 
 export interface Mesa {
@@ -29,6 +29,8 @@ export interface Mesa {
   mostrarTirada: (t: Tirada) => void
   /** Si la carta que levanta ese jugador se puede mostrar de frente. */
   seVeLaCarta: (jugador: number) => boolean
+  /** Con quién gana: en equipos, los dos. */
+  equipoDe: (jugador: number) => number[]
   /** Pasa a la pantalla lo que contó el evento. */
   aplicar: (ev: Evento) => void
   /** Baja de a una mientras los soldados caen; el evento entero ya no se aplica. */
@@ -279,11 +281,11 @@ export class Escenario {
   /** Sin movimiento: lo que no se nota en las fichas se avisa con un cartel fijo. */
   private async quieto(ev: Evento): Promise<void> {
     this.m.aplicar(ev)
-    const texto = ev.tipo === 'tactica_jugada' ? INFO_TACTICA[ev.tactica].nombre : ev.tipo === 'terreno_cambio' ? INFO_TERRENO[ev.terreno].nombre : ev.tipo === 'comandante_cae' ? 'Cayó el comandante' : ev.tipo === 'obra_construida' ? `${INFO_OBRA[ev.obra].nombre} en ${nombre(ev.territorio)}` : ev.tipo === 'catapulta_disparada' ? (ev.blanco === 'castillo' ? `Cayó el castillo de ${nombre(ev.hacia)}` : `Catapulta: −${ev.tropas} en ${nombre(ev.hacia)}`) : null
+    const texto = ev.tipo === 'tactica_jugada' ? INFO_TACTICA[ev.tactica].nombre : ev.tipo === 'terreno_cambio' ? INFO_TERRENO[ev.terreno].nombre : ev.tipo === 'comandante_cae' ? 'Cayó el comandante' : ev.tipo === 'obra_construida' ? `${INFO_OBRA[ev.obra].nombre} en ${nombre(ev.territorio)}` : ev.tipo === 'catapulta_disparada' ? (ev.blanco === 'castillo' ? `Cayó el castillo de ${nombre(ev.hacia)}` : `Catapulta: −${ev.tropas} en ${nombre(ev.hacia)}`) : ev.tipo === 'pacto_firmado' ? `Pacto entre ${this.m.nombreDe(ev.jugador)} y ${this.m.nombreDe(ev.rival)}` : ev.tipo === 'pacto_roto' ? `${this.m.nombreDe(ev.jugador)} rompió el pacto con ${this.m.nombreDe(ev.rival)}` : ev.tipo === 'carta_dada' ? `Carta para ${this.m.nombreDe(ev.para)}` : ev.tipo === 'tropas_movidas' && ev.para !== undefined ? `+${ev.tropas} para ${this.m.nombreDe(ev.para)} en ${nombre(ev.hacia)}` : null
     if (!texto) return
     const el = this.crear('leyenda', `<span>${texto}</span>`), [x, y] = this.enZona(0.5, 0.4)
     el.style.transform = `translate(${x}px, ${y}px) scale(${1.4 / this.m.camara.encuadre.k})`
-    sonar(ev.tipo === 'terreno_cambio' ? SUENA[ev.terreno] : ev.tipo === 'comandante_cae' ? 'caida' : ev.tipo === 'obra_construida' ? 'obra' : ev.tipo === 'catapulta_disparada' ? (ev.blanco === 'castillo' ? 'derrumbe' : 'impacto') : 'tactica')
+    sonar(ev.tipo === 'terreno_cambio' ? SUENA[ev.terreno] : ev.tipo === 'comandante_cae' ? 'caida' : ev.tipo === 'obra_construida' ? 'obra' : ev.tipo === 'catapulta_disparada' ? (ev.blanco === 'castillo' ? 'derrumbe' : 'impacto') : ev.tipo === 'pacto_firmado' ? 'pacto' : ev.tipo === 'pacto_roto' ? 'corte' : ev.tipo === 'carta_dada' ? 'carta' : ev.tipo === 'tropas_movidas' ? 'paso' : 'tactica')
     await this.espera(800)
     this.quitar(el)
   }
@@ -583,6 +585,25 @@ export class Escenario {
         }))
         return
       }
+      case 'pacto_firmado': case 'pacto_roto': {
+        // La soga la dibuja la franja; acá se anuncia.
+        const firme = ev.tipo === 'pacto_firmado', [a, b] = [ev.jugador, ev.rival].map(this.m.nombreDe)
+        sonar(firme ? 'pacto' : 'corte')
+        if (!firme) vibrar(30)
+        await this.leyenda(firme ? `Pacto firmado<small>${a} y ${b}</small>` : `Pacto roto<small>${a} lo rompió con ${b}</small>`, this.enZona(0.5, 0.42), 1.5 / cam.encuadre.k, TIEMPOS.pacto)
+        return
+      }
+      case 'carta_dada': {
+        // Pasa de una mano a la otra; de frente, solo si la puede ver quien está mirando.
+        const k = 1 / cam.encuadre.k, de = this.enZona(0.3, 0.46), a = this.enZona(0.7, 0.46)
+        const q = this.crear('naipe-suelto', ev.carta && (this.m.seVeLaCarta(ev.jugador) || this.m.seVeLaCarta(ev.para)) ? frente(ev.carta) : DORSO)
+        const en = (p: P, s: number, g: number): string => `translate(${p[0]}px, ${p[1]}px) scale(${s * k}) rotate(${g}deg)`
+        sonar('carta')
+        void this.leyenda(`Carta para ${this.m.nombreDe(ev.para)}`, this.enZona(0.5, 0.7), 1.2 * k, 850)
+        await this.animar(q, [{ transform: en(de, 0.8, -12), opacity: 0 }, { transform: en(de, 1.4, -6), opacity: 1, offset: 0.25 }, { transform: en(a, 1.4, 6), opacity: 1, offset: 0.8 }, { transform: en(a, 0.8, 12), opacity: 0 }], 850, { easing: 'ease-in-out' })
+        this.quitar(q)
+        return
+      }
       case 'terreno_cambio': return this.terreno(ev)
       case 'obra_construida': return this.construir(ev)
       case 'catapulta_disparada': return this.disparo(ev)
@@ -795,7 +816,7 @@ export class Escenario {
 
   /** El mapa se tiñe de a tandas desde el centro del dominio, y se planta la bandera. */
   private async victoria(ganador: number): Promise<void> {
-    const casa = this.m.casaDe(ganador), ms = TIEMPOS.victoria, ids = this.m.deJugador(ganador)
+    const casa = this.m.casaDe(ganador), ms = TIEMPOS.victoria, ganan = this.m.equipoDe(ganador), ids = ganan.flatMap(this.m.deJugador)
     this.m.camara.todo(420 * this.factor)
     await this.espera(460)
     if (this.saltado) return
@@ -806,15 +827,17 @@ export class Escenario {
     const orden = [...ids].sort((a, b) => Math.hypot(f(a)[0] - c[0], f(a)[1] - c[1]) - Math.hypot(f(b)[0] - c[0], f(b)[1] - c[1]))
     const tandas = 6
     for (let i = 0; i < tandas; i++) {
-      const paths = orden.filter((_, n) => Math.floor((n * tandas) / orden.length) === i).map((id) => territorio(id).path)
-      if (paths.length) void this.animar(this.dibujo('tinte', paths, casa), [{ opacity: 0 }, { opacity: 1 }], 420, { delay: i * 150, fill: 'both' })
+      for (const g of ganan) {
+        const suyos = this.m.deJugador(g), paths = orden.filter((id, n) => suyos.includes(id) && Math.floor((n * tandas) / orden.length) === i).map((id) => territorio(id).path)
+        if (paths.length) void this.animar(this.dibujo('tinte', paths, this.m.casaDe(g)), [{ opacity: 0 }, { opacity: 1 }], 420, { delay: i * 150, fill: 'both' })
+      }
     }
     const k = this.m.camara.encuadre.k, p = this.enZona(0.5, 0.6), e = Math.min(1, this.m.camara.zona().h / 620) / k
     const palo = this.crear('estandarte-nuevo gigante', bandera(casa), casa)
     const en = (x: number, y: number, s: number): string => `translate(${p[0] + x * e}px, ${p[1] + y * e}px) scale(${s * e})`
     void this.animar(palo, [{ transform: en(0, -260, 3), opacity: 0 }, { transform: en(0, 8, 3), opacity: 1, offset: 0.7 }, { transform: en(0, 0, 3), opacity: 1 }], 620, { delay: 420, fill: 'both', easing: 'cubic-bezier(0.4, 0, 0.7, 1)' })
     for (let i = 0; i < 5; i++) {
-      const s = this.crear('soldado gigante', soldado(false), casa), x = (i - 2) * 58 + (i < 2 ? -26 : 34)
+      const s = this.crear('soldado gigante', soldado(false), this.m.casaDe(ganan[i % ganan.length]!)), x = (i - 2) * 58 + (i < 2 ? -26 : 34)
       this.pose(s, 'festejo')
       void this.animar(s, [{ transform: en(x, 40, 1), opacity: 0 }, { transform: en(x, 14, 1.3), opacity: 1 }], 320, { delay: 900 + i * 70, fill: 'both' })
     }

@@ -13,6 +13,8 @@ export type AlServidor =
   | { t: 'sumar_bot'; nivel: 'tranquilo' | 'picante' }
   | { t: 'sacar'; lugar: number }
   | { t: 'opciones'; opciones: Partial<Opciones> }
+  /** Pasa a esa persona al otro equipo; si está lleno, cambia de lugar con quien se sumó último. */
+  | { t: 'cambiar_equipo'; lugar: number }
   | { t: 'empezar' }
   | { t: 'reemplazar'; lugar: number }
   | { t: 'revancha' }
@@ -27,6 +29,8 @@ export interface Lugar {
   conectado: boolean
   /** Un bot juega por esta persona hasta que vuelva. */
   suplente: boolean
+  /** 0 o 1: cuenta solo en 2 contra 2. */
+  equipo: number
 }
 export interface SalaVista {
   codigo: string

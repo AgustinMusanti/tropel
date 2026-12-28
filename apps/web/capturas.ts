@@ -26,6 +26,14 @@ const CASOS: [string, number, number, string][] = [
   ['celular-acostado-obras', 844, 390, '?obras&terreno=nieve&jugadores=4'],
   ['celular-chico-acostado-refuerzos', 667, 375, '?refuerzos&completo&jugadores=5'],
   ['compu-obras', 1440, 900, '?obras&jugadores=4'],
+  ['compu-equipos', 1440, 900, '?equipos&jugadores=4'],
+  ['celular-acostado-equipos', 844, 390, '?equipos&jugadores=4'],
+  ['celular-chico-acostado-equipos', 667, 375, '?equipos&jugadores=4&completo'],
+  ['tablet-equipos', 768, 1024, '?equipos&jugadores=4'],
+  ['compu-pactos', 1440, 900, '?pacto&jugadores=5'],
+  ['celular-acostado-pactos', 844, 390, '?pacto&jugadores=5'],
+  ['celular-chico-acostado-propuesta', 667, 375, '?propuesta&jugadores=4'],
+  ['celular-propuesta', 390, 844, '?propuesta&jugadores=6'],
   ['celular-completo', 390, 844, '?completo'],
   ['celular-acostado-completo', 844, 390, '?completo&terreno=arena'],
   ['celular-chico-acostado-completo', 667, 375, '?completo&jugadores=4'],
@@ -121,7 +129,7 @@ const combates = async (width: number, height: number, foto: string | null, quie
   }
   const pausas = (): Promise<{ ms: number; pelea: boolean; tapado: boolean }[]> => pagina.evaluate(() => (window as unknown as { pausas: { ms: number; pelea: boolean; tapado: boolean }[] }).pausas)
   if (await pagina.locator('.barra-demo .boton').first().isVisible()) fallas.push(...(await pagina.evaluate(revisar)))
-  const casos = await pagina.locator(quieto && !mas ? '.barra-demo .botones:not(.otros) .boton' : '.barra-demo .boton').allTextContents().then((xs) => (mas && quieto ? xs.filter((x) => x !== 'Victoria') : xs))
+  const casos = await pagina.locator(quieto && !mas ? '.barra-demo .botones:not(.otros) .boton' : '.barra-demo .boton').allTextContents().then((xs) => (mas && quieto ? xs.filter((x) => !x.startsWith('Victoria')) : xs))
   for (const c of casos) {
     const t = await correr(c, foto && c === 'Gana el ataque' ? async () => { await pagina.waitForSelector('.dados[data-quieto]', { state: 'attached' }); await pagina.waitForTimeout(250); await sacar(pagina, `${foto}.png`) } : undefined)
     tiempos.push(`${c} ${t}`)
@@ -134,7 +142,7 @@ const combates = async (width: number, height: number, foto: string | null, quie
     })
     // Lo demás no se alarga: se descuentan los dados.
     const resto = t - ps.reduce((s, p, i) => s + p.ms + (quieto ? 0 : i === ps.length - 1 ? DADOS.ruedan : DADOS.ruedanMedio + DADOS.choqueMedio), 0) / 1000
-    const tope = mas && !quieto ? (/^Llega: /.test(c) ? 1.95 : c === 'Victoria' ? 3.3 : c === 'Cae un comandante' || /^(Ataque|Toma)/.test(c) ? 4.5 : /^(Levantar|Disparo)/.test(c) ? 1.2 : 1.15) : quieto ? 1.2 : 4.4
+    const tope = mas && !quieto ? (/^Llega: /.test(c) ? 1.95 : c.startsWith('Victoria') ? 3.3 : c === 'Cae un comandante' || /^(Ataque|Toma)/.test(c) ? 4.5 : /^(Levantar|Disparo)/.test(c) ? 1.2 : 1.15) : quieto ? 1.2 : 4.4
     if (resto > tope) fallas.push(`${c}: sin contar los dados tardó ${resto.toFixed(1)} s`)
   }
   if (!mas) {

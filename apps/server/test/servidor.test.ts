@@ -93,13 +93,13 @@ function vigilar(todos: Aparato[]): { revisados: () => number } {
       for (const [i, otro] of todos.entries()) if (i !== yo && otro.llave) expect(crudo).not.toContain(otro.llave)
       if (m.t !== 'paso' && m.t !== 'foto') return
       if (m.vista.fase === 'fin') return
-      const mio = m.vista.jugadores[yo]!
+      const mio = m.vista.jugadores[yo]!, companero = m.vista.jugadores.find((j) => j.id !== yo && j.equipo !== null && j.equipo === mio.equipo), ven = [yo, companero?.id]
       for (const o of IDS_OBJETIVOS) if (o !== mio.objetivo) expect(crudo).not.toContain(`"${o}"`)
-      for (const j of m.vista.jugadores) if (j.id !== yo) { expect(j.mano).toBeNull(); expect(j.objetivo).toBeNull() }
+      for (const j of m.vista.jugadores) if (j.id !== yo) { if (j === companero) expect(j.mano).not.toBeNull(); else expect(j.mano).toBeNull(); expect(j.objetivo).toBeNull() }
       // Lo que se muestra sobre la mesa lo ve todo el mundo; el resto, solo su dueño.
       const privados = m.eventos.filter((ev: Evento) => ev.tipo !== 'canje_realizado' && ev.tipo !== 'bono_pais_usado')
-      for (const ev of privados) if (cartasEn(ev).length) expect((ev as { jugador: number }).jugador).toBe(yo)
-      const permitidas = new Set([...mio.mano!, ...(m.vista.turno.espia?.mano ?? [])].map((c) => c.id))
+      for (const ev of privados) if (cartasEn(ev).length) expect(ven).toContain((ev as { jugador: number }).jugador)
+      const permitidas = new Set([...mio.mano!, ...(companero?.mano ?? []), ...(m.vista.turno.espia?.mano ?? [])].map((c) => c.id))
       for (const c of cartasEn(m.vista)) expect(permitidas.has(c.id), `una carta ajena en la vista de ${yo}`).toBe(true)
       if (m.vista.turno.espia) expect(turnoDe(m.vista)).toBe(yo)
     }
@@ -146,6 +146,42 @@ describe('salas', () => {
   })
 })
 
+describe('equipos en la sala', () => {
+  it('se arman por orden de llegada, los cambia quien la creó y hacen falta cuatro', async () => {
+    const a = await new Aparato().abrir({ t: 'crear', nombre: 'Agus', casa: 'brasa' }), equipos = (): number[] => a.sala!.lugares.map((l) => l.equipo)
+    await hasta(() => a.sala)
+    a.mandar({ t: 'cambiar_equipo', lugar: 0 })
+    a.mandar({ t: 'opciones', opciones: { equipos: true } })
+    a.mandar({ t: 'empezar' })
+    await hasta(() => a.errores.length === 2)
+    expect(a.errores.map((e) => e.texto)).toEqual(['No se puede cambiar de equipo.', 'En 2 contra 2 hacen falta cuatro. Podés sumar bots.'])
+    const b = await new Aparato().abrir({ t: 'entrar', codigo: codigo(a), nombre: 'Valen', casa: 'petrel' })
+    await hasta(() => b.sala)
+    b.mandar({ t: 'cambiar_equipo', lugar: 1 })
+    await hasta(() => b.errores.length)
+    for (let i = 0; i < 3; i++) a.mandar({ t: 'sumar_bot', nivel: 'tranquilo' })
+    await hasta(() => a.errores.length === 3)
+    expect(equipos()).toEqual([0, 0, 1, 1])
+    // Uno en cada equipo: Valen cambia de lugar con el último bot.
+    a.mandar({ t: 'cambiar_equipo', lugar: 1 })
+    await hasta(() => equipos()[1] === 1)
+    expect(equipos()).toEqual([0, 1, 1, 0])
+    a.mandar({ t: 'cambiar_equipo', lugar: 9 })
+    a.mandar({ t: 'empezar' })
+    await hasta(() => a.vista && b.vista)
+    expect(a.vista!.jugadores.map((j) => j.equipo)).toEqual([0, 1, 1, 0])
+    expect(a.vista!.orden.map((j) => a.vista!.jugadores[j]!.equipo! + a.vista!.jugadores[a.vista!.orden[0]!]!.equipo!).map((x) => x % 2)).toEqual([0, 1, 0, 1])
+  })
+  it('con más de cuatro no se puede pasar a equipos', async () => {
+    const a = await new Aparato().abrir({ t: 'crear', nombre: 'Agus', casa: 'brasa' })
+    for (let i = 0; i < 4; i++) a.mandar({ t: 'sumar_bot', nivel: 'tranquilo' })
+    a.mandar({ t: 'opciones', opciones: { equipos: true } })
+    await hasta(() => a.errores.length)
+    expect(a.errores[0]!.texto).toContain('primero sacá a alguien')
+    expect(a.sala!.opciones.equipos).toBe(false)
+  })
+})
+
 describe('partida', () => {
   it('nada secreto sale hacia quien no corresponde, en partidas enteras con todo prendido', async () => {
     for (const opciones of [{ terreno: true, tacticas: true, comandante: true, partidaCorta: true }, {}] as Record<string, boolean>[]) {
@@ -158,19 +194,36 @@ describe('partida', () => {
       expect(todos[1]!.vista!.jugadores.every((j) => j.objetivo)).toBe(true)
     }
   }, 60_000)
+  it('en 2 contra 2 los compañeros se ven las cartas y los rivales nunca, en partidas enteras', async () => {
+    // Los dos primeros juegan juntos; el otro equipo es una persona y un bot.
+    const todos = await armar(['Agus', 'Valen', 'Lola'], 1, { equipos: true, tacticas: true }), v = vigilar(todos)
+    expect(todos[0]!.vista!.jugadores.map((j) => j.equipo)).toEqual([0, 0, 1, 1])
+    await avanzar(todos, () => false)
+    const fin = todos[0]!.vista!
+    expect(fin.fase).toBe('fin')
+    expect(fin.jugadores.every((j) => j.objetivo === null)).toBe(true)
+    expect(todos.flatMap((a) => a.errores)).toEqual([])
+    expect(v.revisados()).toBeGreaterThan(200)
+    // La carta dada le llega con su país al equipo, y tapada a los de enfrente.
+    const dadas = (a: Aparato): (Carta | null)[] => a.crudos.flatMap((x) => { const m = JSON.parse(x) as AlDispositivo; return m.t === 'paso' ? m.eventos.flatMap((ev) => (ev.tipo === 'carta_dada' && ev.jugador < 2 ? [ev.carta] : [])) : [] })
+    expect(dadas(todos[1]!).length).toBeGreaterThan(0)
+    expect(dadas(todos[0]!)).toEqual(dadas(todos[1]!))
+    expect(dadas(todos[1]!)).not.toContain(null)
+    expect(dadas(todos[2]!)).toEqual(dadas(todos[1]!).map(() => null))
+  }, 60_000)
   it('valida cada jugada: ni fuera de turno, ni por otro, ni inventada, ni sobre una mesa vieja', async () => {
     const todos = await armar(['Agus', 'Valen'])
     const activo = turnoDe(real(todos[0]!)), yo = todos[activo]!, otro = todos[1 - activo]!, antes = JSON.stringify(real(yo))
     otro.mandar({ t: 'jugar', n: otro.n, accion: { tipo: 'elegir_pais', jugador: activo, territorio: 'brasil' } })
     await hasta(() => otro.errores.length === 1)
-    for (const accion of [{ tipo: 'elegir_pais', territorio: '__proto__' }, { tipo: 'elegir_pais' }, { tipo: 'regalar' }, { tipo: 'construir', territorio: 'brasil', obra: 'misil' }, { tipo: 'disparar', desde: 'brasil', hacia: 'chile', blanco: 'todo' }, { tipo: 'construir', territorio: 'brasil', obra: 'castillo' }, { tipo: 'ubicar', territorio: 'brasil', cantidad: 1e9 }, null]) yo.mandar({ t: 'jugar', n: yo.n, accion })
+    for (const accion of [{ tipo: 'elegir_pais', territorio: '__proto__' }, { tipo: 'elegir_pais' }, { tipo: 'regalar' }, { tipo: 'dar_carta', carta: 'todas' }, { tipo: 'proponer_pacto', rival: 1 }, { tipo: 'responder_pacto', rival: 1, acepta: 'si' }, { tipo: 'romper_pacto' }, { tipo: 'construir', territorio: 'brasil', obra: 'misil' }, { tipo: 'disparar', desde: 'brasil', hacia: 'chile', blanco: 'todo' }, { tipo: 'construir', territorio: 'brasil', obra: 'castillo' }, { tipo: 'ubicar', territorio: 'brasil', cantidad: 1e9 }, null]) yo.mandar({ t: 'jugar', n: yo.n, accion })
     yo.mandar({ t: 'jugar', n: yo.n - 1, accion: { tipo: 'elegir_pais', territorio: 'brasil' } })
-    await hasta(() => yo.errores.length === 9)
+    await hasta(() => yo.errores.length === 13)
     expect(JSON.stringify(real(yo))).toBe(antes)
     const n = yo.n
     yo.mandar({ t: 'jugar', n, accion: { tipo: 'elegir_pais', territorio: 'brasil' } })
     yo.mandar({ t: 'jugar', n, accion: { tipo: 'elegir_pais', territorio: 'argentina' } })
-    await hasta(() => otro.n === n + 1 && yo.errores.length === 10)
+    await hasta(() => otro.n === n + 1 && yo.errores.length === 14)
     expect(real(yo).territorios.brasil!.dueno).toBe(activo)
     expect(real(yo).territorios.argentina!.dueno).toBe(-1)
   })

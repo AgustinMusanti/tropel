@@ -1,6 +1,6 @@
 import { CONFIG, type Casa } from '@vendaval/engine'
 import type { SalaVista } from '@vendaval/server/protocolo'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { renderSVG } from 'uqr'
 import { CASAS, Emblema } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
@@ -8,6 +8,7 @@ import { despertarSonido } from '../animacion/sonido.ts'
 import { acostar } from '../pantalla.ts'
 import { ORDEN } from '../nombres.ts'
 import { dejarSala, enSala, entrarASala, linkDe, usarSala } from '../sala.ts'
+import { METALES, Modo, TituloEquipo } from './Equipos.tsx'
 import { prendidas, Reglas, tiempoDe } from './Reglas.tsx'
 
 const colores = (casa: Casa): CSSProperties => ({ '--casa': CASAS[casa].color, '--sobre': CASAS[casa].sobre }) as CSSProperties
@@ -58,6 +59,7 @@ export function MiLugar({ titulo, boton, ocupados, alListo, alVolver, entra = fa
 }
 
 /** La sala antes de empezar: elegir lugar, o esperar a los demás. */
+const cupo = (s: SalaVista): number => (s.opciones.equipos ? CONFIG.equipos.jugadores : CONFIG.jugadoresMax)
 export function EnSala(): ReactNode {
   const { codigo, sala, conectado, error } = usarSala()
   if (!sala) {
@@ -69,7 +71,7 @@ export function EnSala(): ReactNode {
     )
   }
   if (sala.yo === null) {
-    const lleno = sala.empezada ? 'Esa partida ya empezó: no se puede entrar.' : sala.lugares.length >= CONFIG.jugadoresMax ? 'La sala está llena.' : null
+    const lleno = sala.empezada ? 'Esa partida ya empezó: no se puede entrar.' : sala.lugares.length >= cupo(sala) ? 'La sala está llena.' : null
     if (lleno) return <><p className="indicacion" role="status">{lleno}</p><div className="arrancar"><button type="button" className="boton" onClick={dejarSala}>Volver</button></div></>
     return <MiLugar titulo={`Sala ${sala.codigo}, con ${new Intl.ListFormat('es').format(sala.lugares.map((l) => l.nombre))}`} boton="Entrar a la sala" entra ocupados={sala.lugares} alListo={entrarASala} alVolver={dejarSala} />
   }
@@ -77,21 +79,27 @@ export function EnSala(): ReactNode {
 }
 
 function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; conectado: boolean; error: string | null }): ReactNode {
-  const creador = yo === 0, hayLugar = sala.lugares.length < CONFIG.jugadoresMax, faltan = sala.lugares.length < CONFIG.jugadoresMin, con = prendidas(sala.opciones)
+  const creador = yo === 0, hayLugar = sala.lugares.length < cupo(sala), con = prendidas(sala.opciones, sala.lugares.length)
+  const enEquipos = sala.opciones.equipos, filas = sala.lugares.map((l, i) => ({ l, i })), grupos = enEquipos ? [0, 1].map((e) => filas.filter(({ l }) => l.equipo === e)) : [filas]
+  const faltan = CONFIG.equipos.jugadores - sala.lugares.length
+  const falta = enEquipos ? (faltan > 0 ? (faltan === 1 ? 'Falta uno. Podés sumar un bot.' : `Faltan ${faltan}. Podés sumar bots.`) : grupos.some((g) => g.length !== 2) ? 'Tienen que quedar dos por equipo.' : null) : sala.lugares.length < CONFIG.jugadoresMin ? 'Falta alguien más.' : null
   return (
     <div className="espera">
       {creador ? <Invitacion sala={sala} /> : <h2>Sala {sala.codigo}</h2>}
       <div>
+        {creador && <Modo equipos={enEquipos} sobran={sala.lugares.length > CONFIG.equipos.jugadores} alCambiar={(equipos) => enSala({ t: 'opciones', opciones: { equipos } })} />}
         <h2>Quiénes juegan</h2>
-        <ul className="lugares sentados">
-          {sala.lugares.map((l, i) => (
+        {grupos.map((grupo, g) => <Fragment key={g}>{enEquipos && <TituloEquipo cual={g} />}<ul className={`lugares sentados ${enEquipos && creador ? 'con-cambio' : ''}`}>
+          {grupo.map(({ l, i }) => (
             <li key={l.casa} style={colores(l.casa)}>
               <span className="sello"><Emblema casa={l.casa} /></span>
               <span><strong>{l.nombre}</strong>{i === yo ? ' (vos)' : ''}<small>{l.control === 'tranquilo' ? 'Bot tranquilo' : l.control === 'picante' ? 'Bot picante' : !l.conectado ? 'Se desconectó, esperando…' : i === 0 ? 'Armó la sala' : 'Listo'}</small></span>
+              {creador && enEquipos && <button type="button" className="quitar cambia" aria-label={`Pasar a ${l.nombre} al equipo ${METALES[1 - l.equipo]}`} onClick={() => enSala({ t: 'cambiar_equipo', lugar: i })}><Icono de="cambiar" /></button>}
               {creador && i > 0 && <button type="button" className="quitar" aria-label={`Sacar a ${l.nombre}`} onClick={() => enSala({ t: 'sacar', lugar: i })}><Icono de="cerrar" /></button>}
             </li>
           ))}
-        </ul>
+          {enEquipos && grupo.length < 2 && <li className="vacio">Lugar libre</li>}
+        </ul></Fragment>)}
         {creador && hayLugar && (
           <div className="sumar-bots">
             <button type="button" className="boton callado sumar" onClick={() => enSala({ t: 'sumar_bot', nivel: 'tranquilo' })}><Icono de="mas" />Bot tranquilo</button>
@@ -99,13 +107,13 @@ function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; c
           </div>
         )}
         {creador ? <Reglas opciones={sala.opciones} alCambiar={(opciones) => enSala({ t: 'opciones', opciones })} />
-          : <p className="aclaracion">{con.length ? `Opciones: ${new Intl.ListFormat('es').format(con).toLowerCase()}.` : 'Se juega con las reglas de siempre, sin agregados.'} {sala.opciones.tiempo ? `Hay ${tiempoDe(sala.opciones)}.` : 'Sin límite de tiempo.'}</p>}
+          : <p className="aclaracion">{enEquipos ? `2 contra 2: gana el equipo que junte ${CONFIG.equipos.dominio} países. ` : ''}{con.length ? `Opciones: ${new Intl.ListFormat('es').format(con).toLowerCase()}.` : 'Se juega con las reglas de siempre, sin agregados.'} {sala.opciones.tiempo ? `Hay ${tiempoDe(sala.opciones)}.` : 'Sin límite de tiempo.'}</p>}
         {(error || !conectado) && <p className="problema" role="alert">{conectado ? error : 'Sin conexión. Volviendo a la sala…'}</p>}
         <div className="arrancar">
           {!creador && <p role="status">Esperando a que {sala.lugares[0]!.nombre} empiece.</p>}
-          {creador && faltan && <p role="status">Falta alguien más.</p>}
+          {creador && falta && <p role="status">{falta}</p>}
           <button type="button" className="boton callado" onClick={dejarSala}>{creador ? 'Cerrar la sala' : 'Salir'}</button>
-          {creador && <button type="button" className="boton principal" disabled={faltan || !conectado} onClick={() => { despertarSonido(); void acostar(); enSala({ t: 'empezar' }) }}>Empezar</button>}
+          {creador && <button type="button" className="boton principal" disabled={falta !== null || !conectado} onClick={() => { despertarSonido(); void acostar(); enSala({ t: 'empezar' }) }}>Empezar</button>}
         </div>
       </div>
     </div>

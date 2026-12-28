@@ -127,6 +127,7 @@ Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores 
 ### Secondary
 - **Lacre** (#9c2f22): el objetivo elegido, las bajas, los avisos y el foco del teclado.
 - **Roble** (#683e1f), **hierro** (#343639) y **acero** (#888c90): el marco, las placas, los botones y las capitulares, siempre como textura con relieve. Sobre madera y metal oscuro se escribe en #f8f2e6; sobre la placa clara del turno, en #14100c.
+- **Cobre** (#c96a2b) y **plata** (#dfe7ee): los dos equipos de 2 contra 2, en el borde del escudo y en el aro de la ficha. En ningún otro lado. El cobre lleva además remaches: se distinguen sin mirar el color.
 - **Fragua** (#ff8e26): el canto al rojo de la placa del turno. En ningún otro lado.
 
 ### Neutral
@@ -186,6 +187,8 @@ Firmes y legibles: 48px de alto, de metal. **Principal**: chapa de hierro con re
 
 ### Placa y escudo
 Cada jugador es una placa de acero cepillado, atornillada a la viga, con su escudo de metal esmaltado a la izquierda. La del turno es más clara, con el canto al rojo que late despacio (solo opacidad; quieto con movimiento reducido) y el reloj hundido en la chapa. La de quien quedó afuera está oxidada, con el escudo partido. Con cinco o seis jugadores y poco ancho, la placa va en dos renglones.
+
+Un pacto es una soga trenzada con los colores de los dos, que cuelga de escudo a escudo por debajo de las placas; roto, quedan las dos puntas.
 
 ### Ficha
 Píldora con emblema y tropas, y el nombre del país debajo con reborde de papel. Neutral: más chica, color papel, sin emblema. Elegida: aro claro. Objetivo: aro lacre. No elegible: ficha a 0.7, nombre intacto.

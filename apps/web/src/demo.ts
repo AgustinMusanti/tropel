@@ -1,6 +1,6 @@
 /**
  * Mesa de muestra para revisar el diseño en `/demo-mesa`: la juegan los bots hasta un momento interesante.
- * `?jugadores=6` y `?completo` (tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último; `?terreno=nieve` elige la condición (despejado, nieve, barro, arena, mar_bravo, cosecha); `?obras` pone una catapulta y un castillo donde se ataca; `?refuerzos` vuelve al momento de construir.
+ * `?jugadores=6` y `?completo` (tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último; `?terreno=nieve` elige la condición (despejado, nieve, barro, arena, mar_bravo, cosecha); `?obras` pone una catapulta y un castillo donde se ataca; `?refuerzos` vuelve al momento de construir; `?equipos` juega 2 contra 2; con cuatro o más, `?pacto` muestra uno firme y otro roto, y `?propuesta`, algo para contestar.
  */
 import {
   aplicar, conexion, crearPartida, decidir, jugadorActivo, objetivosDeAtaque, pronosticoAtaque, territoriosDe, vistaPara,
@@ -12,13 +12,13 @@ export interface Escena { estado: Estado; eventos: Evento[]; desde: string; haci
 
 export function escenaDeMuestra(): Escena {
   const q = new URLSearchParams(location.search)
-  const n = Math.min(6, Math.max(2, Number(q.get('jugadores')) || 2))
+  const equipos = q.has('equipos'), n = equipos ? 4 : Math.min(6, Math.max(2, Number(q.get('jugadores')) || 2))
   const todo = q.has('completo')
-  const op = { tacticas: todo, comandante: todo }
+  const op = { tacticas: todo, comandante: todo, equipos }
   const terreno = TERRENOS.find((t) => t === (q.get('terreno') as Terreno | null)) ?? 'despejado'
   for (let semilla = 1; semilla < 400; semilla++) {
     let { estado } = crearPartida({
-      semilla, opciones: op, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano' })),
+      semilla, opciones: op, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano', ...(equipos && { equipo: i % 2 }) })),
     })
     const eventos: Evento[] = []
     let k = semilla
@@ -28,6 +28,9 @@ export function escenaDeMuestra(): Escena {
       if (yo === 0 && territoriosDe(estado, 0).length >= 24 / n && estado.ronda >= 3 && estado.fase === 'ataque' && !estado.turno.pendiente) {
         const final = { ...estado, terreno }
         if (q.has('eliminado')) dejarAfuera(final)
+        // Los pactos que hicieron los bots no cuentan: se muestran solo los de la escena.
+        const [, a, b, c] = estado.orden.filter((x) => x !== 0), otro = estado.orden.find((x) => x !== 0 && estado.jugadores[x]!.vivo)!
+        final.pactos = q.has('pacto') ? [{ de: 0, a: a!, estado: 'firme', ronda: estado.ronda }, ...(b !== undefined ? [{ de: otro, a: c ?? b, estado: 'roto' as const, ronda: estado.ronda }] : [])] : q.has('propuesta') ? [{ de: otro, a: 0, estado: 'propuesto', ronda: estado.ronda }] : []
         const plan = buscarAtaque(final)
         if (plan && q.has('obras')) { final.territorios[plan.desde]!.catapulta = true; final.territorios[plan.hacia]!.castillo = true }
         if (plan && q.has('refuerzos')) { final.fase = 'refuerzos'; final.jugadores[0]!.porUbicar = 5 }

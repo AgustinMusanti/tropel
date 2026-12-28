@@ -1,4 +1,7 @@
 import { dado, entero, mezclar, siguiente } from './azar.ts'
+import {
+  companeroDe, dominioDe, equipoDe, hayPactos, metaDominio, motivoNoDarCarta, motivoNoProponer, motivoNoResponder, motivoNoRomper, otraParte, pactoDe, sonCompaneros,
+} from './alianzas.ts'
 import { crearMazo, INFO_TACTICA, mejorCanje, valorCanje } from './cartas.ts'
 import {
   comparar, condicionesDe, convieneRelanzar, dadosDeLaDefensa, dadosDelAtaque, relanzarMenor,
@@ -14,7 +17,7 @@ import {
 } from './tablero.ts'
 import {
   NEUTRAL, VERSION, type Accion, type Carta, type Casa, type Control, type Estado, type Evento, type Jugador,
-  type MotivoVictoria, type Opciones, type Turno,
+  type MotivoVictoria, type Opciones, type Pacto, type Turno,
 } from './tipos.ts'
 
 /** La acción no respeta las reglas. El mensaje está escrito para mostrárselo al jugador. */
@@ -30,14 +33,14 @@ const esCantidad = (n: unknown, max: number, min = 1): n is number =>
 
 export interface ConfigPartida {
   semilla: number
-  jugadores: { nombre: string; casa: Casa; control: Control }[]
+  jugadores: { nombre: string; casa: Casa; control: Control; /** 0 o 1: hace falta en 2 contra 2. */ equipo?: number | null }[]
   opciones?: Partial<Opciones>
 }
 export interface Paso { estado: Estado; eventos: Evento[] }
 
 const turnoNuevo = (): Turno => ({
   conquistas: 0, tacticaJugada: false, reagrupesRestantes: 1, pasoSecreto: false, moralAlta: 'no',
-  relanceUsado: false, disparos: [], combate: null, pendiente: null, levantadas: [], espia: null,
+  relanceUsado: false, disparos: [], cartaDada: false, combate: null, pendiente: null, levantadas: [], espia: null,
 })
 
 export function crearPartida(cfg: ConfigPartida): Paso {
@@ -47,14 +50,21 @@ export function crearPartida(cfg: ConfigPartida): Paso {
   exigir(new Set(cfg.jugadores.map((j) => j.casa)).size === n, 'Cada jugador necesita una casa distinta.')
   const az = { azar: cfg.semilla | 0 }
   const opciones: Opciones = { ...CONFIG.opciones, ...cfg.opciones }
-  const orden = mezclar(az, cfg.jugadores.map((_, i) => i))
+  if (opciones.equipos) exigir(n === CONFIG.equipos.jugadores && [0, 1].every((q) => cfg.jugadores.filter((j) => j.equipo === q).length === 2), 'En 2 contra 2 hacen falta cuatro jugadores, dos por equipo.')
+  let orden = mezclar(az, cfg.jugadores.map((_, i) => i))
+  // Un turno de cada equipo, empezando por el que salió sorteado.
+  if (opciones.equipos) {
+    const de = (q: number): number[] => orden.filter((i) => cfg.jugadores[i]!.equipo === q), primero = cfg.jugadores[orden[0]!]!.equipo!
+    const [a, b] = [de(primero), de(1 - primero)]
+    orden = [a[0]!, b[0]!, a[1]!, b[1]!]
+  }
 
   const objetivos = mezclar(az, IDS_OBJETIVOS)
   const jugadores = cfg.jugadores.map((j, id): Jugador => {
     return {
-      id, nombre: j.nombre, casa: j.casa, control: j.control, vivo: true,
+      id, nombre: j.nombre, casa: j.casa, control: j.control, equipo: opciones.equipos ? j.equipo! : null, vivo: true,
       comandante: { territorio: null, vuelveEn: 0, reubicable: false }, porUbicar: 0, reserva: 0,
-      listo: false, deshacer: [], mano: [], objetivo: objetivos[id]!,
+      listo: false, deshacer: [], mano: [], objetivo: opciones.equipos ? '' : objetivos[id]!,
     }
   })
   const mazo = mezclar(az, crearMazo())
@@ -66,7 +76,7 @@ export function crearPartida(cfg: ConfigPartida): Paso {
     jugadores,
     territorios: Object.fromEntries(IDS.map((id) => [id, { dueno: NEUTRAL, tropas: 0, niebla: false, muralla: false, catapulta: false, castillo: false }])),
     orden, puesto: 0, ronda: 1, fase: 'eleccion', vuelta: 1, ultimaEleccion: null, turno: turnoNuevo(), terreno, pronostico,
-    canjes: 0, resultado: null, azar: az.azar, mazo, descarte: [],
+    canjes: 0, pactos: [], resultado: null, azar: az.azar, mazo, descarte: [],
     resumen: {
       dominio: [jugadores.map(() => prep.territorios)], disputas: {},
       jugadores: jugadores.map(() => ({ conquistas: 0, mejorRacha: 0, peorCombate: null })),
@@ -116,7 +126,7 @@ function copiar(e: Estado): Estado {
       ...j, comandante: { ...j.comandante }, deshacer: [...j.deshacer], mano: [...j.mano],
     })),
     turno: { ...e.turno, levantadas: [...e.turno.levantadas], disparos: [...e.turno.disparos], combate: e.turno.combate && { ...e.turno.combate } },
-    mazo: [...e.mazo], descarte: [...e.descarte],
+    pactos: e.pactos.map((p) => ({ ...p })), mazo: [...e.mazo], descarte: [...e.descarte],
     resumen: {
       dominio: [...e.resumen.dominio], disputas: { ...e.resumen.disputas },
       jugadores: e.resumen.jugadores.map((r) => ({ ...r })),
@@ -309,9 +319,10 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       permitir(motivoNoReagrupar(e, j.id, a.desde, a.hacia))
       const max = e.territorios[a.desde]!.tropas - 1
       exigir(esCantidad(a.tropas, max), `Podés mover entre 1 y ${max} tropas.`)
-      const conComandante = a.comandante && j.comandante.territorio === a.desde
+      const para = e.territorios[a.hacia]!.dueno
+      const conComandante = para === j.id && a.comandante && j.comandante.territorio === a.desde
       e.turno.reagrupesRestantes--
-      mover(e, ev, j, a.desde, a.hacia, a.tropas, conComandante, 'reagrupar')
+      mover(e, ev, j, a.desde, a.hacia, a.tropas, conComandante, 'reagrupar', para)
       j.deshacer.push({ tipo: 'reagrupar', desde: a.desde, hacia: a.hacia, tropas: a.tropas, comandante: conComandante })
       return
     }
@@ -329,6 +340,47 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       j.mano = j.mano.map((x) => (x === c ? carta : x))
       e.territorios[c.pais]!.tropas += CONFIG.bonoPais
       ev.push({ tipo: 'bono_pais_usado', jugador: j.id, carta, territorio: c.pais, tropas: CONFIG.bonoPais })
+      return
+    }
+    case 'dar_carta': {
+      enFase('refuerzos', 'ataque', 'reagrupar', 'carta')
+      sinCanjePendiente()
+      permitir(motivoNoDarCarta(e, j.id))
+      const c = j.mano.find((x) => x.id === a.carta)
+      exigir(c, 'No tenés esa carta.')
+      const para = e.jugadores[companeroDe(e, j.id)!]!
+      j.mano = j.mano.filter((x) => x !== c)
+      para.mano.push(c)
+      e.turno.cartaDada = true
+      ev.push({ tipo: 'carta_dada', jugador: j.id, para: para.id, carta: c })
+      return
+    }
+    case 'proponer_pacto': {
+      permitir(motivoNoProponer(e, j.id, a.rival))
+      e.pactos.push({ de: j.id, a: a.rival, estado: 'propuesto', ronda: e.ronda })
+      ev.push({ tipo: 'pacto_propuesto', jugador: j.id, rival: a.rival })
+      return
+    }
+    case 'responder_pacto': {
+      permitir(motivoNoResponder(e, j.id, a.rival))
+      const p = e.pactos.find((x) => x.estado === 'propuesto' && x.de === a.rival && x.a === j.id)!
+      if (a.acepta !== true) {
+        e.pactos = e.pactos.filter((x) => x !== p)
+        ev.push({ tipo: 'pacto_rechazado', jugador: j.id, rival: a.rival })
+        return
+      }
+      // Uno por jugador: al firmar, se caen las otras propuestas de los dos.
+      const de = [j.id, a.rival]
+      e.pactos = e.pactos.filter((x) => x === p || !(de.includes(x.de) || de.includes(x.a)))
+      Object.assign(p, { estado: 'firme', ronda: e.ronda })
+      ev.push({ tipo: 'pacto_firmado', jugador: j.id, rival: a.rival, rondas: CONFIG.pactos.rondas })
+      return
+    }
+    case 'romper_pacto': {
+      permitir(motivoNoRomper(e, j.id))
+      const p = pactoDe(e, j.id)!
+      p.estado = 'roto'
+      ev.push({ tipo: 'pacto_roto', jugador: j.id, rival: otraParte(p, j.id) })
       return
     }
     case 'terminar_turno': {
@@ -422,13 +474,14 @@ function ubicar(e: Estado, ev: Evento[], j: Jugador, id: string, cantidad: numbe
 
 /** "Repartir por mí": refuerza las fronteras, con más peso donde hay más enemigos al lado. `soloFrontera`: a los de adentro no va ninguna. */
 function repartir(e: Estado, ev: Evento[], j: Jugador, soloFrontera = false): void {
-  const todos = territoriosDe(e, j.id), frontera = todos.filter((id) => alcanzables(id).some((v) => e.territorios[v]!.dueno !== j.id))
+  const ajeno = (v: string): boolean => { const d = e.territorios[v]!.dueno; return d !== j.id && !sonCompaneros(e, j.id, d) }
+  const todos = territoriosDe(e, j.id), frontera = todos.filter((id) => alcanzables(id).some(ajeno))
   const propios = soloFrontera && frontera.length ? frontera : todos
   const suma = new Map<string, number>()
   while (j.porUbicar - [...suma.values()].reduce((s, x) => s + x, 0) > 0) {
     let mejor = propios[0]!, puntaje = -Infinity
     for (const id of propios) {
-      const enemigos = alcanzables(id).filter((v) => e.territorios[v]!.dueno !== j.id).length
+      const enemigos = alcanzables(id).filter(ajeno).length
       const p = (enemigos + 0.5 + siguiente(e)) / (e.territorios[id]!.tropas + (suma.get(id) ?? 0))
       if (p > puntaje) { puntaje = p; mejor = id }
     }
@@ -441,13 +494,13 @@ function repartir(e: Estado, ev: Evento[], j: Jugador, soloFrontera = false): vo
 }
 
 function mover(
-  e: Estado, ev: Evento[], j: Jugador, desde: string, hacia: string, tropas: number, comandante: boolean, motivo: 'ocupar' | 'reagrupar',
+  e: Estado, ev: Evento[], j: Jugador, desde: string, hacia: string, tropas: number, comandante: boolean, motivo: 'ocupar' | 'reagrupar', para = j.id,
 ): void {
   const va = comandante && j.comandante.territorio === desde
   e.territorios[desde]!.tropas -= tropas
   e.territorios[hacia]!.tropas += tropas
   if (va) j.comandante.territorio = hacia
-  if (tropas || va) ev.push({ tipo: 'tropas_movidas', jugador: j.id, desde, hacia, tropas, comandante: va, motivo })
+  if (tropas || va) ev.push({ tipo: 'tropas_movidas', jugador: j.id, desde, hacia, tropas, comandante: va, motivo, ...(para !== j.id && { para }) })
 }
 
 // ---------- Combate ----------
@@ -565,7 +618,10 @@ function eliminar(e: Estado, ev: Evento[], victima: Jugador, por: Jugador): void
   devolver(e, victima.mano.slice(cupo))
   victima.mano = []
   ev.push({ tipo: 'jugador_eliminado', jugador: victima.id, por: por.id, cartas: botin.length })
-  if (e.jugadores.filter((x) => x.vivo).length === 1) terminar(e, ev, por.id, 'ultimo_en_pie')
+  const quedan = e.jugadores.filter((x) => x.vivo)
+  if (quedan.every((x) => equipoDe(e, por.id).includes(x.id))) return terminar(e, ev, por.id, 'ultimo_en_pie')
+  e.pactos = e.pactos.filter((p) => p.de !== victima.id && p.a !== victima.id)
+  if (!hayPactos(e)) soltarPactos(e, ev, () => 'quedan_dos')
 }
 
 // ---------- Cartas ----------
@@ -632,7 +688,7 @@ function jugarTactica(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { 
     }
     case 'espia': {
       const r = a.rival === undefined ? undefined : e.jugadores[a.rival]
-      exigir(r && r.id !== j.id && r.vivo, 'Elegí a qué rival espiar.')
+      exigir(r && r.id !== j.id && r.vivo && !sonCompaneros(e, j.id, r.id), 'Elegí a qué rival espiar.')
       e.turno.espia = { rival: r.id, mano: [...r.mano] }
       hecho.rival = r.id
       mano = { tipo: 'mano_revelada', jugador: j.id, rival: r.id, mano: [...r.mano] }
@@ -643,6 +699,17 @@ function jugarTactica(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { 
   soltarCarta(e, j, c)
   ev.push(hecho)
   if (mano) ev.push(mano)
+}
+
+// ---------- Pactos ----------
+
+/** Saca los que ya no valen y lo cuenta. `motivo` devuelve null para los que siguen. */
+function soltarPactos(e: Estado, ev: Evento[], motivo: (p: Pacto) => Extract<Evento, { tipo: 'pacto_terminado' }>['motivo'] | null): void {
+  e.pactos = e.pactos.filter((p) => {
+    const m = motivo(p)
+    if (m) ev.push({ tipo: 'pacto_terminado', jugador: p.de, rival: p.a, motivo: m })
+    return !m
+  })
 }
 
 // ---------- Turnos y rondas ----------
@@ -657,6 +724,8 @@ function iniciarTurno(e: Estado, ev: Evento[]): void {
   const j = e.jugadores[jugadorActivo(e)]!
   e.fase = 'refuerzos'
   e.turno = turnoNuevo()
+  // Las propuestas vencen al volverle el turno a quien las hizo; lo firmado, al empezar el turno de quien aceptó: así ata a los dos por igual.
+  soltarPactos(e, ev, (p) => p.estado === 'propuesto' ? (p.de === j.id ? 'sin_respuesta' : null) : p.a === j.id && e.ronda >= p.ronda + CONFIG.pactos.rondas ? 'cumplido' : null)
   for (const id of IDS) {
     const t = e.territorios[id]!
     if (t.dueno === j.id) { t.niebla = false; t.muralla = false }
@@ -673,11 +742,13 @@ function iniciarTurno(e: Estado, ev: Evento[]): void {
 }
 
 function motivoVictoria(e: Estado, j: Jugador): MotivoVictoria | null {
-  if (cuantosTiene(e, j.id) >= CONFIG.dominio[e.jugadores.length]!) return 'dominio'
+  if (dominioDe(e, j.id) >= metaDominio(e)) return 'dominio'
+  if (e.opciones.equipos) return null
   return cumpleObjetivo(e, j.id, objetivo(j.objetivo, e.jugadores.length)) ? 'objetivo' : null
 }
 
 function cerrarTurno(e: Estado, ev: Evento[]): void {
+  e.pactos = e.pactos.filter((p) => p.estado !== 'roto')
   do {
     e.puesto = (e.puesto + 1) % e.orden.length
     if (e.puesto === 0) {
@@ -694,11 +765,13 @@ function cerrarTurno(e: Estado, ev: Evento[]): void {
   iniciarTurno(e, ev)
 }
 
-/** Más puntos; si empatan, más tropas; si siguen empatados, quien jugó más tarde en la ronda. */
+/** Más puntos (en equipos, sumados); si empatan, más tropas; si siguen empatados, quien jugó más tarde en la ronda. */
 function ganadorPorPuntos(e: Estado): number {
-  const tropas = (j: number): number => territoriosDe(e, j).reduce((s, id) => s + e.territorios[id]!.tropas, 0)
+  const sumar = (j: number, f: (x: number) => number): number => equipoDe(e, j).reduce((s, x) => s + f(x), 0)
+  const tropas = (j: number): number => sumar(j, (x) => territoriosDe(e, x).reduce((s, id) => s + e.territorios[id]!.tropas, 0))
+  const puntos = (j: number): number => sumar(j, (x) => puntosDe(e, x))
   return e.orden.filter((j) => e.jugadores[j]!.vivo).reduce((a, b) => {
-    const dif = puntosDe(e, b) - puntosDe(e, a) || tropas(b) - tropas(a)
+    const dif = puntos(b) - puntos(a) || tropas(b) - tropas(a)
     return dif >= 0 ? b : a
   })
 }
@@ -709,5 +782,5 @@ function terminar(e: Estado, ev: Evento[], ganador: number, motivo: MotivoVictor
   e.resultado = { ganador, motivo }
   // Por puntos se termina con la ronda ya cerrada y anotada.
   if (motivo !== 'puntos') e.resumen.dominio.push(e.jugadores.map((x) => cuantosTiene(e, x.id)))
-  ev.push({ tipo: 'partida_terminada', ganador, motivo, objetivo: e.jugadores[ganador]!.objetivo })
+  ev.push({ tipo: 'partida_terminada', ganador, motivo, objetivo: e.jugadores[ganador]!.objetivo || null })
 }

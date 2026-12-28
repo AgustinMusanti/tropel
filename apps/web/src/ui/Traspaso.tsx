@@ -12,7 +12,7 @@ export function Traspaso({ vista, quien, novedades }: { vista: Vista; quien: num
   return (
     <div className="velo" style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>
       <section className="papel cartel" role="dialog" aria-modal="true" aria-labelledby="titulo-traspaso">
-        <Escudo casa={j.casa} className="grande" />
+        <Escudo casa={j.casa} equipo={j.equipo} className="grande" />
         <h2 id="titulo-traspaso">Pasale el dispositivo a {j.nombre}</h2>
         <p>{vista.fase === 'eleccion' ? 'Va a ver su objetivo secreto: que no espíe nadie.' : vista.fase === 'ubicacion' ? `${vista.vuelta === 1 ? 'Primera' : 'Segunda'} vuelta: tiene ${j.porUbicar} tropas para ubicar.` : `Ronda ${vista.ronda}. Recibe ${refuerzosDe(vista, j.id).total} tropas${vista.terreno === 'cosecha' ? `, con ${CONFIG.terreno.tropasCosecha} de la buena cosecha` : ''}.`}</p>
         {lineas.length > 0 && <div className="mientras"><h3>Mientras tanto</h3><ul>{lineas.map((l, i) => <li key={i}>{l}</li>)}</ul></div>}

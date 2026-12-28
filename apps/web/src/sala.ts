@@ -145,7 +145,7 @@ export const crearSala = (nombre: string, casa: Casa): void => saludar({ t: 'cre
 export const mirarSala = (codigo: string): void => { poner({ codigo }); saludar({ t: 'mirar', codigo }) }
 export const entrarASala = (nombre: string, casa: Casa): void => { const { codigo } = leer(); if (codigo) saludar({ t: 'entrar', codigo, nombre, casa }) }
 export function volverASala(): void { const p = pase(); if (p) { poner({ codigo: p.codigo }); saludar({ t: 'volver', ...p }) } }
-export const enSala = (m: Extract<AlServidor, { t: 'sumar_bot' | 'sacar' | 'opciones' | 'empezar' | 'reemplazar' }>): void => { if (!mandar(m)) poner({ error: 'Sin conexión. Probá de nuevo en un momento.' }) }
+export const enSala = (m: Extract<AlServidor, { t: 'sumar_bot' | 'sacar' | 'cambiar_equipo' | 'opciones' | 'empezar' | 'reemplazar' }>): void => { if (!mandar(m)) poner({ error: 'Sin conexión. Probá de nuevo en un momento.' }) }
 /** Dejar la sala antes de empezar libera el lugar. */
 export function dejarSala(): void {
   if (leer().sala?.yo !== null && leer().sala) { mandar({ t: 'salir' }); guardarPase(null) }

@@ -1,6 +1,7 @@
 /** Consultas sobre lo que está a la vista. Sirven igual para el estado completo y para una vista. */
 import { CONFIG } from './config.ts'
 import { IDS, MAPA, existe, nombre, otraPunta, region, rutasDesde, territorio, type RutaMapa } from './mapa.ts'
+import { motivoDePaz, sonCompaneros } from './alianzas.ts'
 import { NEUTRAL, type Carta, type Tablero } from './tipos.ts'
 
 export const jugadorActivo = (t: Tablero): number => t.orden[t.puesto]!
@@ -51,6 +52,8 @@ export function motivoNoAtacar(t: Tablero, j: number, desde: string, hacia: stri
   const o = t.territorios[desde]!, d = t.territorios[hacia]!
   if (o.dueno !== j) return `${nombre(desde)} no es tuyo.`
   if (d.dueno === j) return `${nombre(hacia)} ya es tuyo.`
+  const paz = motivoDePaz(t, j, hacia)
+  if (paz) return paz
   if (o.tropas < 2) return `En ${nombre(desde)} hay una sola tropa: tiene que quedarse.`
   if (!conexion(desde, hacia)) return `${nombre(hacia)} no limita con ${nombre(desde)}.`
   if (d.niebla) return `${nombre(hacia)} está cubierto de niebla: no se lo puede atacar.`
@@ -63,12 +66,18 @@ export function motivoNoReagrupar(t: Tablero, j: number, desde: string, hacia: s
   if (!existe(desde) || !existe(hacia)) return 'Ese territorio no existe.'
   if (desde === hacia) return 'Elegí dos territorios distintos.'
   if (t.territorios[desde]!.dueno !== j) return `${nombre(desde)} no es tuyo.`
-  if (t.territorios[hacia]!.dueno !== j) return `${nombre(hacia)} no es tuyo.`
+  const regalo = sonCompaneros(t, j, t.territorios[hacia]!.dueno)
+  if (t.territorios[hacia]!.dueno !== j && !regalo) return `${nombre(hacia)} no es tuyo.`
   if (t.turno.reagrupesRestantes < 1) return 'Ya reagrupaste este turno.'
   if (t.territorios[desde]!.tropas < 2) return `En ${nombre(desde)} hay una sola tropa: tiene que quedarse.`
+  if (regalo) return conexion(desde, hacia) ? null : `Para pasarle tropas a ${t.jugadores[t.territorios[hacia]!.dueno]!.nombre}, ${nombre(hacia)} tiene que limitar con ${nombre(desde)}.`
   if (!cadenaPropia(t, j, desde).has(hacia)) return `No hay un camino tuyo entre ${nombre(desde)} y ${nombre(hacia)}.`
   return null
 }
+
+/** A dónde pueden ir las tropas de ese país al reagrupar: la cadena propia y los vecinos del compañero. */
+export const destinosDe = (t: Tablero, j: number, desde: string): string[] =>
+  [...cadenaPropia(t, j, desde), ...alcanzables(desde).filter((id) => sonCompaneros(t, j, t.territorios[id]!.dueno))]
 
 export const motivoNoPasoSecreto = (t: Tablero): string | null =>
   t.terreno !== 'mar_bravo' ? 'Paso secreto sirve cuando hay Mar bravo. Guardala para otra ronda.' : t.turno.pasoSecreto ? 'Ya tenés el paso.' : null
@@ -76,6 +85,8 @@ export function motivoNoSabotear(t: Tablero, j: number, id: string): string | nu
   if (!existe(id)) return 'Ese territorio no existe.'
   const d = t.territorios[id]!
   if (d.dueno === j) return 'No podés sabotearte a vos.'
+  const paz = motivoDePaz(t, j, id)
+  if (paz) return paz
   if (!alcanzables(id).some((v) => t.territorios[v]!.dueno === j)) return `${nombre(id)} no limita con ningún territorio tuyo.`
   return d.tropas < 2 ? `En ${nombre(id)} queda una sola tropa: no hay nada que sabotear.` : null
 }

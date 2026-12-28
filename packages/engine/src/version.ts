@@ -1,19 +1,23 @@
-/** Las partidas guardadas con el viento (versión 3) o sin catapultas ni castillos (4) se siguen jugando, con las reglas con que empezaron: se las pasa al formato de hoy. Las de antes tenían otro mapa y no se puede. */
+/** Las partidas guardadas con el viento (versión 3), sin catapultas ni castillos (4) o sin equipos ni pactos (5) se siguen jugando, con las reglas con que empezaron: se las pasa al formato de hoy. Las de antes tenían otro mapa y no se puede. */
 import { sortearTerreno } from './terreno.ts'
 import { VERSION, type Estado, type Evento, type Opciones } from './tipos.ts'
 
-export const seActualiza = (version: unknown): boolean => version === VERSION || version === 3 || version === 4
+export const seActualiza = (version: unknown): boolean => version === VERSION || version === 3 || version === 4 || version === 5
 
 export function opcionesAlDia(o: Opciones): Opciones {
-  if ('obras' in o) return o
+  if ('equipos' in o) return o
   const { viento, ...resto } = o as Opciones & { viento?: unknown }
-  return { ...resto, ...(viento !== undefined && { terreno: viento === true }), obras: false }
+  return { ...resto, ...(viento !== undefined && { terreno: viento === true }), obras: resto.obras ?? false, equipos: false, pactos: false }
 }
 export function estadoAlDia(viejo: Estado): Estado {
   const de = viejo.version as number
   if (de === VERSION) return viejo
   const { viento: _, ...e } = structuredClone(viejo) as Estado & { viento?: unknown }
   Object.assign(e, { version: VERSION, opciones: opcionesAlDia(e.opciones) })
+  e.pactos = []
+  e.turno.cartaDada = false
+  for (const j of e.jugadores) j.equipo = null
+  if (de > 4) return e
   e.turno.disparos = []
   for (const t of Object.values(e.territorios)) Object.assign(t, { catapulta: false, castillo: false })
   if (de > 3) return e

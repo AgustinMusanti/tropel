@@ -3,7 +3,7 @@
  * El servidor es el único que tiene el estado completo; hacia afuera salen solo `vistaPara` y `eventosPara`.
  */
 import {
-  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, estadoAlDia, eventosAlDia, eventosPara, opcionesAlDia, segundosDe, turnoDe, vistaPara,
+  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, equipoDe, estadoAlDia, eventosAlDia, eventosPara, opcionesAlDia, segundosDe, turnoDe, vistaPara,
   type Accion, type Casa, type Estado, type Evento, type Opciones,
 } from '@vendaval/engine'
 import { randomInt, randomUUID } from 'node:crypto'
@@ -34,7 +34,7 @@ const azarNuevo = (): number => randomInt(-(2 ** 31), 2 ** 31)
 class Rechazo extends Error { readonly afuera: boolean; constructor(texto: string, afuera = false) { super(texto); this.afuera = afuera } }
 function exigir(ok: unknown, texto: string): asserts ok { if (!ok) throw new Rechazo(texto) }
 
-interface Lugar extends LugarGuardado { aparatos: Set<Dispositivo>; conectado: boolean; reloj: NodeJS.Timeout | undefined }
+interface Lugar extends LugarGuardado { equipo: number; aparatos: Set<Dispositivo>; conectado: boolean; reloj: NodeJS.Timeout | undefined }
 
 class Sala {
   readonly codigo: string
@@ -57,7 +57,7 @@ class Sala {
   static desde(g: SalaGuardada, deposito: Deposito, ajustes: Ajustes): Sala {
     const s = new Sala(g.codigo, deposito, ajustes)
     // Recién levantado el servidor nadie está conectado: se les da un momento para volver antes de avisar.
-    s.lugares = g.lugares.map((l) => ({ ...l, aparatos: new Set(), conectado: l.llave !== null, reloj: undefined }))
+    s.lugares = g.lugares.map((l) => ({ ...l, equipo: l.equipo ?? 0, aparatos: new Set(), conectado: l.llave !== null, reloj: undefined }))
     for (const l of s.lugares) if (l.llave) s.esperarVuelta(l, 6000)
     Object.assign(s, { opciones: { ...CONFIG.opciones, ...opcionesAlDia(g.opciones) }, estado: g.estado && estadoAlDia(g.estado), eventos: eventosAlDia(g.eventos), n: g.n, tocada: g.tocada })
     // Hasta que vuelva quien tenía que jugar, queda en pausa.
@@ -69,7 +69,7 @@ class Sala {
     this.deposito.guardar({
       v: 1, codigo: this.codigo, tocada: this.tocada, opciones: this.opciones, n: this.n, estado: this.estado, eventos: this.eventos,
       reloj: this.reloj && { clave: this.reloj.clave, resta: this.loQueResta() },
-      lugares: this.lugares.map(({ nombre, casa, control, llave, suplente }) => ({ nombre, casa, control, llave, suplente })),
+      lugares: this.lugares.map(({ nombre, casa, control, llave, suplente, equipo }) => ({ nombre, casa, control, llave, suplente, equipo })),
     })
   }
   cerrar(): void { clearTimeout(this.bot); clearTimeout(this.aviso); for (const l of this.lugares) clearTimeout(l.reloj) }
@@ -78,14 +78,29 @@ class Sala {
 
   sentar(nombre: string, casa: Casa, control: LugarGuardado['control']): Lugar {
     exigir(!this.estado, 'Esa partida ya empezó.')
-    exigir(this.lugares.length < CONFIG.jugadoresMax, 'La sala está llena.')
+    exigir(this.lugares.length < (this.opciones.equipos ? CONFIG.equipos.jugadores : CONFIG.jugadoresMax), 'La sala está llena.')
     exigir(nombre, 'Falta tu nombre.')
     exigir(!this.lugares.some((l) => l.nombre.toLowerCase() === nombre.toLowerCase()), 'Ya hay alguien con ese nombre.')
     const otro = this.lugares.find((l) => l.casa === casa)
     exigir(!otro, `Ese color ya lo tiene ${otro?.nombre}.`)
-    const l: Lugar = { nombre, casa, control, llave: control === 'humano' ? randomUUID() : null, suplente: false, aparatos: new Set(), conectado: true, reloj: undefined }
+    const l: Lugar = { nombre, casa, control, llave: control === 'humano' ? randomUUID() : null, suplente: false, equipo: this.equipoLibre(), aparatos: new Set(), conectado: true, reloj: undefined }
     this.lugares.push(l)
     return l
+  }
+  /** Los dos primeros juegan juntos: es lo más común, dos personas contra dos bots. */
+  private equipoLibre(): number { return this.lugares.filter((l) => l.equipo === 0).length < 2 ? 0 : 1 }
+  cambiarEquipo(i: number): void {
+    const l = this.lugares[i]
+    exigir(!this.estado && this.opciones.equipos && l, 'No se puede cambiar de equipo.')
+    const otro = 1 - l.equipo, alla = this.lugares.filter((x) => x.equipo === otro)
+    if (alla.length >= 2) alla.at(-1)!.equipo = l.equipo
+    l.equipo = otro
+  }
+  ponerOpciones(o: Partial<Opciones>): void {
+    exigir(!o.equipos || this.lugares.length <= CONFIG.equipos.jugadores, 'En 2 contra 2 juegan cuatro: primero sacá a alguien.')
+    // Al pasar a equipos se arman de nuevo, por orden de llegada.
+    if (o.equipos && !this.opciones.equipos) this.lugares.forEach((l, k) => { l.equipo = k < 2 ? 0 : 1 })
+    this.opciones = { ...this.opciones, ...o }
   }
   conectar(l: Lugar, d: Dispositivo): void {
     clearTimeout(l.reloj)
@@ -146,8 +161,12 @@ class Sala {
 
   empezar(): void {
     exigir(!this.estado || this.estado.fase === 'fin', 'La partida ya empezó.')
+    if (this.opciones.equipos) {
+      exigir(this.lugares.length === CONFIG.equipos.jugadores, 'En 2 contra 2 hacen falta cuatro. Podés sumar bots.')
+      exigir(this.lugares.filter((l) => l.equipo === 0).length === 2, 'Tienen que quedar dos por equipo.')
+    }
     exigir(this.lugares.length >= CONFIG.jugadoresMin, 'Hacen falta al menos dos jugadores.')
-    const { estado, eventos } = crearPartida({ semilla: azarNuevo(), opciones: this.opciones, jugadores: this.lugares.map(({ nombre, casa, control }) => ({ nombre, casa, control })) })
+    const { estado, eventos } = crearPartida({ semilla: azarNuevo(), opciones: this.opciones, jugadores: this.lugares.map(({ nombre, casa, control, equipo }) => ({ nombre, casa, control, equipo })) })
     // El mazo se mezcla aparte: que nadie pueda deducirlo de lo que se ve al empezar.
     for (let i = estado.mazo.length - 1; i > 0; i--) { const k = randomInt(i + 1); [estado.mazo[i], estado.mazo[k]] = [estado.mazo[k]!, estado.mazo[i]!] }
     this.estado = estado
@@ -221,18 +240,18 @@ class Sala {
   private repartirPaso(accion: Accion | null, eventos: readonly Evento[]): void {
     this.lugares.forEach((l, i) => {
       if (!l.aparatos.size) return
-      const paso: PasoVisto = { n: this.n, accion: accion && { tipo: accion.tipo, jugador: accion.jugador }, eventos: eventosPara(eventos, i), vista: vistaPara(this.estado!, i) }
+      const paso: PasoVisto = { n: this.n, accion: accion && { tipo: accion.tipo, jugador: accion.jugador }, eventos: eventosPara(eventos, i, equipoDe(this.estado!, i)), vista: vistaPara(this.estado!, i) }
       for (const d of l.aparatos) this.mandarA(d, { t: 'paso', ...paso })
     })
   }
   private mandarFoto(l: Lugar, d: Dispositivo): void {
     if (!this.estado) return
     const i = this.lugares.indexOf(l)
-    this.mandarA(d, { t: 'foto', n: this.n, vista: vistaPara(this.estado, i), eventos: eventosPara(this.eventos, i) })
+    this.mandarA(d, { t: 'foto', n: this.n, vista: vistaPara(this.estado, i), eventos: eventosPara(this.eventos, i, equipoDe(this.estado, i)) })
   }
   async contarSala(solo?: Dispositivo): Promise<void> {
     const direccion = await this.ajustes.direccion()
-    const lugares = this.lugares.map(({ nombre, casa, control, conectado, suplente, llave }) => ({ nombre, casa, control, conectado: llave === null || conectado, suplente }))
+    const lugares = this.lugares.map(({ nombre, casa, control, conectado, suplente, llave, equipo }) => ({ nombre, casa, control, conectado: llave === null || conectado, suplente, equipo }))
     const contar = (d: Dispositivo, yo: number | null): void => {
       if (!solo || solo === d) this.mandarA(d, { t: 'sala', sala: { codigo: this.codigo, yo, lugares, opciones: this.opciones, empezada: this.estado !== null, direccion } })
     }
@@ -250,6 +269,7 @@ function loQueTarda(e: Estado, vistos: readonly Evento[]): number {
   const gano = vistos.some((ev) => ev.tipo === 'territorio_conquistado')
   if (tiradas) return 3900 + (tiradas - 1) * 1500 + (gano ? 900 : 600)
   if (vistos.some((ev) => ev.tipo === 'catapulta_disparada')) return 1500
+  if (vistos.some((ev) => ev.tipo === 'pacto_firmado' || ev.tipo === 'pacto_roto')) return 1300
   return vistos.length ? 650 : 300
 }
 
@@ -257,8 +277,8 @@ function loQueTarda(e: Estado, vistos: readonly Evento[]): number {
 function pausaDelReloj(vistos: readonly Evento[]): number {
   const hay = (...tipos: Evento['tipo'][]): boolean => vistos.some((ev) => tipos.includes(ev.tipo)), tiradas = vistos.filter((ev) => ev.tipo === 'dados_tirados').length
   return (tiradas ? 3900 + (tiradas - 1) * 1500 + (hay('territorio_conquistado') ? 900 : 600) : 0)
-    + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('terreno_cambio') ? 1500 : 0) + (hay('tactica_jugada', 'obra_construida') ? 1000 : 0) + (hay('catapulta_disparada') ? 1200 : 0)
-    + (hay('tropas_movidas', 'carta_levantada', 'canje_realizado', 'bono_pais_usado') ? 700 : 0)
+    + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('terreno_cambio') ? 1500 : 0) + (hay('tactica_jugada', 'obra_construida', 'pacto_firmado', 'pacto_roto') ? 1000 : 0) + (hay('catapulta_disparada') ? 1200 : 0)
+    + (hay('tropas_movidas', 'carta_levantada', 'canje_realizado', 'bono_pais_usado', 'carta_dada') ? 700 : 0)
 }
 
 export class Salas {
@@ -352,7 +372,8 @@ export class Salas {
         case 'reemplazar': return s.reemplazar(Number(m.lugar))
         case 'sumar_bot': exigir(!s.estado, 'La partida ya empezó.'); s.sumarBot(m.nivel === 'picante' ? 'picante' : 'tranquilo'); break
         case 'sacar': s.sacar(Number(m.lugar)); break
-        case 'opciones': exigir(!s.estado, 'La partida ya empezó.'); s.opciones = { ...s.opciones, ...leerOpciones(m.opciones) }; break
+        case 'opciones': exigir(!s.estado, 'La partida ya empezó.'); s.ponerOpciones(leerOpciones(m.opciones)); break
+        case 'cambiar_equipo': s.cambiarEquipo(Number(m.lugar)); break
         default: throw new Rechazo('No entiendo ese mensaje.')
       }
     }

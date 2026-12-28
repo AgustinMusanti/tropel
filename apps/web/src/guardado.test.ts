@@ -31,7 +31,7 @@ test('una partida del formato viejo no se abre, pero se avisa', () => {
     expect(partidaGuardada()).toBeNull()
     expect(hayPartidaVieja()).toBe(true)
   }
-  expect(VERSION).toBe(5)
+  expect(VERSION).toBe(6)
   guardar(nueva())
   expect(hayPartidaVieja()).toBe(false)
   caja.set('vendaval.partida', '{')
@@ -39,7 +39,7 @@ test('una partida del formato viejo no se abre, pero se avisa', () => {
 })
 test('una de cuando había viento se sigue jugando', () => {
   const { terreno: _, ...e } = nueva()
-  const { terreno: __, obras: ___, ...o } = e.opciones
+  const { terreno: __, obras: ___, equipos: _q, pactos: _p, ...o } = e.opciones
   caja.set('vendaval.partida', JSON.stringify({ v: 1, marcas: [], eventos: [{ tipo: 'viento_cambio', ronda: 1, viento: 'popa', pronostico: 'calma' }], estado: { ...e, version: 3, viento: 'popa', pronostico: 'calma', opciones: { ...o, viento: true } } }))
   expect(hayPartidaVieja()).toBe(false)
   const g = partidaGuardada()!
@@ -48,13 +48,19 @@ test('una de cuando había viento se sigue jugando', () => {
   expect(() => aplicar(g.estado, { tipo: 'elegir_pais', jugador: e.orden[0]!, territorio: 'brasil' })).not.toThrow()
 })
 test('una de antes de las catapultas sigue, y sigue sin ellas', () => {
-  const { ...e } = nueva(), { obras: _, ...opciones } = e.opciones, { disparos: __, ...turno } = e.turno
+  const { ...e } = nueva(), { obras: _, equipos: _q, pactos: _p, ...opciones } = e.opciones, { disparos: __, ...turno } = e.turno
   const territorios = Object.fromEntries(Object.entries(e.territorios).map(([id, { catapulta: _c, castillo: _d, ...t }]) => [id, t]))
   caja.set('vendaval.partida', JSON.stringify({ v: 1, marcas: [], eventos: [], estado: { ...e, version: 4, opciones, turno, territorios } }))
   expect(hayPartidaVieja()).toBe(false)
   const g = partidaGuardada()!
   expect(g.estado).toMatchObject({ version: VERSION, opciones: { obras: false }, turno: { disparos: [] } })
   expect(g.estado.territorios.brasil).toMatchObject({ catapulta: false, castillo: false })
+})
+test('una de antes de los equipos sigue, y sigue sin pactos', () => {
+  const { pactos: _, ...e } = nueva(), { equipos: _q, pactos: _p, ...opciones } = e.opciones, { cartaDada: _c, ...turno } = e.turno
+  const jugadores = e.jugadores.map(({ equipo: _e, ...j }) => j)
+  caja.set('vendaval.partida', JSON.stringify({ v: 1, marcas: [], eventos: [], estado: { ...e, version: 5, opciones, turno, jugadores } }))
+  expect(partidaGuardada()!.estado).toMatchObject({ version: VERSION, pactos: [], opciones: { obras: true, equipos: false, pactos: false }, turno: { cartaDada: false }, jugadores: [{ equipo: null }, { equipo: null }] })
 })
 test('borrar no deja nada y quedarse sin espacio no rompe', () => {
   guardar(nueva())

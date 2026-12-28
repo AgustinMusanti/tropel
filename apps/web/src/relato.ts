@@ -1,4 +1,4 @@
-import { CONFIG, INFO_OBRA, INFO_TACTICA, NEUTRAL, INFO_TERRENO, nombre, region, type Evento, type Vista } from '@vendaval/engine'
+import { CONFIG, equipoDe, INFO_OBRA, INFO_TACTICA, NEUTRAL, INFO_TERRENO, nombre, region, type Evento, type Vista } from '@vendaval/engine'
 
 /** El registro de partida: una línea por hecho. */
 export function relatar(eventos: readonly Evento[], v: Vista): string[] {
@@ -31,11 +31,18 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
       case 'comandante_cae': lineas.push(`Cayó el comandante de ${quien(e.jugador)} en ${nombre(e.territorio)}.`); break
       case 'region_completada': lineas.push(`${quien(e.jugador)} completó ${region(e.region).nombre}.`); break
       case 'tactica_jugada': lineas.push(e.rival !== undefined ? `${quien(e.jugador)} espió la mano de ${quien(e.rival)}.` : `${quien(e.jugador)} jugó ${INFO_TACTICA[e.tactica].nombre}${e.territorio ? ` en ${nombre(e.territorio)}` : ''}.`); break
+      case 'tropas_movidas': if (e.para !== undefined) lineas.push(`${quien(e.jugador)} le pasó ${caidas(e.tropas)} a ${quien(e.para)} en ${nombre(e.hacia)}.`); break
+      case 'carta_dada': lineas.push(`${quien(e.jugador)} le dio una carta a ${quien(e.para)}.`); break
+      case 'pacto_propuesto': lineas.push(`${quien(e.jugador)} le propuso un pacto a ${quien(e.rival)}.`); break
+      case 'pacto_firmado': lineas.push(`${quien(e.jugador)} y ${quien(e.rival)} firmaron un pacto por ${e.rondas} rondas.`); break
+      case 'pacto_rechazado': lineas.push(`${quien(e.jugador)} rechazó el pacto con ${quien(e.rival)}.`); break
+      case 'pacto_roto': lineas.push(`${quien(e.jugador)} rompió el pacto con ${quien(e.rival)}.`); break
+      case 'pacto_terminado': lineas.push(e.motivo === 'sin_respuesta' ? `${quien(e.rival)} no contestó: venció la propuesta de ${quien(e.jugador)}.` : e.motivo === 'cumplido' ? `Se cumplió el pacto entre ${quien(e.jugador)} y ${quien(e.rival)}.` : 'Quedan dos jugadores: se terminan los pactos.'); break
       case 'carta_levantada': lineas.push(`${quien(e.jugador)} levantó una carta.`); break
       case 'bono_pais_usado': lineas.push(`${quien(e.jugador)} usó la carta de ${nombre(e.territorio)}: +${e.tropas} tropas.`); break
       case 'canje_realizado': lineas.push(`${quien(e.jugador)} canjeó tres cartas por ${e.tropas} tropas.`); break
       case 'jugador_eliminado': lineas.push(`${quien(e.jugador)} se quedó sin países. Buen provecho, ${quien(e.por)}.`); break
-      case 'partida_terminada': lineas.push(`Ganó ${quien(e.ganador)}.`); break
+      case 'partida_terminada': lineas.push(v.opciones.equipos ? `Ganaron ${equipoDe(v, e.ganador).map(quien).join(' y ')}.` : `Ganó ${quien(e.ganador)}.`); break
       case 'tiempo_agotado': lineas.push(`Se terminó el tiempo de ${quien(e.jugador)}.`); break
       case 'terreno_cambio': if (e.ronda > 1) lineas.push(`Ronda ${e.ronda}. ${INFO_TERRENO[e.terreno].texto}`); break
     }

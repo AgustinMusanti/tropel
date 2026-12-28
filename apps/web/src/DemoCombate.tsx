@@ -9,8 +9,8 @@ import { cambiarVelocidad, jugar, ponerEscena, saltear, usarJuego } from './jueg
 
 type Puesta = Record<string, [dueno: number, tropas: number]>
 /** Mesa llena, siempre la misma, con los países que importan puestos a mano. */
-function mesa(puesta: Puesta, n = 3): Estado {
-  const { estado: e } = crearPartida({ semilla: 12, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano' })) })
+function mesa(puesta: Puesta, n = 3, equipos = false): Estado {
+  const { estado: e } = crearPartida({ semilla: 12, opciones: { equipos }, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano', ...(equipos && { equipo: i % 2 }) })) })
   e.orden = e.jugadores.map((j) => j.id)
   e.fase = 'ataque'
   e.terreno = 'despejado'
@@ -90,14 +90,22 @@ const OBRAS: Caso[] = [
   obra('Toma de un castillo', atacar('francia', 'espana'), 'espana', (ev) => conquista(ev)),
   obra('Ataque a un castillo', atacar('francia', 'alemania'), 'alemania', (ev) => dados(ev)[0]!.bajasAtaque === 1),
 ]
+const enPacto = (e: Estado, de: number, a: number, estado: 'propuesto' | 'firme'): Estado => { e.pactos = [{ de, a, estado, ronda: e.ronda }]; return e }
+const ALIANZAS: Caso[] = [
+  { nombre: 'Pacto firmado', accion: { tipo: 'responder_pacto', jugador: 0, rival: 2, acepta: true }, estado: () => enPacto(mesa({}, 4), 2, 0, 'propuesto') },
+  { nombre: 'Pacto roto', accion: { tipo: 'romper_pacto', jugador: 0 }, estado: () => enPacto(mesa({}, 4), 0, 2, 'firme') },
+  { nombre: 'Tropas al compañero', accion: { tipo: 'reagrupar', jugador: 0, desde: 'argentina', hacia: 'brasil', tropas: 5, comandante: false }, estado: () => ({ ...mesa({ argentina: [0, 6], brasil: [2, 1] }, 4, true), fase: 'reagrupar' }) },
+  { nombre: 'Carta al compañero', accion: { tipo: 'dar_carta', jugador: 0, carta: 0 }, estado: () => { const e = mesa({}, 4, true); e.jugadores[0]!.mano = [crearMazo()[0]!]; e.mazo = e.mazo.filter((c) => c.id > 0); return e } },
+]
 const MOMENTOS: Caso[] = [
-  ...OBRAS,
+  ...OBRAS, ...ALIANZAS,
   cambio('Llega: despejado', 'nieve', 'despejado'), cambio('Llega: nieve', 'despejado', 'nieve'), cambio('Llega: barro', 'nieve', 'barro'), cambio('Llega: arena', 'barro', 'arena'), cambio('Llega: mar bravo', 'arena', 'mar_bravo'), cambio('Llega: cosecha', 'mar_bravo', 'cosecha'),
   con('Ataque con nieve', 'nieve', 'estados_unidos', 'canada'), con('Ataque con mar bravo', 'mar_bravo', 'brasil', 'nigeria'),
   {
     nombre: 'Cae un comandante', accion: atacar('francia', 'espana', 'a_fondo'), vale: (ev) => conquista(ev),
     estado: () => { const e = mesa({ francia: [0, 7], espana: [1, 1] }); e.opciones.comandante = true; e.jugadores[1]!.comandante.territorio = 'espana'; return e },
   },
+  { nombre: 'Victoria en equipo', accion: { tipo: 'terminar_turno', jugador: 0 }, estado: () => mesa(Object.fromEntries(IDS.slice(0, 31).map((id, i) => [id, [i % 2 * 2, 1 + (i % 4)]])), 4, true) },
   { nombre: 'Victoria', accion: { tipo: 'terminar_turno', jugador: 0 }, estado: () => mesa(Object.fromEntries(IDS.slice(0, 26).map((id, i) => [id, [0, 1 + (i % 4)]]))) },
 ]
 

@@ -3,7 +3,7 @@ import { seActualiza, type Casa, type Control, type Estado, type Evento, type Op
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export interface LugarGuardado { nombre: string; casa: Casa; control: Control; llave: string | null; suplente: boolean }
+export interface LugarGuardado { nombre: string; casa: Casa; control: Control; llave: string | null; suplente: boolean; /** En las salas de antes no estaba. */ equipo?: number }
 export interface SalaGuardada {
   v: 1
   codigo: string

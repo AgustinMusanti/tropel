@@ -18,6 +18,7 @@ import { Ausentes, TeToca } from './ui/EnLinea.tsx'
 import { Franja } from './ui/Franja.tsx'
 import { Inicio } from './ui/Inicio.tsx'
 import { Secretos } from './ui/Mano.tsx'
+import { Propuesta } from './ui/Pactos.tsx'
 import { Opciones } from './ui/Opciones.tsx'
 import { SeAcabo } from './ui/Reloj.tsx'
 import { SinSonido } from './ui/Sonido.tsx'
@@ -64,7 +65,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const deQuien = turnoDe(vista)
   useEffect(() => { setVentana((v) => (v === 'cartas' ? null : v)) }, [deQuien])
   return (
-    <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-terreno={vista.opciones.terreno} data-plegado={plegado} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
+    <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-equipos={vista.opciones.equipos} data-terreno={vista.opciones.terreno} data-plegado={plegado} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
       <h1 className="solo-lector">Vendaval</h1>
       <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} plegado={plegado} alPlegar={() => setPlegado(!plegado)} />
       <Marco />
@@ -75,6 +76,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
       </div>}
       {!barra && !pasar && !fin && mira === null && <Cumplido vista={vista} />}
       {enLinea && <><TeToca vista={vista} /><Ausentes /></>}
+      {!barra && !pasar && !fin && <Propuesta vista={vista} />}
       {mira !== null && 'azar' in estado && (presente === mira ? <Objetivo estado={estado} quien={mira} /> : <Traspaso vista={vista} quien={mira} novedades={[]} />)}
       {pasar && <Traspaso vista={vista} quien={turnoDe(vista)} novedades={eventos.slice(marcas[turnoDe(vista)] ?? 0)} />}
       {fin && <Final vista={vista} />}

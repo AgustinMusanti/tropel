@@ -10,7 +10,7 @@ export function jugar(
   semilla: number, niveles: Nivel[], opciones: Partial<Opciones> = {}, alPaso?: (e: Estado, ev: Evento[]) => void, maxRondas = 80, sinObras: (jugador: number) => boolean = () => false,
 ): Final {
   let { estado } = crearPartida({
-    semilla, opciones, jugadores: niveles.map((control, i) => ({ nombre: `Bot ${i + 1}`, casa: CASAS[i]!, control })),
+    semilla, opciones, jugadores: niveles.map((control, i) => ({ nombre: `Bot ${i + 1}`, casa: CASAS[i]!, control, ...(opciones.equipos && { equipo: i % 2 }) })),
   })
   const az = { azar: semilla ^ 0x5bd1e995 }
   const rnd = (): number => siguiente(az)

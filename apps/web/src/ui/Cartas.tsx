@@ -1,4 +1,4 @@
-import { CONFIG, debeCanjear, INFO_TACTICA, motivoNoBono, motivoNoPasoSecreto, nombre, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
+import { companeroDe, CONFIG, debeCanjear, INFO_TACTICA, motivoNoBono, motivoNoDarCarta, motivoNoPasoSecreto, nombre, sonCompaneros, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
 import { elegirModo, jugar, turnoDe } from '../juego.ts'
@@ -26,6 +26,7 @@ export function Cartas({ vista: v, propuesta = [], alCerrar }: { vista: Vista; p
   const { iguales, distintas, incremento, tope } = CONFIG.canje
   const hoy = (base: number): number => Math.min(tope, base + incremento * v.canjes)
   const porque = una ? motivoNoBono(v, yo, una) : null
+  const otro = companeroDe(v, yo), socio = otro === null ? null : v.jugadores[otro]!, noDar = socio && motivoNoDarCarta(v, yo)
   return (
     <dialog ref={ref} className="papel ventana cartas" onClose={alCerrar} onClick={(ev) => { if (ev.target === ev.currentTarget) alCerrar() }} aria-labelledby="titulo-cartas">
       <div className="ventana-hoja">
@@ -44,6 +45,9 @@ export function Cartas({ vista: v, propuesta = [], alCerrar }: { vista: Vista; p
         {una && (porque === null
           ? <button type="button" className="boton principal" onClick={() => hacer({ tipo: 'usar_bono', jugador: yo, carta: una.id })}>+{CONFIG.bonoPais} en {nombre(una.pais)}</button>
           : <p className="aclaracion">{porque}</p>)}
+        {una && socio && !obligado && (noDar === null
+          ? <button type="button" className="boton" onClick={() => hacer({ tipo: 'dar_carta', jugador: yo, carta: una.id })}>Dársela a {socio.nombre}</button>
+          : <p className="aclaracion">{noDar}</p>)}
         {una && v.opciones.tacticas && !obligado && v.fase !== 'carta' && (v.turno.tacticaJugada
           ? <p className="aclaracion">Ya jugaste una táctica este turno.</p>
           : <Tactica v={v} carta={una} hacer={hacer} alCerrar={alCerrar} />)}
@@ -52,6 +56,12 @@ export function Cartas({ vista: v, propuesta = [], alCerrar }: { vista: Vista; p
         {cartas.length === 3 && valor !== null && !puedeCanjear && <p className="aclaracion">Combinan, pero se canjean en tus refuerzos, antes de atacar.</p>}
         {mano.length > 0 && cartas.length < 3 && puedeCanjear && <p className="aclaracion">{obligado ? `Con ${CONFIG.manoMaxima} cartas hay que canjear antes de seguir. ` : ''}Tres símbolos iguales valen {hoy(iguales)} tropas; tres distintos, {hoy(distintas)}.{marca && ' Quedan marcadas las que combinan.'}</p>}
         {!cartas.length && mano.length > 0 && !puedeCanjear && <p className="aclaracion">Tocá una carta para ver qué podés hacer con ella.</p>}
+        {socio?.mano && socio.mano.length > 0 && (
+          <section className="espiada">
+            <h3>Las cartas de {socio.nombre}</h3>
+            <span className="mis-cartas">{socio.mano.map((c) => <span key={c.id}><Icono de={c.simbolo} />{nombre(c.pais)}</span>)}</span>
+          </section>
+        )}
         {espia && (
           <section className="espiada">
             <h3>La mano de {v.jugadores[espia.rival]!.nombre}</h3>
@@ -66,7 +76,7 @@ export function Cartas({ vista: v, propuesta = [], alCerrar }: { vista: Vista; p
 function Tactica({ v, carta, hacer, alCerrar }: { v: Vista; carta: Carta; hacer: (a: Accion, sigue?: boolean) => void; alCerrar: () => void }): ReactNode {
   const yo = turnoDe(v), t = carta.tactica, base = { tipo: 'jugar_tactica', jugador: yo, carta: carta.id } as const
   if (t === 'espia') {
-    return <div className="a-quien"><p>¿A quién espiás?</p>{v.jugadores.filter((j) => j.id !== yo && j.vivo).map((j) => <button key={j.id} type="button" className="boton" onClick={() => hacer({ ...base, rival: j.id }, true)}>{j.nombre}</button>)}</div>
+    return <div className="a-quien"><p>¿A quién espiás?</p>{v.jugadores.filter((j) => j.id !== yo && j.vivo && !sonCompaneros(v, yo, j.id)).map((j) => <button key={j.id} type="button" className="boton" onClick={() => hacer({ ...base, rival: j.id }, true)}>{j.nombre}</button>)}</div>
   }
   if (t === 'paso_secreto') {
     const no = motivoNoPasoSecreto(v)

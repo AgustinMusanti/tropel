@@ -1,6 +1,7 @@
 /** Catapultas y castillos: qué son y por qué no se puede construir o disparar. Sirve igual para el estado completo y para una vista. */
 import { CONFIG } from './config.ts'
 import { existe, IDS, nombre } from './mapa.ts'
+import { motivoDePaz } from './alianzas.ts'
 import { alcanzables } from './tablero.ts'
 import type { Blanco, Obra, Tablero } from './tipos.ts'
 
@@ -53,6 +54,8 @@ export function motivoNoDisparar(t: Tablero, j: number, desde: string, hacia: st
   if (!existe(hacia)) return 'Ese territorio no existe.'
   const d = t.territorios[hacia]!
   if (d.dueno === j) return `${nombre(hacia)} es tuyo.`
+  const paz = motivoDePaz(t, j, hacia)
+  if (paz) return paz
   if (!aTiro(desde).includes(hacia)) return `${nombre(hacia)} queda a más de ${K.alcance} países de ${nombre(desde)}.`
   if (d.niebla) return `${nombre(hacia)} está cubierto de niebla: no se puede apuntar.`
   if (blanco === 'castillo') return d.castillo ? null : `En ${nombre(hacia)} no hay castillo.`

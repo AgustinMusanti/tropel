@@ -2,24 +2,24 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Lo último que se pidió (Kamchatka, ruta Chile – Nueva Zelanda, objetivos más claros, reloj, música y balance) está resumido en las decisiones de acá abajo y manda sobre las tres. Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: catapultas y castillos terminados, a la espera de que los aprueben. Sigue, un commit por sección: 2 contra 2 y pactos, bots con nombre, balance.** Marco de madera, mapa, terreno, celular, música, animaciones, dados, combates y reparto están aprobados: no cambiarlos. No está publicado en internet: no hacerlo sin pedido.
+**Hito actual: 2 contra 2 y pactos terminados, a la espera de que los aprueben. Sigue, un commit por sección: bots con nombre, balance y cierre.** Marco de madera, mapa, terreno, catapultas y castillos, celular, música, animaciones, dados, combates y reparto están aprobados: no cambiarlos. No está publicado en internet: no hacerlo sin pedido.
 
 ## Comandos
 - `npm run dev`: compila la web y levanta el juego con sus salas en un solo proceso y puerto (5173 o `PORT`), y muestra la dirección para el celular. No se actualiza al tocar el código. `npm run build` y `npm start` hacen lo mismo por separado, para publicarlo (variables en `apps/server/src/index.ts`).
 - `npm test` · `npm run cobertura` · `npm run tipos`
-- `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. `--sin-obras` y `--duelo` (media mesa no construye) miden catapultas y castillos. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
+- `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. `--sin-obras` y `--duelo` (media mesa no construye) miden catapultas y castillos; `--equipos` juega 2 contra 2 y `--sin-pactos` los apaga. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
 - `npm run mapa`: regenera `packages/engine/src/mapa.datos.ts` y las líneas de agua de la web a partir de Natural Earth. Países, fichas y rutas se editan en `packages/engine/scripts/mundo.ts`.
-- `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, terreno, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?eliminado`, `?completo`, `?terreno=nieve`, `?obras`, `?refuerzos`).
-- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 22 pantallas en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
+- `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, terreno, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?eliminado`, `?completo`, `?terreno=nieve`, `?obras`, `?refuerzos`, `?equipos`, `?pacto`, `?propuesta`).
+- `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 30 pantallas en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
 - `npm run celular -w @vendaval/web`: con el servidor levantado, los cuatro tamaños de celular acostados y girados con gestos de dedo (arrastre, pellizco, toques, ventanas), la entrada, un iPhone simulado y el sonido entrando por la IP.
 - `npm run texturas -w @vendaval/web`: vuelve a dibujar las texturas de madera y hierro (`src/tablero/texturas/`, menos de 400 KB en total). Una sola: `-- viga`.
-- `npm run partida -w @vendaval/web`: juega 4 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor. Una sola: `-- 0` a `-- 3`.
-- `npm run en-linea -w @vendaval/web`: partidas por sala con varios navegadores, recarga, reinicio del servidor y reemplazo por bot. Levanta su propio servidor. Una sola: `-- 0` o `-- 1`.
+- `npm run partida -w @vendaval/web`: juega 6 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor. Una sola: `-- 0` a `-- 5` (la 4 es 2 contra 2; la 5, cuatro personas con pactos).
+- `npm run en-linea -w @vendaval/web`: partidas por sala con varios navegadores, recarga, reinicio del servidor y reemplazo por bot. Levanta su propio servidor. Una sola: `-- 0` a `-- 2` (la 2 es 2 contra 2).
 - `npm run tiempo -w @vendaval/web`: el reloj en el navegador, compartido y por sala, con los segundos acortados (`VENDAVAL_SEGUNDO`). Levanta su propio servidor.
 
 ## Arquitectura
 - `packages/engine`: motor puro. Node corre los `.ts` directo, así que los imports llevan extensión y no hay sintaxis que no se pueda borrar (enums, etc.).
-  - `config.ts` todos los números · `motor.ts` `aplicar(estado, acción) → { estado, eventos }` · `tablero.ts` consultas y motivos ("Brasil no limita con India") · `combate.ts` dados y probabilidad exacta · `obras.ts` catapultas y castillos · `vista.ts` lo único que puede salir hacia un jugador · `bots.ts` deciden con una `Vista`, no con el estado.
+  - `config.ts` todos los números · `motor.ts` `aplicar(estado, acción) → { estado, eventos }` · `tablero.ts` consultas y motivos ("Brasil no limita con India") · `combate.ts` dados y probabilidad exacta · `obras.ts` catapultas y castillos · `alianzas.ts` equipos y pactos (quién está con quién, `metaDominio`, `motivoDePaz`) · `vista.ts` lo único que puede salir hacia un jugador · `bots.ts` deciden con una `Vista`, no con el estado.
   - Una acción inválida lanza `AccionInvalida` con un mensaje listo para mostrar.
 - `sim/`: partidas entre bots y simulador en paralelo.
 - `apps/server`: `salas.ts` quién está, turnos, bots y qué ve cada uno · `servidor.ts` HTTP (sirve la web compilada) y WebSocket en `/ws` · `leer.ts` arma de nuevo todo lo que llega de afuera · `guardado.ts` un archivo por sala en `~/.vendaval/salas` · `protocolo.ts` los mensajes · `red.ts` la IP de la casa.
@@ -31,7 +31,10 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Catapultas y castillos (`obras.ts`, números en `config.ts`): cuestan 3 tropas, no 4 como decía el pedido. Medido con `--duelo` (parejo sería 50 %), quien construye gana 39 % de a dos y 46 % de a cuatro con costo 4; con 3, 44 % y 48 %. El bot construye solo si los refuerzos pasan el costo.
 - La catapulta alcanza 2 pasos por tierra o por mar, también a neutrales, y nunca a un país con 1 tropa. La niebla la frena; el terreno no. Al tomar su país cambia de dueño, y si el conquistador ya tiene 2 se pierde. Recién tomada puede disparar ese mismo turno.
 - El castillo suma un dado sin pasar de 3, y nunca le saca dados a quien ya tira más por otra cosa. Los neutrales no tienen obras.
-- `VERSION` 5. Lo guardado con la 4 sigue sin obras. Lo guardado con viento (versión 3) se pasa al formato nuevo en `version.ts` y sigue: queda despejado, con terreno solo si jugaba con viento. Lo de antes tenía otro mapa y no se abre.
+- 2 contra 2 (`opciones.equipos`, apagada; se elige con el modo, no con un interruptor): cada jugador lleva `equipo` 0 o 1 y el orden sale intercalado. No hay objetivos (`objetivo` es `''`): gana el equipo que junte 30 países al cerrar el turno de cualquiera de los dos, o que deje afuera al otro. El 30 sale de `--equipos`: mediana de 7 rondas y ninguna victoria en la primera; con 27 era 6 y con 31, 8.
+- Las tropas pasan al compañero al reagrupar, solo a un país suyo vecino, y sin el comandante. Una carta por turno, y nunca a quien ya tiene 5.
+- Pactos (`opciones.pactos`, prendida): todos contra todos desde 4 jugadores. Se contesta en el turno propio; cada parte queda atada dos turnos. Romperlo libera a los dos recién cuando cierra ese turno. La propuesta vence cuando le vuelve a tocar a quien la hizo. También frenan Sabotaje y catapultas.
+- `VERSION` 6. Lo guardado con la 5 sigue sin equipos ni pactos, y lo de la 4, además, sin obras. Lo guardado con viento (versión 3) se pasa al formato nuevo en `version.ts` y sigue: queda despejado, con terreno solo si jugaba con viento. Lo de antes tenía otro mapa y no se abre.
 - Balance (modo tranquilo): refuerzos territorios/4, neutrales con 6 tropas, dominio 30/24/22/20/19. Los neutrales fuertes y las pocas tropas de arranque son lo que evita que alguien gane en la primera ronda (meta: menos de 0,5 %). Detalle en `docs/balance.md`; todo sale de `config.ts`.
 - Al conquistar entra 1 tropa sola y `ocupar` mueve el resto: ningún territorio queda en 0. Si no hay nada que elegir, no pregunta.
 - "Combate" = asaltos seguidos entre el mismo origen y destino. Define Moral alta y el +1 del comandante defensor.
@@ -51,6 +54,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Si juega más de una persona, los secretos existen en la página solo durante el turno propio, después del traspaso, y se ven manteniendo apretado. Con una sola persona alcanza con tocar y no hay traspaso.
 - Se guarda antes de animar: recargar en medio de un combate no vuelve a tirar los dados. Se guarda una sola partida.
 - Los bots juegan a velocidad rápida, salvo cuando atacan: los dados se leen siempre igual. Pausan solo antes de atacar.
+- En un dispositivo compartido los compañeros tampoco se ven las cartas: `vistaPara(e, yo, false)`. Tampoco hay pantalla de objetivo en 2 contra 2.
 - En un dispositivo compartido nada delata qué carta salió: se levanta boca abajo y el +3 se usa desde "Usar cartas".
 - El reloj arranca al tocar "Soy…" y frena con los dados y las animaciones. El aviso de objetivo cumplido está solo dentro de "Cartas y objetivo".
 - Una partida guardada con otro mapa no se abre: se avisa y se ofrece empezar otra.
@@ -58,6 +62,8 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 
 ### Partida por sala
 - El servidor es el único con el estado completo. Hacia afuera salen solo `vistaPara` y `eventosPara`; `servidor.test.ts` revisa cada mensaje de partidas enteras.
+- En 2 contra 2 cada uno ve la mano de su compañero, en la vista y en los eventos; los rivales, nunca.
+- Los equipos los arma quien creó la sala; los dos primeros en entrar quedan juntos. No empieza sin cuatro lugares y dos por equipo.
 - El azar se renueva con el del sistema en cada jugada, y el mazo se mezcla aparte: no se pueden deducir de lo que se ve.
 - En la web, `estado` pasa a ser la vista que mandó el servidor (`enLinea`). Los pasos se encolan en `juego.ts`; si se juntan, se ven más rápido y al final instantáneos. Al reconectar llega una `foto`, sin animar.
 - Cada jugada lleva el número del último paso visto: sobre una mesa vieja, no vale.
@@ -90,6 +96,8 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - Las animaciones no deciden nada: muestran eventos. Pase lo que pase, al terminar `mesa` = `estado.territorios`.
 - Las rutas van en un SVG aparte del lienzo: se resaltan sin redibujar el mapa. `clima` es la condición mostrada, que cambia a mitad de su anuncio.
 - El terreno se ve en `mapa/Clima.tsx`: un lienzo entre la tierra y las rutas (`mapa/terreno.ts`), dibujado una vez por cambio, y pocos copos o rachas sueltos (menos en el celular). Nunca debajo de una ficha o un nombre, ni sobre el filo del dueño. En reposo tiene que verse bien igual: con movimiento reducido queda quieto.
+- Los equipos son Cobre y Plata: comparten el metal del borde del escudo (cobre con remaches, plata lisa) y un aro igual en sus fichas, que existe solo en 2 contra 2. El color sigue siendo de cada jugador.
+- Con pactos, toda la placa se toca (`ui/Pactos.tsx`). El lazo es una soga con los dos colores que se dibuja en la franja según `pactos`; el escenario solo pone el cartel y el sonido. Romper pide confirmar. Una propuesta no frena la jugada.
 - La placa del terreno (`ui/Terreno.tsx`) usa la chapa de los jugadores; con cinco o seis en el celular muestra solo los dos dibujos. El peso del terreno en un ataque se escribe con `INFO_TERRENO[..].breve` al lado de la probabilidad y arriba de los dados.
 - El castillo son torres que asoman detrás de la ficha, y la catapulta una chapa de madera a su izquierda: se ven también con el mapa entero, porque son públicas. Disparar pide confirmar: un toque errado no gasta el tiro. Con el ataque elegido, en pantallas chicas el botón es solo el dibujo, para que "Terminar ataque" no quede escondido.
 - Los disparos se ven siempre a velocidad normal, también los de los bots. Si el blanco queda más cerca por el borde del mapa, la piedra sale por uno y entra por el otro. Cada efecto dura menos de 1,2 s.

@@ -25,7 +25,7 @@ Un mapa del mundo de atlas antiguo donde cada combate se ve: los soldaditos marc
 
 ## Capabilities and Constraints
 - 36 países en 6 continentes y 17 rutas marítimas, con geometría real simplificada (Natural Earth) y 12 objetivos. No expresa postura sobre límites ni soberanía.
-- Opciones de partida, invisibles si están apagadas: condiciones del terreno, catapultas y castillos (de fábrica, prendidos), cartas tácticas y comandante (apagadas). No se suman sistemas.
+- Opciones de partida, invisibles si están apagadas: condiciones del terreno, catapultas y castillos, y pactos desde cuatro jugadores (de fábrica, prendidos), cartas tácticas y comandante (apagadas). Aparte se elige el modo: todos contra todos o 2 contra 2. No se suman más sistemas.
 - 60 fps en un celular de gama media: se anima solo `transform` y `opacity`.
 - Área táctil mínima 44 px; el mapa se usa con zoom y desplazamiento en 375 px.
 - Funciona sin conexión en modo local. Sin archivos de terceros para sonido; fuentes autoalojadas con licencia libre.

@@ -42,6 +42,13 @@
 .escudo .filo { fill: none; stroke: rgb(0 0 0 / 0.5); stroke-width: 0.8; stroke-linejoin: round; transform: scale(0.88); transform-origin: 20px 22px; }
 .escudo.partido .metal { stroke: url(#canto-oxido); }
 
+/* En equipos el borde es del metal que comparten los compañeros: cobre con remaches, plata lisa. */
+.escudo .remaches { fill: none; stroke: none; }
+.escudo[data-equipo] .canto { stroke-width: 10; }
+.escudo[data-equipo] .metal { stroke: var(--metal); stroke-width: 6.500; }
+.escudo[data-equipo='0'] .remaches { stroke: #5a2810; stroke-width: 2.600; stroke-linecap: round; stroke-dasharray: 0 7.600; }
+.escudo[data-equipo='1'] .remaches { stroke: #8d9aa5; stroke-width: 1; }
+
 /* ---------- Placas de los jugadores ---------- */
 .franja { text-shadow: 0 1px 2px rgb(0 0 0 / 0.85); }
 .jugadores li { position: relative; border-image: url('./texturas/placa.webp') 28 fill / 14px; text-shadow: 0 -1px 0 rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.12); filter: drop-shadow(1px 3px 2px rgb(8 4 1 / 0.6)); }
@@ -58,6 +65,21 @@
 /* La del terreno es de la misma chapa. */
 .placa-terreno { border-image: url('./texturas/placa.webp') 28 fill / 14px; text-shadow: 0 -1px 0 rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.12); filter: drop-shadow(1px 3px 2px rgb(8 4 1 / 0.6)); }
 .placa-terreno:hover { filter: drop-shadow(1px 3px 2px rgb(8 4 1 / 0.6)) brightness(1.12); }
+/* Con pactos, toda la placa se toca. */
+.tocar-escudo { position: absolute; inset: -4px 0; z-index: 2; padding: 0; border: 0; border-radius: 5px; background: none; cursor: pointer; }
+.jugadores li:has(.tocar-escudo:hover) { filter: drop-shadow(1px 3px 2px rgb(8 4 1 / 0.6)) brightness(1.12); }
+/* La soga del pacto: trenzada con los colores de los dos. */
+.lazos { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+.lazos path { fill: none; stroke-width: 4; stroke-linecap: butt; }
+.lazos .borde { stroke: #1a100a; stroke-width: 7; stroke-linecap: round; }
+.lazos circle { stroke: #1a100a; stroke-width: 1.800; }
+.lazos .cruce { stroke: #1a100a; stroke-width: 1.800; }
+.lazos .firme { animation: ata 420ms var(--sale); }
+.lazos .punta { transform-box: fill-box; transform-origin: 50% 0; animation: corta 700ms var(--sale); }
+.lazos .punta.otra { animation-name: corta-otra; }
+@keyframes ata { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes corta { from { transform: rotate(-75deg); } 45% { transform: rotate(18deg); } 72% { transform: rotate(-8deg); } }
+@keyframes corta-otra { from { transform: rotate(75deg); } 45% { transform: rotate(-18deg); } 72% { transform: rotate(8deg); } }
 /* El reloj es una ventanita hundida en la chapa. */
 .franja .reloj { padding: 1px 6px; border: 0; border-radius: 3px; background: #15110e; color: #ffc48a; text-shadow: none; box-shadow: inset 0 2px 3px #000, 0 1px 0 rgb(255 255 255 / 0.55); }
 .franja .reloj.apura { background: #a11f0c; color: #fff7df; }
@@ -122,4 +144,4 @@
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .escudo { width: 29px; height: 34px; }
 }
 @container marco (min-width: 861px) and (max-width: 1180px) { [data-terreno='true']:is([data-jugadores='5'], [data-jugadores='6']) .jugadores .quien { display: none; } }
-@media (prefers-reduced-motion: reduce) { .jugadores .activo::after { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .jugadores .activo::after { opacity: 0.6; } .lazos g { animation: none !important; } }

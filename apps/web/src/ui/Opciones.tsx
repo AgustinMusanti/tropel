@@ -4,10 +4,10 @@ import type { Velocidad } from '../animacion/escenario.ts'
 import { Icono } from '../iconos.tsx'
 import { cambiarAudio, cambiarVelocidad, irAlInicio, usarJuego } from '../juego.ts'
 import { ProbarSonido } from './Sonido.tsx'
-import { ComoSeJuega, tiempoDe } from './Reglas.tsx'
+import { ComoSeJuega, tiempoDe, valenPactos } from './Reglas.tsx'
 
 const VELOCIDADES: [Velocidad, string][] = [['normal', 'Normal'], ['rapida', 'Rápida'], ['instantanea', 'Instantánea']]
-const NOMBRES: Record<Exclude<keyof TOpciones, 'tiempo'>, string> = { repartoAlAzar: 'reparto al azar', terreno: 'condiciones del terreno', obras: 'catapultas y castillos', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
+const NOMBRES: Record<Exclude<keyof TOpciones, 'tiempo'>, string> = { equipos: 'equipos de a dos', pactos: 'pactos', repartoAlAzar: 'reparto al azar', terreno: 'condiciones del terreno', obras: 'catapultas y castillos', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
 
 /** Música y efectos por separado: silencio y volumen. Se recuerda en este dispositivo. */
 function Sonido(): ReactNode {
@@ -30,9 +30,9 @@ function Sonido(): ReactNode {
 
 export function Opciones({ alCerrar }: { alCerrar: () => void }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null)
-  const opciones = usarJuego((j) => j.estado.opciones), velocidad = usarJuego((j) => j.velocidad), enLinea = usarJuego((j) => j.enLinea)
+  const opciones = usarJuego((j) => j.estado.opciones), cuantos = usarJuego((j) => j.estado.jugadores.length), velocidad = usarJuego((j) => j.velocidad), enLinea = usarJuego((j) => j.enLinea)
   useEffect(() => { ref.current?.showModal() }, [])
-  const prendidas = (Object.keys(NOMBRES) as (keyof typeof NOMBRES)[]).filter((k) => opciones[k]).map((k) => NOMBRES[k])
+  const prendidas = (Object.keys(NOMBRES) as (keyof typeof NOMBRES)[]).filter((k) => opciones[k] && (k !== 'pactos' || valenPactos(opciones, cuantos))).map((k) => NOMBRES[k])
   return (
     <dialog ref={ref} className="papel ventana" onClose={alCerrar} onClick={(ev) => { if (ev.target === ev.currentTarget) alCerrar() }} aria-labelledby="titulo-opciones">
       <div className="ventana-hoja">

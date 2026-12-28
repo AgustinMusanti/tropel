@@ -5,8 +5,8 @@ const FORMA = 'M4 4.500C10 6 15 5.500 20 3 25 5.500 30 6 36 4.500V22C36 32.500 2
 /** Por dónde se parte: los dos pedazos comparten la misma grieta. */
 const GRIETA = 'L21 9 16.500 17 23 24 18 32 21.500 38 19 48'
 
-/** El escudo de una casa: su color y su emblema. Partido, para quien quedó afuera. El color sale de `--casa` y `--sobre`. */
-export function Escudo({ casa, partido = false, className = '' }: { casa: Casa; partido?: boolean; className?: string }): ReactNode {
+/** El escudo de una casa: su color y su emblema. Partido, para quien quedó afuera. En equipos, los compañeros comparten el metal del borde. El color sale de `--casa` y `--sobre`. */
+export function Escudo({ casa, partido = false, equipo = null, className = '' }: { casa: Casa; partido?: boolean; equipo?: number | null; className?: string }): ReactNode {
   const entero = (
     <>
       <path d={FORMA} className="canto" />
@@ -15,11 +15,12 @@ export function Escudo({ casa, partido = false, className = '' }: { casa: Casa; 
       <use href={`#emblema-${casa}`} x="8.500" y="10" width="23" height="23" />
       <path d="M7 8C12 8.800 16 8 20 6 24 8 28 8.800 33 8V15C24 14 13 17 7 24z" fill="url(#esmalte-luz)" />
       <path d={FORMA} className="metal" />
+      {equipo !== null && <path d={FORMA} className="remaches" />}
       <path d={FORMA} className="filo" />
     </>
   )
   return (
-    <svg className={`escudo ${partido ? 'partido' : ''} ${className}`} viewBox="0 0 40 47" aria-hidden="true">
+    <svg className={`escudo ${partido ? 'partido' : ''} ${className}`} viewBox="0 0 40 47" data-equipo={equipo ?? undefined} aria-hidden="true">
       {partido ? <><g transform="translate(-2 .5) rotate(-7 20 44)"><g clipPath="url(#escudo-izquierda)">{entero}</g></g><g transform="translate(2 1.500) rotate(8 20 44)"><g clipPath="url(#escudo-derecha)">{entero}</g></g></> : entero}
     </svg>
   )

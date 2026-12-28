@@ -155,7 +155,7 @@ describe('lo que se ve y lo guardado', () => {
     }
   })
   it('una partida de la versión anterior sigue, sin obras y con su terreno', () => {
-    const { obras: _, ...o } = nueva(3, 4).opciones, e = nueva(3, 4)
+    const { obras: _, equipos: _q, pactos: _p, ...o } = nueva(3, 4).opciones, e = nueva(3, 4)
     const { disparos: __, ...turno } = e.turno
     const vieja = { ...e, version: 4, opciones: o, turno, territorios: Object.fromEntries(IDS.map((id) => [id, { dueno: e.territorios[id]!.dueno, tropas: 1, niebla: false, muralla: false }])) } as unknown as Estado
     const hoy = estadoAlDia(vieja)
