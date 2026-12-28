@@ -1,67 +1,122 @@
 /* ---------- Tablero ---------- */
-/* El marco va por encima del mapa y por debajo de los controles. No se mueve ni se vuelve a pintar. */
-.tablero { position: absolute; inset: calc(var(--franja) + var(--seg-arriba)) 0 0; pointer-events: none; contain: strict; }
-.guarda { position: absolute; }
-.guarda:is(.arriba, .abajo) { left: 0; right: 0; height: var(--guarda); background: var(--guarda-h) 50% 0 / auto 100%; }
-.guarda:is(.izquierda, .derecha) { top: 0; bottom: 0; width: var(--guarda); background: var(--guarda-v) 0 50% / 100% auto; }
-.guarda.arriba { top: 0; box-shadow: 0 3px 7px rgb(20 12 6 / 0.45); }
-.guarda.abajo { bottom: 0; box-shadow: 0 -1px 4px rgb(20 12 6 / 0.35); }
-.guarda.izquierda { left: 0; box-shadow: 2px 0 6px rgb(20 12 6 / 0.35); }
-.guarda.derecha { right: 0; box-shadow: -2px 0 6px rgb(20 12 6 / 0.35); }
-.esquina { position: absolute; width: calc(var(--guarda) * 3.6); height: calc(var(--guarda) * 3.6); filter: drop-shadow(0 2px 2px rgb(10 6 3 / 0.55)); }
-.esquina[data-x='0'] { left: 0; } .esquina[data-x='1'] { right: 0; }
-.esquina[data-y='0'] { top: 0; } .esquina[data-y='1'] { bottom: 0; }
+/* Tablones y herrajes: va por encima del mapa y por debajo de los controles. No se mueve ni se vuelve a pintar.
+   Las texturas las dibuja texturas.ts, con la luz arriba a la izquierda. Los costados son la misma tabla con los ejes cambiados: así la luz no se da vuelta. */
+.mesa {
+  --viga: url('./texturas/viga.webp'); --lado: url('./texturas/lado.webp'); --fleje-viga: url('./texturas/fleje-viga.webp'); --fleje-lado: url('./texturas/fleje-lado.webp'); --fleje-base: url('./texturas/fleje-base.webp');
+  --e00: url('./texturas/esquina-00.webp'); --e10: url('./texturas/esquina-10.webp'); --e01: url('./texturas/esquina-01.webp'); --e11: url('./texturas/esquina-11.webp');
+  --c00: url('./texturas/cantonera-00.webp'); --c10: url('./texturas/cantonera-10.webp'); --c01: url('./texturas/cantonera-01.webp'); --c11: url('./texturas/cantonera-11.webp');
+}
+.mesa { --grueso: 30px; --alto-viga: calc(var(--franja) + var(--guarda) + var(--seg-arriba)); }
+.tablero { position: absolute; inset: 0; pointer-events: none; contain: strict; }
+.tablero i { position: absolute; background: 0 0 / 100% 100% no-repeat; }
+/* La sombra del marco cae hacia abajo y a la derecha: solo la tiran la viga y el costado izquierdo. */
+.tablero::before {
+  content: ''; position: absolute; inset: var(--alto-viga) 0 0;
+  background: linear-gradient(rgb(12 6 2 / 0.62), rgb(12 6 2 / 0.24) 9px, rgb(12 6 2 / 0) 24px), linear-gradient(90deg, rgb(12 6 2 / 0.6), rgb(12 6 2 / 0.22) 8px, rgb(12 6 2 / 0) 19px) var(--grueso) 0 no-repeat,
+    linear-gradient(270deg, rgb(12 6 2 / 0.4), rgb(12 6 2 / 0) 4px) calc(-1 * var(--grueso)) 0 no-repeat, linear-gradient(0deg, rgb(12 6 2 / 0.4), rgb(12 6 2 / 0) 4px) 0 calc(-1 * var(--grueso)) no-repeat;
+}
+.tablero .viga { left: 0; right: 0; top: 0; height: var(--alto-viga); background: var(--viga) 0 0 / auto 100%; }
+.tablero .lado, .tablero .fleje:is(.izquierdo, .derecho) { transform: matrix(0, 1, 1, 0, 0, 0); transform-origin: 0 0; }
+.tablero .lado { top: var(--alto-viga); left: 0; width: calc(100cqh - var(--alto-viga)); height: var(--grueso); background: var(--lado) -40px 0 / auto 100%; }
+.tablero .lado.derecho { left: calc(100% - var(--grueso)); background-position-x: -390px; }
+.tablero .base { left: 0; right: 0; bottom: 0; height: var(--grueso); background: var(--lado) -210px 0 / auto 100%; }
+
+.tablero .fleje { --u: calc(var(--grueso) / 30); width: calc(66 * var(--u)); height: calc(39 * var(--u)); background-image: var(--fleje-lado); }
+.tablero .fleje.arriba { top: 0; left: calc(50% - var(--alto-viga) * 0.5); width: calc(var(--alto-viga) * 74 / 72); height: calc(var(--alto-viga) * 81 / 72); background-image: var(--fleje-viga); }
+.tablero .fleje.izquierdo { left: 0; top: calc(50% + var(--alto-viga) / 2 - 33 * var(--u)); }
+.tablero .fleje.derecho { left: calc(100% - 33 * var(--u)); top: calc(50% + var(--alto-viga) / 2 - 33 * var(--u)); background-image: var(--fleje-base); }
+.tablero .fleje.abajo { left: calc(50% - 33 * var(--u)); top: calc(100% - 33 * var(--u)); background-image: var(--fleje-base); }
+
+.tablero .esquina { --u: calc(var(--grueso) / 30); width: calc(136 * var(--u)); height: calc(128 * var(--u)); bottom: 0; }
+.tablero :is(.e00, .e10) { height: calc(180 * var(--u)); top: calc(var(--alto-viga) - 72 * var(--u)); bottom: auto; }
+.tablero :is(.e00, .e01) { left: 0; } .tablero :is(.e10, .e11) { right: 0; }
+.tablero .e00 { background-image: var(--e00); } .tablero .e10 { background-image: var(--e10); } .tablero .e01 { background-image: var(--e01); } .tablero .e11 { background-image: var(--e11); }
 
 /* ---------- Escudos ---------- */
+/* Metal esmaltado: el color de la casa abajo, el brillo del esmalte encima y un canto de acero. */
 .escudo { flex: none; overflow: visible; }
-.escudo .canto { fill: none; stroke: #140d07; stroke-width: 6.4; stroke-linejoin: round; }
+.escudo .canto { fill: none; stroke: #0d0a08; stroke-width: 7; stroke-linejoin: round; }
 .escudo .campo { fill: var(--casa); }
-.escudo .media-sombra { fill: rgb(20 10 4 / 0.14); }
 .escudo use { color: var(--sobre); }
-.escudo .metal { fill: none; stroke: #8b8478; stroke-width: 2.6; stroke-linejoin: round; }
-.escudo.grande .metal { stroke: #dcbc6e; }
-/* Cuelgan del borde de la madera y pisan la guarda. El del turno baja un poco más y le da la luz. */
-.jugadores .escudo { width: 40px; height: 47px; margin: 6px 0 -6px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5)); }
-.jugadores .activo { position: relative; }
-.jugadores .activo::before {
-  content: ''; position: absolute; left: 14px; top: 8px; width: 28px; height: 32px; border-radius: 50%; pointer-events: none;
-  background: rgb(255 214 120 / 0.8); box-shadow: 0 2px 34px 20px rgb(250 192 92 / 0.6); animation: se-ilumina 420ms var(--sale);
-}
-.jugadores .activo > :not(.reloj) { position: relative; }
-.jugadores .activo .escudo { width: 46px; height: 54px; margin: 10px 0 -10px; animation: se-ilumina 420ms var(--sale); }
-.jugadores .activo .metal { stroke: #f0cf78; stroke-width: 3; }
-.jugadores .partido { filter: saturate(0.45) brightness(0.85); }
-@keyframes se-ilumina { from { opacity: 0.3; transform: translateY(-5px); } }
-.franja :focus-visible { outline-color: #f0cf78; }
+.escudo .metal { fill: none; stroke: url(#canto-acero); stroke-width: 4; stroke-linejoin: round; }
+.escudo .filo { fill: none; stroke: rgb(0 0 0 / 0.5); stroke-width: 0.8; stroke-linejoin: round; transform: scale(0.88); transform-origin: 20px 22px; }
+.escudo.partido .metal { stroke: url(#canto-oxido); }
 
-/* ---------- Pergaminos ---------- */
-/* El filete se dibuja sobre el fondo y no ocupa lugar: el contenido queda donde estaba. */
-.papel, .espiar, .usar { border-image: var(--filete) 16 / 16px; }
-.espiar:hover:enabled, .usar:hover:enabled { background: var(--grano), var(--papel-2); }
+/* ---------- Placas de los jugadores ---------- */
+.franja { text-shadow: 0 1px 2px rgb(0 0 0 / 0.85); }
+.jugadores li { position: relative; border-image: url('./texturas/placa.webp') 28 fill / 14px; text-shadow: 0 -1px 0 rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.12); filter: drop-shadow(1px 3px 2px rgb(8 4 1 / 0.6)); }
+.jugadores .activo { border-image-source: url('./texturas/placa-activa.webp'); text-shadow: 0 1px 0 rgb(255 255 255 / 0.5); filter: none; box-shadow: 0 0 9px 1px rgb(255 96 20 / 0.7), 2px 4px 4px rgb(8 4 1 / 0.6); }
+.jugadores .afuera { border-image-source: url('./texturas/placa-oxidada.webp'); }
+.jugadores .afuera .escudo { margin-right: 4px; }
+/* El canto al rojo respira: solo cambia la opacidad de dos capas quietas. */
+.jugadores .activo::before, .jugadores .activo::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.jugadores .activo::before { border: 14px solid transparent; border-image: url('./texturas/fragua.webp') 28 / 14px / 1.5px; }
+.jugadores .activo::after { border-radius: 4px; box-shadow: inset 0 0 7px 2px rgb(255 88 12 / 0.7), 0 0 9px 1px rgb(255 100 24 / 0.8); will-change: opacity; animation: fragua 3.2s ease-in-out infinite alternate; }
+@keyframes fragua { from { opacity: 0.2; } }
+.jugadores .escudo { width: 40px; height: 47px; margin: 5px 0 -5px; z-index: 1; }
+.jugadores .activo .escudo { width: 44px; height: 52px; margin: 8px 0 -8px; }
+/* El reloj es una ventanita hundida en la chapa. */
+.franja .reloj { padding: 1px 6px; border: 0; border-radius: 3px; background: #15110e; color: #ffc48a; text-shadow: none; box-shadow: inset 0 2px 3px #000, 0 1px 0 rgb(255 255 255 / 0.55); }
+.franja .reloj.apura { background: #a11f0c; color: #fff7df; }
+/* El registro va en una canaleta tallada en la viga. */
+.lupa button + button { border-image: linear-gradient(#a89a80, #a89a80) 1; }
+.franja .registro { flex: 0 1 auto; margin-inline: auto; padding: 5px 12px 6px; border-radius: 4px; color: #f3e8cd; background: rgb(18 9 3 / 0.8); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.75), 0 1px 0 rgb(255 226 180 / 0.16); }
+.ajustes { border-radius: 5px; background: rgb(18 9 3 / 0.5); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 226 180 / 0.16); }
+.franja :focus-visible { outline-color: #ffb264; }
 
-/* Letra capitular: solo en títulos. El recuadro son dos fondos centrados en la letra: su caja es mucho más alta que ella. */
+/* ---------- Paneles y controles ---------- */
+/* Pergamino sujeto por un canto de hierro. El hierro se dibuja sobre el fondo y no ocupa lugar: el contenido queda donde estaba. */
+.papel, .lupa { border-image: url('./texturas/borde-panel.webp') 26 / 13px; background-clip: padding-box; }
+/* Lo que se aprieta es de metal; lo que se lee, de pergamino. */
+.cuadrado { border: 2px solid transparent; border-radius: 5px; color: #f8f2e6; border-image: url('./texturas/chapa-lisa.webp') 24 fill / 12px; }
+.cuadrado:hover:enabled { background: none; filter: brightness(1.16); }
+
+/* Letra capitular: solo en títulos, sobre una chapita. Su caja es mucho más alta que la letra: por eso el fondo se recorta. */
 :is(.hoja-inicio h1, .ventana header h2, .cartel h2)::first-letter {
-  padding: 0 0.15em; margin-right: 0.05em; color: #f0d796; font-weight: 800; font-size: 1.12em;
-  background: linear-gradient(#28443c, #28443c) 50% 57% / calc(100% - 4px) calc(66% - 4px) no-repeat, linear-gradient(#b8954d, #b8954d) 50% 57% / 100% 66% no-repeat;
+  padding: 0 0.15em; margin-right: 0.05em; color: #f8f2e6; font-weight: 800; font-size: 1.12em;
+  background: linear-gradient(135deg, #5d6064, #35373a) 50% 57% / calc(100% - 3px) calc(66% - 3px) no-repeat, linear-gradient(135deg, #a9adb0, #17181a 70%) 50% 57% / 100% 66% no-repeat;
 }
 
 @container marco (max-width: 1520px) and (min-height: 521px) {
-  .jugadores li:has(.reloj) .escudo { margin-bottom: -26px; }
+  .jugadores li:has(.reloj) .escudo { margin-bottom: -23px; }
+  .franja .reloj { padding: 0 5px; line-height: 14px; bottom: 3px; left: 58px; }
 }
 @container marco (max-width: 860px) and (orientation: portrait) {
+  .mesa { --grueso: 20px; }
   .jugadores .escudo, .jugadores .activo .escudo { width: 27px; height: 32px; margin: 0; }
   .jugadores { gap: 3px; }
-  .jugadores .activo::before { left: 9px; top: 9px; width: 18px; height: 20px; box-shadow: 0 1px 20px 12px rgb(250 192 92 / 0.6); }
   .jugadores li:has(.reloj) .escudo { margin-bottom: -15px; }
-  .jugadores .reloj { left: 0; right: 0; padding-right: 5px; text-align: right; }
-  .guarda.abajo { display: none; }
+  .franja .reloj { left: auto; right: 5px; padding: 0 3px; }
+  .franja .registro { flex: 1 0 100%; padding: 2px 10px 3px; margin: 2px 0 4px; }
 }
-/* Celular: del marco queda un hilo de madera y oro sobre el borde, que no le saca lugar al mapa. */
+/* Celular: la viga lleva las placas; en los otros lados el tablón es angosto y va dibujado sobre el borde, sin sacarle lugar al mapa. */
 @container marco (max-height: 520px) and (orientation: landscape) {
-  .guarda { display: none; }
-  .tablero { box-shadow: inset 0 0 0 1px #140d07, inset 0 0 0 3px #3a2516, inset 0 0 0 4px #b8954d, inset 0 0 0 4.8px rgb(20 13 7 / 0.55); }
-  .esquina { width: 26px; height: 26px; }
+  .mesa { --grueso: 7px; }
+  .mapa { background-size: 640px auto; }
+  .tablero .viga { background: var(--fleje-viga) calc(var(--seg-izquierda) - 14px) 0 / auto 112.5% no-repeat, var(--fleje-viga) calc(100% + 6px) 0 / auto 112.5% no-repeat, var(--viga) -90px 0 / auto 100%; }
+  .tablero .esquina { width: 38px; height: 38px; }
+  .tablero :is(.e00, .e10) { top: calc(var(--alto-viga) - 5px); }
+  .tablero .e00 { background-image: var(--c00); } .tablero .e10 { background-image: var(--c10); } .tablero .e01 { background-image: var(--c01); } .tablero .e11 { background-image: var(--c11); }
+  .tablero .fleje:not(.arriba) { --u: 0.34px; }
   .jugadores .escudo { width: 31px; height: 36px; margin: 0; }
-  .jugadores .activo .escudo { width: 34px; height: 40px; margin: 3px 0 -3px; }
-  .jugadores .activo::before { left: 11px; top: 9px; width: 20px; height: 22px; box-shadow: 0 1px 22px 14px rgb(250 192 92 / 0.6); }
+  .jugadores .activo .escudo { width: 33px; height: 39px; margin: 1px 0 -1px; }
+  .papel { border-image-width: 11px; }
 }
+/* Con cinco o seis, donde falta ancho la placa va en dos renglones: arriba el nombre, abajo los países y el reloj. La letra del nombre se achica solo si es largo. */
+@container marco ((max-height: 520px) and (orientation: landscape) and (min-width: 730px)) or ((min-height: 521px) and (min-width: 861px) and (max-width: 1400px)) {
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores { --entra: 82px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores li { display: grid; grid-template: 17px 18px / auto auto auto; align-content: center; justify-content: start; gap: 0 5px; padding-block: 0; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .escudo { grid-row: 1 / 3; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores li:has(.reloj) .escudo { margin-block: 0; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .quien { display: block; grid-area: 1 / 2 / 2 / 4; max-width: none; font-size: clamp(11px, calc(var(--entra) * 1.85 / var(--letras)), 16px); line-height: 17px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .dominio { grid-area: 2 / 2; line-height: 18px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .dominio b { font-size: 17px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .reloj { position: static; grid-area: 2 / 3; font-size: 13px; line-height: 14px; padding: 0 4px; align-self: center; }
+}
+@container marco (max-height: 520px) and (orientation: landscape) and (min-width: 730px) {
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores { --entra: 75px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores li { gap: 0 4px; padding-inline: 5px 8px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .escudo { width: 29px; height: 34px; }
+}
+@container marco (min-width: 861px) and (max-width: 1180px) { [data-viento='true']:is([data-jugadores='5'], [data-jugadores='6']) .jugadores .quien { display: none; } }
+@media (prefers-reduced-motion: reduce) { .jugadores .activo::after { opacity: 0.6; } }

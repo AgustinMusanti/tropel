@@ -11,9 +11,11 @@ export function Escudo({ casa, partido = false, className = '' }: { casa: Casa; 
     <>
       <path d={FORMA} className="canto" />
       <path d={FORMA} className="campo" />
-      <path d="M20 3C25 5.500 30 6 36 4.500V22C36 32.500 29 39.500 20 44z" className="media-sombra" />
+      <path d={FORMA} fill="url(#esmalte-hondo)" />
       <use href={`#emblema-${casa}`} x="8.500" y="10" width="23" height="23" />
+      <path d="M7 8C12 8.800 16 8 20 6 24 8 28 8.800 33 8V15C24 14 13 17 7 24z" fill="url(#esmalte-luz)" />
       <path d={FORMA} className="metal" />
+      <path d={FORMA} className="filo" />
     </>
   )
   return (
@@ -24,6 +26,10 @@ export function Escudo({ casa, partido = false, className = '' }: { casa: Casa; 
 }
 export const DefsEscudo = (): ReactNode => (
   <>
+    <linearGradient id="canto-acero" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f4f5f4" /><stop offset="0.35" stopColor="#a9adb0" /><stop offset="0.7" stopColor="#63666a" /><stop offset="1" stopColor="#34363a" /></linearGradient>
+    <linearGradient id="canto-oxido" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#b9774a" /><stop offset="0.5" stopColor="#7a4426" /><stop offset="1" stopColor="#3b2014" /></linearGradient>
+    <linearGradient id="esmalte-luz" x1="0" y1="0" x2="0.3" y2="1"><stop stopColor="#fff" stopOpacity="0.62" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+    <radialGradient id="esmalte-hondo" cx="0.36" cy="0.3" r="0.85"><stop offset="0.45" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.42" /></radialGradient>
     <clipPath id="escudo-izquierda"><path d={`M-4-4H18${GRIETA}H-4z`} /></clipPath>
     <clipPath id="escudo-derecha"><path d={`M44-4H18${GRIETA}H44z`} /></clipPath>
   </>

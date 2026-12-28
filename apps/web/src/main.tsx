@@ -13,10 +13,8 @@ import { App } from './App.tsx'
 import { Rescate } from './ui/Rescate.tsx'
 import { pergamino } from './mapa/texturas.ts'
 import { encenderReloj } from './reloj.ts'
-import { vestir } from './tablero/ornamentos.ts'
 
 document.documentElement.style.setProperty('--grano', `url(${pergamino()})`)
-vestir(document.documentElement)
 
 encenderReloj()
 // Las páginas de prueba se cargan aparte: no pesan en el juego.

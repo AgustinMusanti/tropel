@@ -12,7 +12,8 @@
     "partida": "node partida.ts",
     "en-linea": "node en-linea.ts",
     "tiempo": "node tiempo.ts",
-    "celular": "node celular.ts"
+    "celular": "node celular.ts",
+    "texturas": "node texturas.ts"
   },
   "dependencies": {
     "@fontsource-variable/piazzolla": "^6.0.0",

@@ -1,6 +1,6 @@
 ---
 name: Vendaval
-description: Atlas antiguo en un marco de manuscrito iluminado, con fichas y combates de tinta
+description: Atlas antiguo en un marco de roble y hierro forjado, con fichas y combates de tinta
 colors:
   pergamino: "#f3e8cd"
   pergamino-tostado: "#e3d2ab"
@@ -10,12 +10,12 @@ colors:
   mar-verde-agua: "#b4c6bd"
   mar-hondo: "#8fa79f"
   lacre: "#9c2f22"
-  sobre-lacre: "#fff3dc"
   madera: "#2e1d12"
-  oro-viejo: "#b8954d"
-  oro-claro: "#e2c886"
-  verdin: "#28443c"
-  hierro: "#5f5a53"
+  roble: "#683e1f"
+  hierro: "#343639"
+  acero: "#888c90"
+  sobre-metal: "#f8f2e6"
+  fragua: "#ff8e26"
   casa-brasa: "#f3b52f"
   casa-petrel: "#2f62b5"
   casa-anzuelo: "#c93a20"
@@ -67,19 +67,17 @@ spacing:
   md: "18px"
 components:
   boton-principal:
-    backgroundColor: "{colors.lacre}"
-    textColor: "{colors.sobre-lacre}"
+    backgroundColor: "{colors.casa-brasa}"
+    textColor: "#2b1c10"
     rounded: "{rounded.papel}"
     padding: "0 17px 1px"
     height: "48px"
   boton:
-    backgroundColor: "{colors.pergamino}"
-    textColor: "{colors.sepia}"
+    backgroundColor: "{colors.hierro}"
+    textColor: "{colors.sobre-metal}"
     rounded: "{rounded.papel}"
     padding: "0 17px 1px"
     height: "48px"
-  boton-hover:
-    backgroundColor: "{colors.pergamino-tostado}"
   ficha:
     backgroundColor: "{colors.casa-brasa}"
     textColor: "#2b1c10"
@@ -107,15 +105,16 @@ components:
 
 **Creative North Star: "El atlas sobre la mesa"**
 
-Un atlas antiguo abierto sobre la mesa, dentro de un marco de madera oscura con una guarda de manuscrito iluminado, con fichas de color encima y muñequitos de tinta que pelean. El papel es cálido y tiene grano; las costas y fronteras están dibujadas en sepia; el mar es verde agua apagado. Nada compite con el mapa.
+Un atlas antiguo abierto sobre la mesa, dentro de un marco de tablones de roble sujetos con flejes de hierro forjado, con fichas de color encima y muñequitos de tinta que pelean. El papel es cálido y tiene grano; las costas y fronteras están dibujadas en sepia; el mar es verde agua apagado. Nada compite con el mapa.
 
 La pantalla está quieta hasta que alguien ataca. El movimiento cuenta algo que pasó: una marcha, un choque, una bandera que se clava. Después todo vuelve a la calma.
 
 **Key Characteristics:**
 - El mapa ocupa casi todo; los controles son una franja arriba y un solo panel, abajo o a la izquierda si la pantalla es ancha.
 - El continente da el color de la tierra; el jugador da el color de la ficha y del filo.
-- Pergaminos opacos con filete fino, nunca vidrio ni tarjetas dentro de tarjetas.
-- El ornamento vive en el marco: guarda, herrajes y escudos. Adentro, el mapa queda limpio.
+- Pergaminos opacos sujetos por un canto fino de hierro, nunca vidrio ni tarjetas dentro de tarjetas.
+- Lo que se lee es pergamino; lo que se aprieta es metal.
+- La materia vive en el marco: madera, herrajes, placas y escudos. Adentro, el mapa queda limpio.
 - Piazzolla para lo que está impreso en el mapa, Alegreya Sans para lo que se opera.
 
 ## Colors
@@ -123,11 +122,12 @@ La pantalla está quieta hasta que alguien ataca. El movimiento cuenta algo que 
 Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores de jugador que son lo único saturado.
 
 ### Primary
-- **Color de la casa activa** (`--casa`, con `--sobre` encima): tiñe el escudo, las fichas y los interruptores. Cambia con cada turno. Los seis están verificados para protanopía, deuteranopía y tritanopía.
+- **Color de la casa activa** (`--casa`, con `--sobre` encima): tiñe el escudo, las fichas, los interruptores y el esmalte del botón principal. Cambia con cada turno. Los seis están verificados para protanopía, deuteranopía y tritanopía.
 
 ### Secondary
-- **Lacre** (#9c2f22): el botón principal, el objetivo elegido, las bajas y el foco del teclado. Como relleno, solo en el sello del botón principal.
-- **Madera** (#2e1d12), **oro viejo** (#b8954d), **verdín** (#28443c) y **hierro** (#5f5a53): solo en el marco, los escudos, el filete y las capitulares. Sobre la madera se escribe en pergamino.
+- **Lacre** (#9c2f22): el objetivo elegido, las bajas, los avisos y el foco del teclado.
+- **Roble** (#683e1f), **hierro** (#343639) y **acero** (#888c90): el marco, las placas, los botones y las capitulares, siempre como textura con relieve. Sobre madera y metal oscuro se escribe en #f8f2e6; sobre la placa clara del turno, en #14100c.
+- **Fragua** (#ff8e26): el canto al rojo de la placa del turno. En ningún otro lado.
 
 ### Neutral
 - **Pergamino** (#f3e8cd): papel de paneles y fichas neutrales. **Tostado** (#e3d2ab): fondo de la mesa y estados hover. **Borde** (#cdb788): divisiones internas.
@@ -142,7 +142,7 @@ Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores 
 
 **The El Color Con Emblema Rule.** Ningún color de jugador aparece sin su emblema al lado cuando hay que distinguir dueños.
 
-**The Un Solo Botón Pleno Rule.** En cada momento hay una única acción principal, un sello de lacre. El resto va en papel.
+**The Un Solo Botón Pleno Rule.** En cada momento hay una única acción principal, esmaltada con el color de quien juega. El resto es hierro liso.
 
 ## Typography
 
@@ -153,27 +153,27 @@ Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores 
 - **Title** (700, 19–24px): nombres de países en el panel, objetivo y títulos de ventana.
 - **Number** (800, 25–32px): tropas y probabilidad, siempre con cifras tabulares.
 - **Body** (500, 17–18px): indicaciones.
-- **Label** (500, 14–15px): datos secundarios. No se baja de 14px en la interfaz.
+- **Label** (500, 14–15px): datos secundarios. No se baja de 14px en la interfaz; la excepción son los nombres largos en las placas con cinco o seis jugadores, que se achican hasta 11px para no cortarse.
 
-- **Capitular** (800, 1.12em): primera letra de los títulos de ventana, cartel e inicio, en oro sobre verdín. Nunca en textos, números ni títulos menores.
+- **Capitular** (800, 1.12em): primera letra de los títulos de ventana, cartel e inicio, en pergamino sobre una chapita de hierro. Nunca en textos, números ni títulos menores.
 
 ### Named Rules
 **The Impreso o Tocable Rule.** Si está impreso en el mapa, va en Piazzolla. Si se toca o se lee para decidir, va en Alegreya Sans.
 
 ## Layout
 
-El mapa va a sangre, y encima, quieto, el marco: guarda de 20px en los cuatro lados y un herraje por esquina (14px en vertical; en el celular, un hilo de 4px dibujado sobre el mapa, que no le saca lugar). Arriba, una franja de madera de 52px con jugadores, registro en una línea y ajustes; abajo, apoyadas contra la guarda, las cartas tapadas y el panel de la jugada. Desde 15/8 de proporción, eso mismo va en una columna de 246px a la izquierda y el mapa ocupa el resto. En el celular, siempre acostado, es la misma columna en 196 a 212px, con una franja de 46px; si el teléfono está parado, se gira la interfaz entera. El viento, si se juega con él, vive en la franja. En vertical hasta 860px la jugada es una hoja inferior y el registro baja a su renglón. La cámara respeta lo que ocupan los controles a través de `--libre-arriba` y `--libre-abajo`.
+El mapa va a sangre, y encima, quieto, el marco: una viga de 72px arriba y tablones de 30px en los otros lados (20px en vertical; en el celular, 7px dibujados sobre el borde, que no le sacan lugar al mapa), con un herraje por esquina y un fleje en el medio de cada lado. En la viga van las placas de los jugadores, registro en una línea y ajustes; abajo, apoyadas contra el tablón, las cartas tapadas y el panel de la jugada. Desde 15/8 de proporción, eso mismo va en una columna de 246px a la izquierda y el mapa ocupa el resto. En el celular, siempre acostado, es la misma columna en 196 a 212px, con una franja de 46px; si el teléfono está parado, se gira la interfaz entera. El viento, si se juega con él, vive en la franja. En vertical hasta 860px la jugada es una hoja inferior y el registro baja a su renglón. La cámara respeta lo que ocupan los controles a través de `--libre-arriba` y `--libre-abajo`.
 
 ## Elevation & Depth
 
-Papeles apoyados sobre el mapa: una sola sombra cálida y borde de tinta de 1.5px.
+Papeles apoyados sobre el mapa, con una sola sombra cálida, y un marco con volumen de verdad. Una única luz, desde arriba a la izquierda: los cantos del metal brillan de ese lado, y la viga y el tablón izquierdo tiran sombra sobre el mapa.
 
 ### Shadow Vocabulary
 - **Papel apoyado** (`0 8px 20px -8px rgb(61 42 27 / 0.5), 0 1px 3px rgb(61 42 27 / 0.35)`): paneles, cartas y ventanas.
 - **Canto de ficha** (`0 2.5px 0 rgb(61 42 27 / 0.55)`): espesor de la ficha, como una pieza de cartón.
 
 ### Named Rules
-**The Papel Sobre Papel Rule.** La profundidad sale de una sola sombra sepia, corta y con caída hacia abajo. No hay halos.
+**The Papel Sobre Papel Rule.** La profundidad sale de una sola sombra sepia, corta y con caída hacia abajo. El único halo es el de la placa al rojo.
 
 ## Shapes
 
@@ -182,16 +182,16 @@ Esquinas apenas redondeadas (4–5px), como papel cortado; 12px solo arriba de l
 ## Components
 
 ### Buttons
-Firmes y legibles: 48px de alto, borde sepia de 2px. **Principal**: sello de lacre de borde irregular con anillo hundido, texto claro; **común** en pergamino; **callado** es texto subrayado para terminar o deshacer. Hover oscurece el papel y aclara el lacre, active baja 1px, disabled a 0.45, foco con anillo lacre de 3px, oro sobre la madera.
+Firmes y legibles: 48px de alto, de metal. **Principal**: chapa de hierro con remaches y esmalte en `--casa`, texto en `--sobre` (el contraste más justo es el rojo, 4,7); al tocarlo baja 2px y pierde la sombra. **Común**: hierro liso con texto claro. **Callado**: texto subrayado para terminar o deshacer. Hover aclara, disabled a 0.45, foco con anillo lacre de 3px, naranja sobre la madera.
 
-### Escudo
-Cuelga de la franja y pisa la guarda. El del turno es más grande, con borde de oro y luz de vela, y su renglón es un pergamino. El de quien quedó afuera se parte por la misma grieta y pierde color.
+### Placa y escudo
+Cada jugador es una placa de acero cepillado, atornillada a la viga, con su escudo de metal esmaltado a la izquierda. La del turno es más clara, con el canto al rojo que late despacio (solo opacidad; quieto con movimiento reducido) y el reloj hundido en la chapa. La de quien quedó afuera está oxidada, con el escudo partido. Con cinco o seis jugadores y poco ancho, la placa va en dos renglones.
 
 ### Ficha
 Píldora con emblema y tropas, y el nombre del país debajo con reborde de papel. Neutral: más chica, color papel, sin emblema. Elegida: aro claro. Objetivo: aro lacre. No elegible: ficha a 0.7, nombre intacto.
 
 ### Papel
-Contenedor único de los paneles: pergamino con grano, canto de tinta, filete de oro viejo que se quiebra en las esquinas y sombra. El filete es un `border-image`: no ocupa lugar. No se anida.
+Contenedor único de los paneles: pergamino con grano, canto fino de hierro con un remache por esquina y sombra. El canto es un `border-image`: no ocupa lugar. No se anida.
 
 ### Interruptor
 Riel de 54×30px con perilla sepia; prendido toma el color de casa.
@@ -202,7 +202,7 @@ Soldado de tinta con el color del jugador: lanza si ataca, escudo si defiende. S
 ## Do's and Don'ts
 
 ### Do:
-- **Do** hacer la acción principal con `.boton.principal`: el sello de lacre.
+- **Do** hacer la acción principal con `.boton.principal`: la chapa esmaltada.
 - **Do** dejar 44 px o más de área táctil en todo control.
 - **Do** decir por qué cuando algo no se puede.
 - **Do** animar solo `transform` y `opacity`, y permitir saltear con un toque.
@@ -211,6 +211,6 @@ Soldado de tinta con el color del jugador: lanza si ataca, escudo si defiende. S
 ### Don't:
 - **Don't** rellenar un país con el color del jugador.
 - **Don't** usar degradado violeta, vidrio esmerilado, emojis como iconos ni tarjetas anidadas.
-- **Don't** sumar ornamentos al mapa: su marco fino, la rosa chica y dos barquitos alcanzan. Los del tablero salen de `src/tablero/ornamentos.ts` y no se animan. Nada de doble hemisferio, sol con cara ni medallones.
+- **Don't** sumar ornamentos al mapa: su marco fino, la rosa chica y dos barquitos alcanzan. Las texturas del tablero salen de `texturas.ts` y no se animan. Nada de guardas vegetales, dorados ni filetes finos. Nada de doble hemisferio, sol con cara ni medallones.
 - **Don't** mostrar sangre ni estética militar realista en los combates.
 - **Don't** mostrar viento, tácticas o comandante si la opción está apagada.

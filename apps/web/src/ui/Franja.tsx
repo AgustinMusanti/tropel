@@ -22,7 +22,7 @@ export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; reg
           return (
             <li key={id} className={`${id === activo ? 'activo' : ''} ${j.vivo ? '' : 'afuera'}`} style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties} aria-current={id === activo ? 'step' : undefined}>
               <Escudo casa={j.casa} partido={!j.vivo} />
-              <span className="quien">{j.nombre}{!j.vivo && <span className="solo-lector">, quedó afuera</span>}</span>
+              <span className="quien" style={{ '--letras': j.nombre.length } as CSSProperties}>{j.nombre}{!j.vivo && <span className="solo-lector">, quedó afuera</span>}</span>
               {id === activo && <Reloj vista={vista} jugador={id} />}
               <span className="dominio" title={`${n} de ${meta} países para ganar por dominio`}><b>{n}</b><span className="meta">/{meta}</span></span>
               <span className="dato" title="Tropas"><Icono de="tropas" />{tropas}</span>

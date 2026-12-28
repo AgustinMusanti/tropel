@@ -58,10 +58,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   /* Lo que ocupan los controles: la cámara del mapa lo respeta. */
   --franja: 52px; --guarda: 20px; --libre-arriba: calc(var(--franja) + var(--guarda)); --libre-abajo: calc(var(--guarda) + 80px); --libre-izquierda: var(--guarda); --libre-derecha: var(--guarda);
 }
-.papel { background: var(--grano), var(--papel); border-radius: 5px; box-shadow: var(--sombra), inset 0 0 18px rgb(140 98 44 / 0.2); border: 1.5px solid var(--tinta-2); }
+.papel { background: var(--grano), var(--papel); border-radius: 5px; box-shadow: var(--sombra), inset 0 0 18px rgb(140 98 44 / 0.2); border: 1.5px solid #2c2b2b; }
 
 /* ---------- Mapa ---------- */
-.mapa { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--madera); }
+.mapa { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: #22150c url('./tablero/texturas/fondo.webp') 0 0 / 1000px auto; }
 .mapa:active { cursor: grabbing; }
 .capa { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform var(--pase, 0ms) var(--sale); }
 .capa.moviendo { will-change: transform; }
@@ -158,15 +158,14 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* ---------- Franja de arriba ---------- */
 .franja {
   position: absolute; inset: 0 0 auto; min-height: calc(var(--franja) + var(--seg-arriba)); display: flex; align-items: center; gap: 14px;
-  padding: var(--seg-arriba) var(--borde) 0; background: var(--madera); color: var(--tinta);
-  /* Sobre la madera se escribe en claro. */
-  --tinta: #f3e8cd; --tinta-2: #d3bd92; --papel-2: #4a3121; --papel-3: #6b4b31;
+  padding: var(--seg-arriba) var(--borde) 0; color: var(--tinta);
+  /* Sobre la madera y el acero se escribe en claro. */
+  --tinta: #f8f2e6; --tinta-2: #ded8cb; --papel-2: rgb(0 0 0 / 0.4); --papel-3: #55504a;
 }
 .jugadores { display: flex; gap: 6px; flex: none; }
-.jugadores li { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 11px 0 6px; border-radius: 4px; border: 1.500px solid transparent; }
-/* El renglón de quien juega es un pergamino: ahí se vuelve a la tinta. */
-.jugadores .activo { --tinta: #3d2a1b; --tinta-2: #6b513a; background: var(--grano), var(--papel); color: var(--tinta); border-color: #a07c3e; box-shadow: 0 2px 7px rgb(0 0 0 / 0.45); }
-.jugadores .afuera > :not(.escudo) { opacity: 0.6; }
+.jugadores li { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 11px 0 6px; border: 1.500px solid transparent; }
+/* La placa de quien juega es de acero claro: ahí se graba en oscuro. */
+.jugadores .activo { --tinta: #14100c; --tinta-2: #2b2621; color: var(--tinta); }
 .sello { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--casa); color: var(--sobre); border: 2px solid var(--tinta); }
 .sello svg { width: 19px; height: 19px; }
 .quien { font-weight: 800; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -202,20 +201,21 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .cual { display: none; font-style: normal; }
 .cantidad { display: grid; grid-template-columns: auto 44px 30px 44px; align-items: center; }
 .cantidad > span { max-width: 5em; line-height: 1.1; font-size: 15px; text-align: right; color: var(--tinta-2); margin-right: 8px; }
-.cuadrado { border: 1.500px solid var(--tinta-2); border-radius: 4px; }
 .cuadrado:disabled { opacity: 0.35; cursor: default; }
 .cantidad output { text-align: center; font-weight: 800; font-size: 21px; }
 .notas { display: none; }
 .botones { display: flex; gap: 8px; }
-.boton { min-height: 48px; padding: 0 17px 1px; border: 2px solid var(--tinta); border-radius: 5px; background: var(--papel); font-weight: 800; font-size: 17px; white-space: nowrap; transition: background-color 120ms, transform 120ms; }
-.boton:hover:enabled { background: var(--papel-2); }
+.boton { min-height: 48px; padding: 0 17px 1px; border: 2px solid transparent; border-radius: 5px; background: none; color: #f8f2e6; border-image: url('./tablero/texturas/chapa-lisa.webp') 24 fill / 12px; text-shadow: 0 -1px 0 rgb(0 0 0 / 0.75); font-weight: 800; font-size: 17px; white-space: nowrap; transition: background-color 120ms, transform 120ms; }
+.boton:hover:enabled { filter: brightness(1.16); }
 .boton:active:enabled { transform: translateY(1px); }
 .boton:disabled { opacity: 0.45; cursor: default; }
-/* La acción principal es un sello de lacre: el SVG se estira en nueve partes y se sale 3px de la caja. */
-.boton.principal { color: #fff3dc; border-color: transparent; background: none; border-image: var(--sello-lacre) 24 fill / 24px / 3px; text-shadow: 0 1px 0 rgb(70 14 8 / 0.7); }
-.boton.principal:hover:enabled { background: none; filter: brightness(1.12); }
-.boton.principal:active:enabled { filter: brightness(0.92); }
-.boton.callado { border-color: transparent; background: none; font-weight: 700; padding-inline: 10px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+/* La acción principal es una chapa de hierro esmaltada con el color de quien juega. Al tocarla se hunde. */
+.boton.principal {
+  color: var(--sobre); text-shadow: none; border-image: url('./tablero/texturas/borde-boton.webp') 20 / 10px;
+  background: linear-gradient(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 26%, rgb(0 0 0 / 0) 72%, rgb(0 0 0 / 0.16)), var(--casa); box-shadow: 0 3px 5px rgb(20 12 6 / 0.5); background-clip: padding-box;
+}
+.boton.principal:active:enabled { transform: translateY(2px); box-shadow: 0 0 1px rgb(20 12 6 / 0.6); background: linear-gradient(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0) 30%), var(--casa); }
+.boton.callado { border-image-source: none; color: inherit; text-shadow: none; font-weight: 700; padding-inline: 10px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .aviso { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); margin-inline: auto; width: max-content; max-width: 100%; padding: 8px 14px; border-radius: 4px; background: var(--tinta); color: var(--papel); font-weight: 700; animation: aparece 180ms var(--sale); }
 @keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
 /* La última tirada cuelga del borde de arriba del panel. */
@@ -229,13 +229,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .tapa { position: absolute; inset: 0; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--papel) 93%, transparent); font-weight: 800; font-size: 18px; animation: aparece 160ms var(--sale); }
 
 .secretos { position: relative; flex: none; display: flex; gap: 8px; align-items: flex-end; }
-.usar { min-height: 72px; box-shadow: var(--sombra); background: var(--grano), var(--papel); border-width: 1.5px; }
+.usar { min-height: 72px; box-shadow: var(--sombra); }
 .lleva { display: flex; align-items: center; gap: 8px; min-height: 44px; line-height: 1.1; font-size: 16px; }
 .lleva input { width: 24px; height: 24px; margin: 0; flex: none; }
 .detalle { color: var(--tinta-2); }
-.espiar { min-height: 72px; display: flex; align-items: center; gap: 10px; padding: 6px 16px; text-align: left; line-height: 1.1; touch-action: none; box-shadow: var(--sombra); background: var(--grano), var(--papel); border-width: 1.500px; border-color: var(--tinta-2); }
+.espiar { min-height: 72px; display: flex; align-items: center; gap: 10px; padding: 6px 16px; text-align: left; line-height: 1.1; touch-action: none; box-shadow: var(--sombra); }
 .espiar .icono { width: 28px; height: 28px; }
-.espiar small { display: block; font-size: 14px; font-weight: 500; color: var(--tinta-2); margin-top: 2px; }
+.espiar small { display: block; font-size: 14px; font-weight: 500; color: #e3ddd0; margin-top: 2px; }
 .a-la-vista { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 5; width: max-content; min-width: 340px; max-width: calc(100cqw - 2 * var(--borde)); padding: 14px 16px; }
 .ventana h2 { font: 700 21px/1.1 var(--atlas); margin-bottom: 6px; }
 /* Lo que falta se lee primero; lo cumplido lleva un tilde y queda más callado. */
@@ -653,7 +653,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   [data-jugadores='5'] .quien, [data-jugadores='6'] .quien { display: none; }
   .registro { font-size: 16px; }
   /* Donde no entra en la franja, el registro va en una tira al pie del mapa. */
-  :is([data-jugadores='4'], [data-jugadores='5'], [data-jugadores='6'], [data-viento='true']) .registro { position: absolute; left: var(--libre-izquierda); right: var(--libre-derecha); top: calc(100cqh - var(--libre-abajo) - 22px); width: fit-content; max-width: calc(100cqw - var(--libre-izquierda) - var(--libre-derecha) - 8px); margin-inline: auto; padding: 0 9px 1px; border-radius: 4px; font-size: 15px; color: #6b513a; background: rgb(243 232 205 / 0.88); pointer-events: none; }
+  :is([data-jugadores='4'], [data-jugadores='5'], [data-jugadores='6'], [data-viento='true']) .registro { position: absolute; left: var(--libre-izquierda); right: var(--libre-derecha); top: calc(100cqh - var(--libre-abajo) - 30px); width: fit-content; max-width: calc(100cqw - var(--libre-izquierda) - var(--libre-derecha) - 8px); margin-inline: auto; padding: 0 9px 1px; border-radius: 4px; font-size: 15px; color: #6b513a; background: rgb(243 232 205 / 0.88); pointer-events: none; }
 
   .lupa { left: auto; right: calc(var(--borde) + var(--seg-derecha)); top: calc(var(--libre-arriba) + 6px); }
   .lupa button:nth-child(-n + 2) { display: none; }
