@@ -32,7 +32,7 @@ Un mapa del mundo de atlas antiguo donde cada combate se ve: los soldaditos marc
 - Términos: territorio, región, ruta, ronda, asalto, a fondo, reagrupar, canje, táctica, comandante, neutral.
 
 ## Brand Commitments
-- Nombre: Vendaval. Textos, arte y sonido originales; el mapa es del mundo real. Nada tomado de tableros, tarjetas ni ornamentos de juegos comerciales.
+- Nombre: Tropel. Textos, arte y sonido originales; el mapa es del mundo real. Nada tomado de tableros, tarjetas ni ornamentos de juegos comerciales.
 - Voz rioplatense, con humor seco en el registro ("Agus perdió 6 tropas contra 1. Pasa.").
 - Dirección fijada por el encargo (`CAMBIO-MAPA.md`): atlas antiguo. Pergamino, tinta sepia, acuarela por continente y mar verde agua. El dueño se ve en la ficha y en el filo de la frontera, nunca en el relleno. Adornos pocos y propios: marco fino, rosa chica, dos barquitos.
 - Combates con muñequitos de tinta: simpáticos, sin sangre ni realismo.

@@ -1,5 +1,5 @@
 ---
-name: Vendaval
+name: Tropel
 description: Atlas antiguo en un marco de roble y hierro forjado, con fichas y combates de tinta
 colors:
   pergamino: "#f3e8cd"
@@ -99,7 +99,7 @@ components:
     padding: "8px 14px"
 ---
 
-# Design System: Vendaval
+# Design System: Tropel
 
 ## Overview
 

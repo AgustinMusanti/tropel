@@ -66,7 +66,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   useEffect(() => { setVentana((v) => (v === 'cartas' ? null : v)) }, [deQuien])
   return (
     <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-equipos={vista.opciones.equipos} data-terreno={vista.opciones.terreno} data-plegado={plegado} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
-      <h1 className="solo-lector">Vendaval</h1>
+      <h1 className="solo-lector">Tropel</h1>
       <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} plegado={plegado} alPlegar={() => setPlegado(!plegado)} />
       <Marco />
       <Franja vista={vista} registro={contado} alAbrirOpciones={() => setVentana('opciones')} />

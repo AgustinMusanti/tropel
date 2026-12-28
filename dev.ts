@@ -15,12 +15,12 @@ try {
   await build({ root: fileURLToPath(new URL('apps/web', import.meta.url)), logLevel: 'warn', mode: process.env.VENDAVAL_MODO ?? 'production', build: { outDir: web, emptyOutDir: true } })
   await levantar({ puerto, host: '0.0.0.0', web, datos: process.env.VENDAVAL_DATOS ?? join(homedir(), '.vendaval', 'salas'), ritmo: Number(process.env.VENDAVAL_RITMO ?? 1), segundo: Number(process.env.VENDAVAL_SEGUNDO ?? 1000) })
 } catch (err) {
-  console.error((err as NodeJS.ErrnoException).code === 'EADDRINUSE' ? `El puerto ${puerto} ya está en uso: seguramente Vendaval ya está abierto en otra ventana.` : err)
+  console.error((err as NodeJS.ErrnoException).code === 'EADDRINUSE' ? `El puerto ${puerto} ya está en uso: seguramente Tropel ya está abierto en otra ventana.` : err)
   process.exit(1)
 }
 const ip = await ipDeLaRed(), otras = direcciones().filter((x) => x !== ip)
 console.log(`
-  Vendaval está andando.
+  Tropel está andando.
 
   En esta compu:   http://localhost:${puerto}
   En el celular:   http://${ip}:${puerto}   (con la misma wifi)

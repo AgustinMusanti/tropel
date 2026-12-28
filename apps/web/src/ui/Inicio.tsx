@@ -13,6 +13,7 @@ import { crearSala, mirarSala, pase, usarSala, volverASala } from '../sala.ts'
 import { Modo, TituloEquipo } from './Equipos.tsx'
 import { Reglas } from './Reglas.tsx'
 import { EnSala, MiLugar } from './Sala.tsx'
+import logo from '../tablero/logo.svg'
 
 const CONTROLES: [Control, string][] = [['humano', 'Persona'], ['tranquilo', 'Bot tranquilo'], ['picante', 'Bot picante']]
 type Lugar = Mesa['jugadores'][number]
@@ -31,7 +32,7 @@ export function Inicio(): ReactNode {
     <main className="inicio">
       <Fondo />
       <div className="papel hoja-inicio">
-        <h1>Vendaval</h1>
+        <h1><img src={logo} alt="Tropel" /></h1>
         <AgregarAInicio />
         {codigo ? <EnSala /> : modo === 'local' ? <EsteDispositivo alVolver={volver} /> : modo === 'sala' ? <MiLugar titulo="Tu lugar en la sala" boton="Crear la sala" ocupados={[]} alListo={crearSala} alVolver={volver} /> : <Portada alElegir={setModo} />}
       </div>

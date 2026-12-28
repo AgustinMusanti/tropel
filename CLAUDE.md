@@ -1,4 +1,4 @@
-# Vendaval
+# Tropel
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Lo último que se pidió (Kamchatka, ruta Chile – Nueva Zelanda, objetivos más claros, reloj, música y balance) está resumido en las decisiones de acá abajo y manda sobre las tres. Interfaz, código y mensajes en español rioplatense.
 
