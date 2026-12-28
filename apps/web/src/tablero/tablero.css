@@ -12,7 +12,7 @@
 /* La sombra del marco cae hacia abajo y a la derecha: solo la tiran la viga y el costado izquierdo. */
 .tablero::before {
   content: ''; position: absolute; inset: var(--alto-viga) 0 0;
-  background: linear-gradient(rgb(12 6 2 / 0.62), rgb(12 6 2 / 0.24) 9px, rgb(12 6 2 / 0) 24px), linear-gradient(90deg, rgb(12 6 2 / 0.6), rgb(12 6 2 / 0.22) 8px, rgb(12 6 2 / 0) 19px) var(--grueso) 0 no-repeat,
+  background: linear-gradient(rgb(12 6 2 / 0.62), rgb(12 6 2 / 0.34) 12px, rgb(12 6 2 / 0.12) 28px, rgb(12 6 2 / 0) 48px), linear-gradient(90deg, rgb(12 6 2 / 0.6), rgb(12 6 2 / 0.32) 11px, rgb(12 6 2 / 0.1) 24px, rgb(12 6 2 / 0) 40px) var(--grueso) 0 no-repeat,
     linear-gradient(270deg, rgb(12 6 2 / 0.4), rgb(12 6 2 / 0) 4px) calc(-1 * var(--grueso)) 0 no-repeat, linear-gradient(0deg, rgb(12 6 2 / 0.4), rgb(12 6 2 / 0) 4px) 0 calc(-1 * var(--grueso)) no-repeat;
 }
 .tablero .viga { left: 0; right: 0; top: 0; height: var(--alto-viga); background: var(--viga) 0 0 / auto 100%; }

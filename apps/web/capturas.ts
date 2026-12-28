@@ -6,6 +6,7 @@
 import { writeFile } from 'node:fs/promises'
 import { chromium, type Page } from '@playwright/test'
 import { como } from './manos.ts'
+import { revisarRelieve } from './relieve.ts'
 import { revisar } from './revisar.ts'
 import { DADOS } from './src/animacion/ritmo.ts'
 
@@ -50,7 +51,7 @@ const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Pro
   await pagina.waitForSelector('.panel-accion')
   await pagina.evaluate(() => document.fonts.ready.then(() => undefined))
   await sacar(pagina, `${nombre}.png`)
-  const fallas = await pagina.evaluate(revisar)
+  const fallas = [...await pagina.evaluate(revisar), ...await revisarRelieve(pagina, Math.min(width, height) <= 520)]
   // Secretos: se ven solo mientras se aprieta, y nada se sale de las cartas ni de la pantalla.
   const ojo = (await pagina.locator('.espiar').boundingBox())!
   await pagina.mouse.move(ojo.x + 30, ojo.y + 20)

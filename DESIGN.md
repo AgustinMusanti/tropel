@@ -132,7 +132,7 @@ Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores 
 ### Neutral
 - **Pergamino** (#f3e8cd): papel de paneles y fichas neutrales. **Tostado** (#e3d2ab): fondo de la mesa y estados hover. **Borde** (#cdb788): divisiones internas.
 - **Sepia** (#3d2a1b): texto, costas y contornos. **Sepia claro** (#6b513a): texto secundario y bordes de panel.
-- **Mar verde agua** (#b4c6bd): todo el mar, con líneas que siguen la costa.
+- **Mar verde agua** (#b8c6b8): todo el mar, como aguada despareja sobre pergamino con grano, con líneas que siguen la costa. La hoja tiene el borde tostado y mordido, y recibe la sombra de la madera.
 
 ### Lavados
 - Un tono por continente (tokens `lavado-*`), mezclado con pergamino y apenas distinto entre países vecinos.
@@ -211,6 +211,6 @@ Soldado de tinta con el color del jugador: lanza si ataca, escudo si defiende. S
 ### Don't:
 - **Don't** rellenar un país con el color del jugador.
 - **Don't** usar degradado violeta, vidrio esmerilado, emojis como iconos ni tarjetas anidadas.
-- **Don't** sumar ornamentos al mapa: su marco fino, la rosa chica y dos barquitos alcanzan. Las texturas del tablero salen de `texturas.ts` y no se animan. Nada de guardas vegetales, dorados ni filetes finos. Nada de doble hemisferio, sol con cara ni medallones.
+- **Don't** sumar ornamentos al mapa: su marco fino, la rosa chica, dos barquitos y unos treinta signos de relieve en sepia tenue alcanzan. Las texturas del tablero salen de `texturas.ts` y no se animan. Nada de guardas vegetales, dorados ni filetes finos. Nada de doble hemisferio, sol con cara ni medallones.
 - **Don't** mostrar sangre ni estética militar realista en los combates.
 - **Don't** mostrar viento, tácticas o comandante si la opción está apagada.

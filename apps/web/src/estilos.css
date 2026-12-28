@@ -71,7 +71,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .rutas path { fill: none; stroke: var(--tinta); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0.1 7.5; stroke-opacity: 0.75; }
 .rutas .cerrada { stroke-opacity: 0.18; }
 .lamina canvas { position: absolute; }
-.mar { position: absolute; inset: 0; overflow: hidden; will-change: transform; background: var(--grano), var(--mar); }
+.mar { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
+.mar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .oleaje {
   position: absolute; inset: -80px; opacity: 0.34;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80' fill='none' stroke='%23718c84' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M14 18c5-4 9-4 14 0s9 4 14 0M96 58c5-4 9-4 14 0s9 4 14 0'/%3E%3C/svg%3E");

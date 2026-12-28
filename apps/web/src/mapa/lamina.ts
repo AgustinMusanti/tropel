@@ -6,7 +6,8 @@
 import { MAPA } from '@vendaval/engine'
 import { PAPEL, TINTA } from '../casas.tsx'
 import { LINEAS_DE_AGUA } from './relieve.datos.ts'
-import { acuarela } from './texturas.ts'
+import { pintarRelieve } from './hoja.ts'
+import { acuarela, grano } from './texturas.ts'
 
 /** Lavado de cada continente. El dueño no se ve acá: se ve en la ficha y en el filo. */
 export const LAVADO: Record<string, string> = {
@@ -45,6 +46,7 @@ export class Lamina {
   private readonly escala: number
   private filos: Record<string, string | null> = {}
   private aguada: HTMLImageElement | null = null
+  private grano: HTMLImageElement | null = null
 
   constructor(caja: HTMLElement, escala = Math.min(2.4, Math.max(1.5, devicePixelRatio * 1.1))) {
     // Nítida al zoom de juego normal, sin pasarse de memoria.
@@ -58,9 +60,8 @@ export class Lamina {
       this.lienzos.push(c)
     }
     caja.replaceChildren(...this.lienzos)
-    const img = new Image()
-    img.onload = () => { this.aguada = img; this.dibujar() }
-    img.src = acuarela()
+    const cargar = async (src: string): Promise<HTMLImageElement> => { const img = new Image(); img.src = src; await img.decode(); return img }
+    void Promise.all([cargar(acuarela()), cargar(grano())]).then(([a, g]) => { this.aguada = a; this.grano = g; this.dibujar() })
   }
   /** Repinta solo los países que cambiaron de dueño. */
   poner(filos: Record<string, string | null>): void {
@@ -78,6 +79,7 @@ export class Lamina {
       this.pais(ctx, p)
       this.papel(ctx, () => ctx.fillRect(p.caja[0], p.caja[1], p.caja[2] - p.caja[0], p.caja[3] - p.caja[1]))
       linea(ctx, INTERNAS, TINTA, 0.8, 0.3)
+      pintarRelieve(ctx)
       linea(ctx, p.trazo, TINTA, 1.7)
       for (const f of FRONTERAS) if (f.regional && seTocan(f.caja, p.caja)) linea(ctx, f.trazo, TINTA, 2.6, 0.92)
       guias(ctx)
@@ -114,6 +116,7 @@ export class Lamina {
     }
     this.papel(ctx, () => ctx.fill(COSTA))
     linea(ctx, INTERNAS, TINTA, 0.8, 0.3)
+    pintarRelieve(ctx)
     for (const f of FRONTERAS) linea(ctx, f.trazo, TINTA, f.regional ? 2.6 : 1.7, 0.92)
     linea(ctx, COSTA, TINTA, 1.7)
     guias(ctx)
@@ -132,6 +135,10 @@ export class Lamina {
     aguada.setTransform(new DOMMatrix().rotate(33).scale(1.1))
     ctx.fillStyle = aguada
     rellenar()
+    ctx.fillStyle = ctx.createPattern(this.grano!, 'repeat')!
+    ctx.globalAlpha = 0.6
+    rellenar()
+    ctx.globalAlpha = 1
   }
 }
 function guias(ctx: CanvasRenderingContext2D): void {

@@ -5,7 +5,7 @@ const h = (x: number, y: number, s: number): number => {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296
 }
 /** Ruido con período `p` celdas, para que los bordes coincidan. */
-function ruido(x: number, y: number, p: number): number {
+export function ruido(x: number, y: number, p: number): number {
   const i = Math.floor(x * p), j = Math.floor(y * p)
   const s = (t: number): number => t * t * (3 - 2 * t)
   const a = s(x * p - i), b = s(y * p - j)
@@ -35,4 +35,10 @@ export const pergamino = unaVez(() => textura(512, (x, y, i, j) => {
   const fibra = ruido(x, y, 128) - 0.5
   const v = grano * 20 + fibra * 14 + mancha * 42
   return v > 0 ? [112, 74, 36, v] : [255, 250, 232, -v * 1.6]
+}))
+/** Grano del mapa: más marcado que el de los paneles, con fibras acostadas y algún punto oscuro. */
+export const grano = unaVez(() => textura(512, (x, y, i, j) => {
+  const fibra = ruido(x, y * 4, 96) - 0.5, poro = h(i, j, 23) > 0.9965 ? 34 : 0
+  const v = (h(i, j, 11) - 0.5) * 34 + fibra * 30 + (ruido(x, y, 11) - 0.5) * 26 + poro
+  return v > 0 ? [96, 62, 28, v] : [255, 247, 222, -v * 1.7]
 }))

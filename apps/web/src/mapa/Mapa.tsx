@@ -6,6 +6,7 @@ import { Icono } from '../iconos.tsx'
 import { aplicarAMesa, apurar, bajaEnMesa, conectarEscenario, mostrarTirada, seVeLaCarta, tocar, turnoDe, usarJuego } from '../juego.ts'
 import { puntoEn } from '../pantalla.ts'
 import { Camara } from './camara.ts'
+import { pintarHoja } from './hoja.ts'
 import { Lamina, paisEn } from './lamina.ts'
 
 const OCEANOS: [string, number, number, number?][] = [
@@ -54,6 +55,8 @@ const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel,
     </button>
   )
 })
+
+const pintarUnaVez = (c: HTMLCanvasElement | null): void => { if (c) pintarHoja(c) }
 
 let camara: Camara | null = null
 const tocarSiFueToque = (id: string): void => { if (camara?.fueToque() !== false) tocar(id) }
@@ -112,7 +115,7 @@ export function Mapa({ vista, desde, hacia, objetivos, plegado, alPlegar }: { vi
   return (
     <div className="mapa" ref={marco} data-reparto={vista.fase === 'eleccion'} data-eligiendo={eligiendo && !animando} onPointerDownCapture={() => { if (animando) apurar() }} onClick={tocarTierra}>
       <div className="capa" ref={capa} style={{ width: MAPA.ancho, height: MAPA.alto }}>
-        <div className="mar"><div className="oleaje" /></div>
+        <div className="mar"><canvas ref={pintarUnaVez} /><div className="oleaje" /></div>
         <div className="lamina" ref={papelMapa} />
         <svg className="rutas" width={MAPA.ancho} height={MAPA.alto} viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} aria-hidden="true">
           {MAPA.rutas.map((r) => <path key={r.id} d={r.path} className={cerradas.includes(r.id) ? 'cerrada' : ''} />)}
