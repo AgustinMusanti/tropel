@@ -122,6 +122,28 @@
 .barril .madera { fill: #9a6a3c; }
 .barril .aro, .barril .mecha { fill: none; }
 .barril .chispa { fill: #f3b52f; stroke-width: 1.8; }
+/* Catapultas y castillos */
+.maquina, .fortaleza { position: absolute; stroke: var(--tinta); stroke-width: 2.300; stroke-linejoin: round; stroke-linecap: round; }
+.maquina { left: -40px; top: -60px; transform: scale(calc(var(--mira, 1) * 1.2), 1.2); transform-origin: 40px 60px; fill: #9a6a3c; }
+.maquina * { transform-box: view-box; }
+.maquina .sombra { fill: rgb(61 42 27 / 0.32); stroke: none; }
+.maquina .pata { fill: none; stroke-width: 5; }
+.maquina .viga { fill: none; stroke: #6b4526; stroke-width: 5.500; }
+.maquina .cuchara, .maquina .eje { fill: #4b4a48; }
+.maquina .piedra { fill: #f08a2c; }
+.maquina .rueda { fill: var(--casa); }
+.maquina .palanca { transform-origin: 43px 32px; }
+.piedra-suelta { z-index: 43; }
+.piedra-suelta svg { position: absolute; left: -44px; top: -16px; stroke: var(--tinta); stroke-width: 1.800; stroke-linejoin: round; }
+.piedra-suelta .llama { fill: #e2571d; }
+.piedra-suelta .brasa { fill: #ffd25a; stroke: none; }
+.piedra-suelta .roca { fill: #4b4a48; }
+.obra { z-index: 34; }
+.fortaleza { left: -55px; top: -94px; fill: #c9c2b0; }
+.fortaleza .parte { transform-box: fill-box; transform-origin: 50% 100%; }
+.fortaleza :is(.trazo-piedra, .mastil) { fill: none; }
+.fortaleza .tela { fill: var(--casa); }
+.fortaleza .puerta { fill: #6b4526; }
 .ojo, .galones, .sol { z-index: 56; }
 .ojo .blanco { fill: #fbf4e0; }
 .ojo .iris, .galones path { fill: var(--casa); }

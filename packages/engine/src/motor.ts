@@ -5,6 +5,7 @@ import {
 } from './combate.ts'
 import { CONFIG } from './config.ts'
 import { existe, IDS, MAPA, nombre, territorio } from './mapa.ts'
+import { motivoNoConstruir, motivoNoDisparar, OBRAS, obrasDe } from './obras.ts'
 import { sortearTerreno } from './terreno.ts'
 import { cumpleObjetivo, IDS_OBJETIVOS, objetivo } from './objetivos.ts'
 import {
@@ -36,7 +37,7 @@ export interface Paso { estado: Estado; eventos: Evento[] }
 
 const turnoNuevo = (): Turno => ({
   conquistas: 0, tacticaJugada: false, reagrupesRestantes: 1, pasoSecreto: false, moralAlta: 'no',
-  relanceUsado: false, combate: null, pendiente: null, levantadas: [], espia: null,
+  relanceUsado: false, disparos: [], combate: null, pendiente: null, levantadas: [], espia: null,
 })
 
 export function crearPartida(cfg: ConfigPartida): Paso {
@@ -63,7 +64,7 @@ export function crearPartida(cfg: ConfigPartida): Paso {
     version: VERSION,
     opciones,
     jugadores,
-    territorios: Object.fromEntries(IDS.map((id) => [id, { dueno: NEUTRAL, tropas: 0, niebla: false, muralla: false }])),
+    territorios: Object.fromEntries(IDS.map((id) => [id, { dueno: NEUTRAL, tropas: 0, niebla: false, muralla: false, catapulta: false, castillo: false }])),
     orden, puesto: 0, ronda: 1, fase: 'eleccion', vuelta: 1, ultimaEleccion: null, turno: turnoNuevo(), terreno, pronostico,
     canjes: 0, resultado: null, azar: az.azar, mazo, descarte: [],
     resumen: {
@@ -114,7 +115,7 @@ function copiar(e: Estado): Estado {
     jugadores: e.jugadores.map((j) => ({
       ...j, comandante: { ...j.comandante }, deshacer: [...j.deshacer], mano: [...j.mano],
     })),
-    turno: { ...e.turno, levantadas: [...e.turno.levantadas], combate: e.turno.combate && { ...e.turno.combate } },
+    turno: { ...e.turno, levantadas: [...e.turno.levantadas], disparos: [...e.turno.disparos], combate: e.turno.combate && { ...e.turno.combate } },
     mazo: [...e.mazo], descarte: [...e.descarte],
     resumen: {
       dominio: [...e.resumen.dominio], disputas: { ...e.resumen.disputas },
@@ -241,6 +242,30 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       jugarTactica(e, ev, j, a)
       return
     }
+    case 'construir': {
+      exigir(e.fase === 'refuerzos', 'Se construye en tus refuerzos, antes de atacar.')
+      sinCanjePendiente()
+      exigir(e.opciones.obras, 'En esta partida no hay catapultas ni castillos.')
+      exigir(OBRAS.includes(a.obra), 'Elegí una catapulta o un castillo.')
+      permitir(motivoNoConstruir(e, j.id, a.territorio, a.obra))
+      const { costo } = CONFIG.obras[a.obra], t = e.territorios[a.territorio]!
+      t.tropas -= costo
+      t[a.obra] = true
+      j.deshacer.push({ tipo: 'construir', territorio: a.territorio, obra: a.obra })
+      ev.push({ tipo: 'obra_construida', jugador: j.id, territorio: a.territorio, obra: a.obra, costo })
+      return
+    }
+    case 'disparar': {
+      exigir(e.fase === 'ataque', 'Las catapultas disparan en la fase de ataque.')
+      exigir(a.blanco === 'tropas' || a.blanco === 'castillo', 'Elegí si le tirás a las tropas o al castillo.')
+      permitir(motivoNoDisparar(e, j.id, a.desde, a.hacia, a.blanco))
+      const d = e.territorios[a.hacia]!, tropas = a.blanco === 'tropas' ? Math.min(CONFIG.obras.catapulta.bajas, d.tropas - 1) : 0
+      d.tropas -= tropas
+      if (a.blanco === 'castillo') d.castillo = false
+      e.turno.disparos.push(a.desde)
+      ev.push({ tipo: 'catapulta_disparada', jugador: j.id, desde: a.desde, hacia: a.hacia, defensor: d.dueno, blanco: a.blanco, tropas })
+      return
+    }
     case 'terminar_refuerzos': {
       enFase('refuerzos')
       sinCanjePendiente()
@@ -331,6 +356,10 @@ function ejecutar(e: Estado, ev: Evento[], j: Jugador, a: Accion): void {
       if (inv.tipo === 'ubicar') {
         e.territorios[inv.territorio]!.tropas -= inv.cantidad
         j.porUbicar += inv.cantidad
+      } else if (inv.tipo === 'construir') {
+        const t = e.territorios[inv.territorio]!
+        t[inv.obra] = false
+        t.tropas += CONFIG.obras[inv.obra].costo
       } else {
         e.territorios[inv.hacia]!.tropas -= inv.tropas
         e.territorios[inv.desde]!.tropas += inv.tropas
@@ -490,7 +519,7 @@ function resolverAsalto(
     tipo: 'dados_tirados', desde, hacia, atacante, defensor, ruta, dadosAtaque: r.dadosAtaque, dadosDefensa: r.dadosDefensa,
     bajasAtaque: r.bajasAtaque, bajasDefensa, nieve: cond.nieve,
     // Con 3 tropas o menos ya tiraba 2 dados: el terreno no le sacó nada.
-    freno: o.tropas + r.bajasAtaque - 1 > ataque.length ? cond.freno : null, comandanteDefiende: cond.comandanteDefiende,
+    freno: o.tropas + r.bajasAtaque - 1 > ataque.length ? cond.freno : null, castillo: defensa.length > dadosDeLaDefensa(d.tropas + bajasDefensa, { ...cond, castillo: false }), comandanteDefiende: cond.comandanteDefiende,
     moralAlta: cond.moralAlta, relanzado, modo, asalto: t.combate.asaltos,
   })
   if (d.tropas <= 0) conquistar(e, ev, desde, hacia, ruta)
@@ -500,17 +529,19 @@ function conquistar(e: Estado, ev: Evento[], desde: string, hacia: string, ruta:
   const o = e.territorios[desde]!
   const j = e.jugadores[o.dueno]!
   const anterior = e.territorios[hacia]!.dueno
-  const maximo = o.tropas - 1
+  const maximo = o.tropas - 1, { castillo, catapulta: habia } = e.territorios[hacia]!
+  // La catapulta cambia de manos si entra en el máximo; el castillo se pierde siempre.
+  const toma = habia && obrasDe(e, j.id, 'catapulta').length < CONFIG.obras.catapulta.porJugador
   o.tropas--
   // En el lugar: el ataque a fondo tiene referencias a este objeto.
-  Object.assign(e.territorios[hacia]!, { dueno: j.id, tropas: 1, niebla: false, muralla: false })
+  Object.assign(e.territorios[hacia]!, { dueno: j.id, tropas: 1, niebla: false, muralla: false, catapulta: toma, castillo: false })
   e.turno.conquistas++
   e.turno.combate = null
   if (e.turno.moralAlta === 'en_uso') e.turno.moralAlta = 'no'
   const res = e.resumen.jugadores[j.id]!
   res.conquistas++
   res.mejorRacha = Math.max(res.mejorRacha, e.turno.conquistas)
-  ev.push({ tipo: 'territorio_conquistado', desde, hacia, jugador: j.id, anterior, ruta })
+  ev.push({ tipo: 'territorio_conquistado', desde, hacia, jugador: j.id, anterior, ruta, castillo, catapulta: habia ? (toma ? 'tomada' : 'destruida') : null })
 
   const victima = e.jugadores[anterior]
   if (victima?.comandante.territorio === hacia) {

@@ -2,6 +2,9 @@
 export type Terreno = 'despejado' | 'nieve' | 'barro' | 'arena' | 'mar_bravo' | 'cosecha'
 /** Las que limitan los dados del atacante. */
 export type Freno = 'barro' | 'arena' | 'mar_bravo'
+export type Obra = 'catapulta' | 'castillo'
+/** A qué le tira una catapulta. */
+export type Blanco = 'tropas' | 'castillo'
 export type Simbolo = 'faro' | 'ancla' | 'brujula'
 export type Tactica =
   | 'niebla' | 'paso_secreto' | 'leva' | 'doble_marcha' | 'sabotaje' | 'espia' | 'moral_alta' | 'muralla'
@@ -12,8 +15,8 @@ export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupa
 
 /** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
-/** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. 4: condiciones del terreno en vez de viento. Desde la 3 se actualiza (`version.ts`); antes, no se puede seguir. */
-export const VERSION = 4
+/** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. 4: condiciones del terreno en vez de viento. 5: catapultas y castillos. Desde la 3 se actualiza (`version.ts`); antes, no se puede seguir. */
+export const VERSION = 5
 
 /** `usada`: ya dio sus tropas de país. Se borra cuando la carta vuelve al mazo. */
 export interface Carta { id: number; pais: string; simbolo: Simbolo; tactica: Tactica; usada: boolean }
@@ -23,6 +26,8 @@ export interface Territorio {
   tropas: number
   niebla: boolean
   muralla: boolean
+  catapulta: boolean
+  castillo: boolean
 }
 
 export interface Comandante {
@@ -58,6 +63,7 @@ export interface JugadorVisto extends JugadorBase {
 export type Inversa =
   | { tipo: 'ubicar'; territorio: string; cantidad: number }
   | { tipo: 'reagrupar'; desde: string; hacia: string; tropas: number; comandante: boolean }
+  | { tipo: 'construir'; territorio: string; obra: Obra }
 
 export type Pendiente =
   | { tipo: 'relanzar'; desde: string; hacia: string; dadosAtaque: number[]; dadosDefensa: number[] }
@@ -73,6 +79,8 @@ export interface Turno {
   pasoSecreto: boolean
   moralAlta: 'no' | 'lista' | 'en_uso'
   relanceUsado: boolean
+  /** Países cuyas catapultas ya dispararon este turno. */
+  disparos: string[]
   combate: Combate | null
   pendiente: Pendiente | null
   /** Cartas levantadas al cerrar este turno. Privado del jugador activo. */
@@ -88,6 +96,8 @@ export interface Opciones {
   partidaCorta: boolean
   /** Condiciones del terreno. Prendidas de fábrica. */
   terreno: boolean
+  /** Catapultas y castillos. Prendidos de fábrica. */
+  obras: boolean
   /** Los dos sistemas opcionales. Apagados, no aparecen en pantalla. */
   tacticas: boolean
   comandante: boolean
@@ -150,6 +160,8 @@ export type Accion =
   | { tipo: 'confirmar_ubicacion'; jugador: number }
   | { tipo: 'canjear'; jugador: number; cartas: number[] }
   | { tipo: 'jugar_tactica'; jugador: number; carta: number; territorio?: string; rival?: number }
+  | { tipo: 'construir'; jugador: number; territorio: string; obra: Obra }
+  | { tipo: 'disparar'; jugador: number; desde: string; hacia: string; blanco: Blanco }
   | { tipo: 'terminar_refuerzos'; jugador: number }
   | {
       tipo: 'atacar'; jugador: number; desde: string; hacia: string; modo: 'asalto' | 'a_fondo'
@@ -198,10 +210,13 @@ export type Evento =
       nieve: boolean
       /** El terreno le sacó un dado al atacante. */
       freno: Freno | null
-      comandanteDefiende: boolean; moralAlta: boolean; relanzado: boolean
+      castillo: boolean; comandanteDefiende: boolean; moralAlta: boolean; relanzado: boolean
       modo: 'asalto' | 'a_fondo'; asalto: number
     }
-  | { tipo: 'territorio_conquistado'; desde: string; hacia: string; jugador: number; anterior: number; ruta: string | null }
+  | { tipo: 'territorio_conquistado'; desde: string; hacia: string; jugador: number; anterior: number; ruta: string | null; castillo: boolean; catapulta: 'tomada' | 'destruida' | null }
+  | { tipo: 'obra_construida'; jugador: number; territorio: string; obra: Obra; costo: number }
+  /** `tropas`: las que quitó; 0 si le tiró al castillo. */
+  | { tipo: 'catapulta_disparada'; jugador: number; desde: string; hacia: string; defensor: number; blanco: Blanco; tropas: number }
   | { tipo: 'comandante_cae'; jugador: number; territorio: string; por: number }
   | { tipo: 'region_completada'; jugador: number; region: string }
   | { tipo: 'jugador_eliminado'; jugador: number; por: number; cartas: number }

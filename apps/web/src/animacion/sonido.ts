@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { esCelular } from '../pantalla.ts'
 import { Musica, type Nivel } from './musica.ts'
 
-type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'ola' | 'campo' | 'tactica' | 'victoria' | 'tic'
+type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'ola' | 'campo' | 'tactica' | 'victoria' | 'tic' | 'obra' | 'catapulta' | 'impacto' | 'derrumbe'
 let ctx: AudioContext | null = null
 let ruido: AudioBuffer | null = null
 /** Por acá pasa todo lo que no es música. */
@@ -209,7 +209,7 @@ function nota(c: AudioContext, t: number, frec: number, dura: number, vol: numbe
 }
 
 /** Los que tienen que oírse por encima de la música. */
-const COMBATE: ReadonlySet<Ruido> = new Set(['paso', 'dado', 'choque', 'defensa', 'conquista', 'caida', 'rafaga', 'ola', 'campo', 'continente'])
+const COMBATE: ReadonlySet<Ruido> = new Set(['paso', 'dado', 'choque', 'defensa', 'conquista', 'caida', 'rafaga', 'ola', 'campo', 'continente', 'obra', 'catapulta', 'impacto', 'derrumbe'])
 export function sonar(r: Ruido): void {
   if (ctx?.state !== 'running') return
   if (r === 'victoria' && nivel && cuanto(audio.musica) > 0) return cerrarMusica()
@@ -229,6 +229,11 @@ export function sonar(r: Ruido): void {
     case 'ola': soplo(c, t, 0.9, 260, 0.4, 0.8); soplo(c, t + 0.5, 0.9, 420, 0.3, 0.8); break
     case 'campo': for (const [i, f] of [392, 494, 587].entries()) nota(c, t + i * 0.12, f, 0.5, 0.16, 'triangle'); break
     case 'rafaga': soplo(c, t, 1.3, 620, 0.32, 0.9); soplo(c, t + 0.25, 1, 940, 0.18, 1.4); break
+    // Martillazos; la soga que cruje, el brazo que pega y el silbido; el golpe; las piedras que ruedan.
+    case 'obra': for (let i = 0; i < 4; i++) { soplo(c, t + i * 0.15, 0.05, i % 2 ? 1500 : 1150, 0.3, 7); nota(c, t + i * 0.15, i % 2 ? 300 : 250, 0.06, 0.12, 'triangle', 180) } break
+    case 'catapulta': nota(c, t, 95, 0.16, 0.12, 'sawtooth', 150); soplo(c, t + 0.17, 0.08, 480, 0.42, 2); soplo(c, t + 0.2, 0.5, 1250, 0.2, 2.500); break
+    case 'impacto': soplo(c, t, 0.32, 300, 0.55, 0.7); nota(c, t, 118, 0.3, 0.36, 'sine', 44); soplo(c, t + 0.05, 0.2, 1500, 0.14); break
+    case 'derrumbe': for (let i = 0; i < 7; i++) soplo(c, t + i * 0.055, 0.1, 620 - i * 60, 0.34 - i * 0.03, 1.600); nota(c, t + 0.04, 90, 0.42, 0.26, 'sine', 40); break
     case 'tactica': nota(c, t, 440, 0.12, 0.12, 'triangle', 660); nota(c, t + 0.1, 660, 0.24, 0.12); break
     case 'victoria': [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => nota(c, t + i * 0.13, f, i === 6 ? 1.1 : 0.32, 0.17)); break
     case 'tic': soplo(c, t, 0.03, 2400, 0.12, 6); nota(c, t, 880, 0.045, 0.035, 'sine'); break

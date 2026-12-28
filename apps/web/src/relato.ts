@@ -1,4 +1,4 @@
-import { INFO_TACTICA, NEUTRAL, INFO_TERRENO, nombre, region, type Evento, type Vista } from '@vendaval/engine'
+import { CONFIG, INFO_OBRA, INFO_TACTICA, NEUTRAL, INFO_TERRENO, nombre, region, type Evento, type Vista } from '@vendaval/engine'
 
 /** El registro de partida: una línea por hecho. */
 export function relatar(eventos: readonly Evento[], v: Vista): string[] {
@@ -23,7 +23,11 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
         lineas.push(a === 0
           ? `${quien(e.jugador)} entró en ${nombre(e.hacia)} sin despeinarse.`
           : `${quien(e.jugador)} le sacó ${nombre(e.hacia)} a ${quien(e.anterior)}. Costó ${caidas(a)}.`)
+        if (e.castillo) lineas.push(`Se derrumbó el castillo de ${nombre(e.hacia)}.`)
+        if (e.catapulta) lineas.push(e.catapulta === 'tomada' ? `${quien(e.jugador)} se quedó con la catapulta.` : `La catapulta de ${nombre(e.hacia)} se perdió: ${quien(e.jugador)} ya tiene ${CONFIG.obras.catapulta.porJugador}.`)
         break
+      case 'obra_construida': lineas.push(`${quien(e.jugador)} levantó ${e.obra === 'catapulta' ? 'una' : 'un'} ${INFO_OBRA[e.obra].nombre.toLowerCase()} en ${nombre(e.territorio)}.`); break
+      case 'catapulta_disparada': lineas.push(e.blanco === 'castillo' ? `La catapulta de ${quien(e.jugador)} derribó el castillo de ${nombre(e.hacia)}.` : `La catapulta de ${quien(e.jugador)} le sacó ${caidas(e.tropas)} a ${nombre(e.hacia)}.`); break
       case 'comandante_cae': lineas.push(`Cayó el comandante de ${quien(e.jugador)} en ${nombre(e.territorio)}.`); break
       case 'region_completada': lineas.push(`${quien(e.jugador)} completó ${region(e.region).nombre}.`); break
       case 'tactica_jugada': lineas.push(e.rival !== undefined ? `${quien(e.jugador)} espió la mano de ${quien(e.rival)}.` : `${quien(e.jugador)} jugó ${INFO_TACTICA[e.tactica].nombre}${e.territorio ? ` en ${nombre(e.territorio)}` : ''}.`); break
@@ -39,8 +43,11 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
   return lineas
 }
 
-/** Qué le hizo el terreno a una tirada: "+1 por nieve". */
-export const climaDeTirada = (t: Pick<Extract<Evento, { tipo: 'dados_tirados' }>, 'nieve' | 'freno'>): string => (t.nieve ? INFO_TERRENO.nieve.breve : t.freno ? INFO_TERRENO[t.freno].breve : '')
+/** Lo que suma un castillo, en tres palabras. */
+export const PESO_CASTILLO = `+${CONFIG.obras.castillo.dados} dado por castillo`
+/** Qué cambió una tirada: "+1 por nieve", "+1 dado por castillo". */
+export const climaDeTirada = (t: Pick<Extract<Evento, { tipo: 'dados_tirados' }>, 'nieve' | 'freno' | 'castillo'>): string =>
+  [t.nieve ? INFO_TERRENO.nieve.breve : t.freno ? INFO_TERRENO[t.freno].breve : '', t.castillo && PESO_CASTILLO].filter(Boolean).join(' · ')
 
 /** "Agus pierde 1, Valen pierde 1": el resultado de una tirada en una línea. */
 export function resumenTirada(t: Pick<Extract<Evento, { tipo: 'dados_tirados' }>, 'atacante' | 'defensor' | 'bajasAtaque' | 'bajasDefensa'>, nombreDe: (j: number) => string): string {

@@ -5,7 +5,7 @@ import type { AlServidor } from './protocolo.ts'
 const CASAS: readonly string[] = ['petrel', 'anzuelo', 'nacar', 'brasa', 'junco', 'nudo'] satisfies Casa[]
 const TIPOS: readonly string[] = [
   'elegir_pais', 'ubicar', 'ubicar_comandante', 'repartir_por_mi', 'confirmar_ubicacion', 'canjear', 'jugar_tactica', 'terminar_refuerzos', 'atacar',
-  'relanzar', 'ocupar', 'terminar_ataque', 'reagrupar', 'terminar_turno', 'levantar_carta', 'usar_bono', 'deshacer',
+  'relanzar', 'ocupar', 'terminar_ataque', 'reagrupar', 'terminar_turno', 'levantar_carta', 'usar_bono', 'deshacer', 'construir', 'disparar',
 ] satisfies Accion['tipo'][]
 // `tiempo_agotado` no está en la lista a propósito: el reloj lo maneja el servidor.
 type Suelto = Record<string, unknown>
@@ -16,6 +16,7 @@ const CAMPOS: Record<string, (x: unknown) => boolean> = {
   territorio: pais, desde: pais, hacia: pais, cantidad: entero, tropas: entero, carta: entero, rival: entero, hastaQuedar: entero,
   comandante: siONo, usar: siONo, usarComandante: siONo,
   modo: (x) => x === 'asalto' || x === 'a_fondo',
+  obra: (x) => x === 'catapulta' || x === 'castillo', blanco: (x) => x === 'tropas' || x === 'castillo',
   cartas: (x) => Array.isArray(x) && x.length === 3 && x.every(entero),
 }
 /** El jugador lo pone el servidor: nadie puede jugar por otro. */

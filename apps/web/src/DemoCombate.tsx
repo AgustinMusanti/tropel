@@ -71,7 +71,27 @@ const TACTICAS: Caso[] = [
   tactica('Niebla', 'niebla', { territorio: 'francia' }), tactica('Muralla', 'muralla', { territorio: 'francia' }), tactica('Leva', 'leva', { territorio: 'francia' }), tactica('Sabotaje', 'sabotaje', { territorio: 'espana' }),
   tactica('Paso secreto', 'paso_secreto'), tactica('Doble marcha', 'doble_marcha'), tactica('Moral alta', 'moral_alta'), tactica('Espía', 'espia', { rival: 1 }),
 ]
+const obra = (nombre: string, accion: Accion, castillo: string | null, vale?: Caso['vale']): Caso => ({
+  nombre, accion, ...(vale && { vale }),
+  estado: () => {
+    const e = mesa({ francia: [0, 7], alemania: [1, 4], polonia: [1, 5], espana: [2, 1], estados_unidos: [0, 5], kamchatka: [2, 4], italia: [2, 3] })
+    e.territorios.francia!.catapulta = e.territorios.estados_unidos!.catapulta = accion.tipo !== 'construir'
+    if (castillo) e.territorios[castillo]!.castillo = true
+    if (accion.tipo === 'construir') e.fase = 'refuerzos'
+    return e
+  },
+})
+const OBRAS: Caso[] = [
+  obra('Levantar castillo', { tipo: 'construir', jugador: 0, territorio: 'francia', obra: 'castillo' }, null),
+  obra('Levantar catapulta', { tipo: 'construir', jugador: 0, territorio: 'francia', obra: 'catapulta' }, null),
+  obra('Disparo a tropas', { tipo: 'disparar', jugador: 0, desde: 'francia', hacia: 'polonia', blanco: 'tropas' }, null),
+  obra('Disparo al castillo', { tipo: 'disparar', jugador: 0, desde: 'francia', hacia: 'polonia', blanco: 'castillo' }, 'polonia'),
+  obra('Disparo por el borde', { tipo: 'disparar', jugador: 0, desde: 'estados_unidos', hacia: 'kamchatka', blanco: 'tropas' }, null),
+  obra('Toma de un castillo', atacar('francia', 'espana'), 'espana', (ev) => conquista(ev)),
+  obra('Ataque a un castillo', atacar('francia', 'alemania'), 'alemania', (ev) => dados(ev)[0]!.bajasAtaque === 1),
+]
 const MOMENTOS: Caso[] = [
+  ...OBRAS,
   cambio('Llega: despejado', 'nieve', 'despejado'), cambio('Llega: nieve', 'despejado', 'nieve'), cambio('Llega: barro', 'nieve', 'barro'), cambio('Llega: arena', 'barro', 'arena'), cambio('Llega: mar bravo', 'arena', 'mar_bravo'), cambio('Llega: cosecha', 'mar_bravo', 'cosecha'),
   con('Ataque con nieve', 'nieve', 'estados_unidos', 'canada'), con('Ataque con mar bravo', 'mar_bravo', 'brasil', 'nigeria'),
   {

@@ -5,6 +5,8 @@ import type { Freno, Tablero } from './tipos.ts'
 export interface Condiciones {
   ferrea: boolean
   muralla: boolean
+  /** Suma un dado a la defensa, hasta el tope. */
+  castillo: boolean
   /** País frío con nieve: suma al dado más alto del defensor. */
   nieve: boolean
   /** Qué del terreno limita los dados del atacante. */
@@ -16,8 +18,11 @@ export interface Condiciones {
 const desc = (a: number, b: number): number => b - a
 
 export const dadosDelAtaque = (tropas: number, c: Condiciones): number => Math.min(c.freno ? CONFIG.terreno.dadosFrenado : CONFIG.dadosAtaque, tropas - 1)
-export const dadosDeLaDefensa = (tropas: number, c: Condiciones): number =>
-  Math.min(tropas, c.ferrea ? CONFIG.dadosDefensaFerrea : CONFIG.dadosDefensa) + (c.muralla ? CONFIG.dadosMuralla : 0)
+export function dadosDeLaDefensa(tropas: number, c: Condiciones): number {
+  const n = Math.min(tropas, c.ferrea ? CONFIG.dadosDefensaFerrea : CONFIG.dadosDefensa) + (c.muralla ? CONFIG.dadosMuralla : 0)
+  // El tope es del castillo: a quien ya tira más por otra cosa no le saca nada.
+  return c.castillo ? Math.max(n, Math.min(n + CONFIG.obras.castillo.dados, CONFIG.obras.castillo.tope)) : n
+}
 
 export interface Comparacion { dadosAtaque: number[]; dadosDefensa: number[]; bajasAtaque: number; bajasDefensa: number }
 /** Ordena, suma bonos y compara de a pares. El empate es del defensor, salvo Moral alta. */
@@ -61,6 +66,7 @@ export function condicionesDe(t: Tablero, desde: string, hacia: string): Condici
   return {
     ferrea: t.opciones.defensaFerrea,
     muralla: d.muralla,
+    castillo: d.castillo,
     nieve: t.terreno === 'nieve' && frios.includes(hacia),
     freno: frenoDe(t, desde, hacia),
     moralAlta: t.turno.moralAlta === 'lista' || (t.turno.moralAlta === 'en_uso' && enCurso),
@@ -72,7 +78,7 @@ export function condicionesDe(t: Tablero, desde: string, hacia: string): Condici
 
 interface Salida { bajasAtaque: number; bajasDefensa: number; relanzo: boolean; p: number }
 const claveCond = (c: Condiciones): number =>
-  +c.ferrea | (+c.muralla << 1) | (+c.nieve << 2) | (+c.moralAlta << 3) | (+c.comandanteDefiende << 4) | (+(c.freno !== null) << 5)
+  +c.ferrea | (+c.muralla << 1) | (+c.nieve << 2) | (+c.moralAlta << 3) | (+c.comandanteDefiende << 4) | (+(c.freno !== null) << 5) | (+c.castillo << 6)
 
 /** Tiradas de n dados ordenadas, con cuántas combinaciones llevan a cada una. */
 const tiradas = [0, 1, 2, 3, 4].map((n) => {
@@ -87,7 +93,7 @@ const tiradas = [0, 1, 2, 3, 4].map((n) => {
 })
 const cacheSalidas = new Map<number, Salida[]>()
 function salidas(nA: number, nD: number, c: Condiciones, relance: boolean): Salida[] {
-  const k = claveCond(c) | (nA << 6) | (nD << 8) | (+relance << 11)
+  const k = claveCond(c) | (nA << 7) | (nD << 9) | (+relance << 12)
   const previa = cacheSalidas.get(k)
   if (previa) return previa
   const m = new Map<string, Salida>()

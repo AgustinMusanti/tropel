@@ -16,7 +16,7 @@ Dos hermanos que quieren jugar juntos: en el mismo dispositivo, o cada uno en su
 Una partida de conquista por turnos de 30 a 45 minutos entre dos personas. Funciona si se entiende sin explicación previa y si al terminar piden la revancha.
 
 ## Positioning
-Un mapa del mundo de atlas antiguo donde cada combate se ve: los soldaditos marchan, chocan y plantan bandera. Tranquilo por defecto, con una condición del terreno por ronda; las tácticas y el comandante se prenden cuando se quiere más.
+Un mapa del mundo de atlas antiguo donde cada combate se ve: los soldaditos marchan, chocan y plantan bandera. Tranquilo por defecto, con una condición del terreno por ronda y catapultas y castillos para construir; las tácticas y el comandante se prenden cuando se quiere más.
 
 ## Operating Context
 - Celular en la mano pasando de uno a otro, sillón o mesa; o compu y celular en la misma wifi.
@@ -25,7 +25,7 @@ Un mapa del mundo de atlas antiguo donde cada combate se ve: los soldaditos marc
 
 ## Capabilities and Constraints
 - 36 países en 6 continentes y 17 rutas marítimas, con geometría real simplificada (Natural Earth) y 12 objetivos. No expresa postura sobre límites ni soberanía.
-- Opciones de partida, invisibles si están apagadas: condiciones del terreno (de fábrica, prendidas), cartas tácticas y comandante (apagadas). No se suman sistemas.
+- Opciones de partida, invisibles si están apagadas: condiciones del terreno, catapultas y castillos (de fábrica, prendidos), cartas tácticas y comandante (apagadas). No se suman sistemas.
 - 60 fps en un celular de gama media: se anima solo `transform` y `opacity`.
 - Área táctil mínima 44 px; el mapa se usa con zoom y desplazamiento en 375 px.
 - Funciona sin conexión en modo local. Sin archivos de terceros para sonido; fuentes autoalojadas con licencia libre.

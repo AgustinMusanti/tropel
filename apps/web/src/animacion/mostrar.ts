@@ -18,7 +18,13 @@ export function mostrar(mesa: Mesa, ev: Evento): Mesa {
       return mas(ev.hacia, -ev.bajasDefensa)
     case 'territorio_conquistado':
       mesa = mas(ev.desde, -1)
-      return { ...mesa, [ev.hacia]: { dueno: ev.jugador, tropas: 1, niebla: false, muralla: false } }
+      return { ...mesa, [ev.hacia]: { dueno: ev.jugador, tropas: 1, niebla: false, muralla: false, catapulta: ev.catapulta === 'tomada', castillo: false } }
+    case 'obra_construida':
+      mesa = mas(ev.territorio, -ev.costo)
+      return { ...mesa, [ev.territorio]: { ...mesa[ev.territorio]!, [ev.obra]: true } }
+    case 'catapulta_disparada':
+      mesa = mas(ev.hacia, -ev.tropas)
+      return ev.blanco === 'castillo' ? { ...mesa, [ev.hacia]: { ...mesa[ev.hacia]!, castillo: false } } : mesa
     case 'tropas_movidas':
       mesa = mas(ev.desde, -ev.tropas)
       return mas(ev.hacia, ev.tropas)

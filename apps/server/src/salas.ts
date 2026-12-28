@@ -249,6 +249,7 @@ function loQueTarda(e: Estado, vistos: readonly Evento[]): number {
   const tiradas = vistos.filter((ev) => ev.tipo === 'dados_tirados').length
   const gano = vistos.some((ev) => ev.tipo === 'territorio_conquistado')
   if (tiradas) return 3900 + (tiradas - 1) * 1500 + (gano ? 900 : 600)
+  if (vistos.some((ev) => ev.tipo === 'catapulta_disparada')) return 1500
   return vistos.length ? 650 : 300
 }
 
@@ -256,7 +257,7 @@ function loQueTarda(e: Estado, vistos: readonly Evento[]): number {
 function pausaDelReloj(vistos: readonly Evento[]): number {
   const hay = (...tipos: Evento['tipo'][]): boolean => vistos.some((ev) => tipos.includes(ev.tipo)), tiradas = vistos.filter((ev) => ev.tipo === 'dados_tirados').length
   return (tiradas ? 3900 + (tiradas - 1) * 1500 + (hay('territorio_conquistado') ? 900 : 600) : 0)
-    + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('terreno_cambio') ? 1500 : 0) + (hay('tactica_jugada') ? 1000 : 0)
+    + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('terreno_cambio') ? 1500 : 0) + (hay('tactica_jugada', 'obra_construida') ? 1000 : 0) + (hay('catapulta_disparada') ? 1200 : 0)
     + (hay('tropas_movidas', 'carta_levantada', 'canje_realizado', 'bono_pais_usado') ? 700 : 0)
 }
 

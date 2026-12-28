@@ -21,6 +21,7 @@ export function revisar(): string[] {
     const r = b.getBoundingClientRect()
     if (r.width && (r.width < 43.5 || r.height < 43.5)) fallas.push(`botón de ${r.width.toFixed(0)}×${r.height.toFixed(0)}: ${b.ariaLabel ?? b.textContent}`)
   }
+  for (const e of document.querySelectorAll<HTMLElement>('.panel-accion')) if (e.scrollHeight > e.clientHeight + 1) fallas.push(`el panel esconde ${e.scrollHeight - e.clientHeight} px`)
   // Las fichas se tocan por su halo, que es más grande que el dibujo.
   const f = document.querySelector('.ficha'), k = f && f.getBoundingClientRect()[document.querySelector('.marco[data-girado=true]') ? 'width' : 'height'] / (f as HTMLElement).offsetHeight
   const alto = f && k ? ((f as HTMLElement).offsetHeight + 16) * k : 0

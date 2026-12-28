@@ -1,13 +1,13 @@
 import {
-  CONFIG, condicionesDe, debeCanjear, motivoNoBono, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Fase, type Vista,
+  catapultasListas, CONFIG, condicionesDe, debeCanjear, IDS, INFO_OBRA, motivoNoBono, motivoNoConstruir, motivoNoDisparar, OBRAS, obrasDe, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, valorCanje, type Blanco, type Fase, type Obra, type Vista,
 } from '@vendaval/engine'
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { caraDado } from '../animacion/figuras.ts'
 import type { Tirada as TTirada } from '../animacion/escenario.ts'
 import { CASAS, Emblema, PAPEL, TINTA } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
-import { comparten, elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
-import { resumenTirada } from '../relato.ts'
+import { apuntar, comparten, elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
+import { PESO_CASTILLO, resumenTirada } from '../relato.ts'
 import { pesoDelTerreno } from './Terreno.tsx'
 
 const FASES: [Fase, string][] = [['refuerzos', 'Refuerzos'], ['ataque', 'Ataque'], ['reagrupar', 'Reagrupar'], ['carta', 'Carta']]
@@ -92,6 +92,36 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
   const conComandante = desde !== null && j.comandante.territorio === desde
     ? <label className="lleva"><input type="checkbox" checked={lleva} onChange={(ev) => setLleva(ev.target.checked)} />Va el comandante</label> : null
 
+  if (modo?.tipo === 'construir') {
+    const puede = (o: Obra): boolean => IDS.some((id) => motivoNoConstruir(v, yo, id, o) === null), junta = Math.min(...OBRAS.map((o) => CONFIG.obras[o].costo)) + 1
+    return (
+      <div className="jugada">
+        <p className="indicacion">{modo.obra
+          ? <><strong>{INFO_OBRA[modo.obra].nombre}: {cuantas(CONFIG.obras[modo.obra].costo)}.</strong> Tocá el país tuyo donde va.</>
+          : OBRAS.some(puede)
+            ? <><strong>¿Qué construís?</strong> <span className="detalle">La catapulta dispara hasta a {CONFIG.obras.catapulta.alcance} países de distancia y quita {cuantas(CONFIG.obras.catapulta.bajas)}. El castillo suma {CONFIG.obras.castillo.dados} dado al defender.</span></>
+            : <>Para construir, <strong>juntá {cuantas(junta)}</strong> en un país tuyo.</>}</p>
+        <div className="botones">
+          {!modo.obra && OBRAS.map((o) => <Fragment key={o}>{boton(`${INFO_OBRA[o].nombre}: ${cuantas(CONFIG.obras[o].costo)}`, () => elegirModo({ tipo: 'construir', obra: o }), '', !puede(o))}</Fragment>)}
+          {boton('Cancelar', () => elegirModo(null), 'callado')}
+        </div>
+      </div>
+    )
+  }
+  if (modo?.tipo === 'disparar') {
+    const tiro = (blanco: Blanco): (() => void) => () => { if (desde && hacia) void jugar({ tipo: 'disparar', jugador: yo, desde, hacia, blanco }) }
+    const da = (blanco: Blanco): boolean => desde !== null && hacia !== null && motivoNoDisparar(v, yo, desde, hacia, blanco) === null
+    return (
+      <div className="jugada">
+        <p className="indicacion">{!desde ? <><strong>Catapulta.</strong> Tocá la que va a disparar.</> : !hacia ? <>¿A quién le tira <strong>{nombre(desde)}</strong>? <span className="detalle">Llega hasta {CONFIG.obras.catapulta.alcance} países de distancia.</span></> : <>De <strong>{nombre(desde)}</strong> a <strong>{nombre(hacia)}</strong>, que tiene {cuantas(v.territorios[hacia]!.tropas)}{v.territorios[hacia]!.castillo && ' y un castillo'}.</>}</p>
+        <div className="botones">
+          {da('tropas') && boton(`Quitar ${cuantas(Math.min(CONFIG.obras.catapulta.bajas, v.territorios[hacia!]!.tropas - 1))}`, tiro('tropas'), 'principal')}
+          {da('castillo') && boton('Destruir el castillo', tiro('castillo'), da('tropas') ? '' : 'principal')}
+          {boton('Cancelar', () => elegirModo(null), 'callado')}
+        </div>
+      </div>
+    )
+  }
   if (modo) {
     return (
       <div className="jugada">
@@ -135,6 +165,7 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
         <div className="botones">
           {!obligado && boton('Pasar al ataque', () => void jugar({ tipo: 'terminar_refuerzos', jugador: yo }), 'principal', j.porUbicar > 0)}
           {trio && boton(`Canjear por ${valor} tropas`, () => alCanjear(trio), obligado ? 'principal' : '')}
+          {!obligado && v.opciones.obras && OBRAS.some((o) => obrasDe(v, yo, o).length < CONFIG.obras[o].porJugador) && boton('Construir', () => elegirModo({ tipo: 'construir', obra: null }))}
           {deshacer}{mover}
         </div>
       </div>
@@ -185,6 +216,7 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
       <div className="botones">
         {hay && boton('A fondo', () => void jugar({ tipo: 'atacar', jugador: yo, desde, hacia, modo: 'a_fondo', hastaQuedar: Math.min(n, maximo), usarComandante: true }), 'principal')}
         {hay && boton('Un asalto', () => void jugar({ tipo: 'atacar', jugador: yo, desde, hacia, modo: 'asalto' }))}
+        {v.opciones.obras && catapultasListas(v, yo).length > 0 && <button type="button" className="boton tiro" aria-label="Disparar catapulta" onClick={apuntar}><Icono de="catapulta" /><span>Disparar catapulta</span></button>}
         {boton('Terminar ataque', () => void jugar({ tipo: 'terminar_ataque', jugador: yo }), 'callado')}
       </div>
     </div>
@@ -193,7 +225,7 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
 
 function Ataque({ v, desde, hacia, queda, maximo, alFrenar }: { v: Vista; desde: string; hacia: string; queda: number; maximo: number; alFrenar: (n: number) => void }): ReactNode {
   const p = pronosticoAtaque(v, desde, hacia, queda, true), c = condicionesDe(v, desde, hacia), d = v.territorios[hacia]!
-  const clima = pesoDelTerreno(c, v.territorios[desde]!.tropas)
+  const clima = [pesoDelTerreno(c, v.territorios[desde]!.tropas), c.castillo && PESO_CASTILLO].filter(Boolean).join(' · ')
   const notas = [
     clima, c.comandanteDefiende && 'Lo defiende un comandante: +1 en el primer asalto.', c.muralla && 'Tiene muralla: tira un dado más.',
   ].filter((x): x is string => typeof x === 'string')

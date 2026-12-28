@@ -7,10 +7,11 @@ import { pronosticoAtaque, probabilidadConquista, condicionesDe } from './combat
 import { CONFIG } from './config.ts'
 import { region, rutasDesde, territorio } from './mapa.ts'
 import { avanceObjetivo, objetivo, progreso, type Objetivo } from './objetivos.ts'
+import { aTiro, blancosDe, catapultasListas, motivoNoDisparar, obrasDe } from './obras.ts'
 import {
   alcanzables, cadenaPropia, cuantosTiene, debeCanjear, elegibles, motivoNoBono, motivoNoPasoSecreto, motivoNoSabotear, objetivosDeAtaque, territoriosDe,
 } from './tablero.ts'
-import type { Accion, Carta, Tactica, Vista } from './tipos.ts'
+import type { Accion, Carta, Obra, Tactica, Vista } from './tipos.ts'
 
 export type Nivel = 'tranquilo' | 'picante'
 interface Caracter { umbral: number; pesoObjetivo: number; maxConquistas: number; ruido: number; reserva: number }
@@ -47,6 +48,7 @@ function valor(m: Mirada, id: string): number {
     // Frenar a quien está por ganar por dominio, que es público.
     s += Math.max(0, cuantosTiene(v, dueno) - (CONFIG.dominio[v.jugadores.length]! - 5)) * 0.8
     if (v.jugadores[dueno]!.comandante.territorio === id) s += 1
+    if (v.territorios[id]!.catapulta) s += 1.5
   }
   return s + m.rnd() * m.c.ruido
 }
@@ -106,6 +108,8 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
     if (trio && (nivel === 'picante' || debeCanjear(v, mano.length))) return { tipo: 'canjear', jugador: yo, cartas: trio.map((c) => c.id) }
     const t = tactica(m, mano)
     if (t) return t
+    const obra = construir(m, j.porUbicar)
+    if (obra) return obra
     return j.porUbicar ? reforzar(m, j.porUbicar) : { tipo: 'terminar_refuerzos', jugador: yo }
   }
 
@@ -114,6 +118,8 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
     if (gano) return { tipo: 'terminar_turno', jugador: yo }
     const t = tactica(m, mano)
     if (t) return t
+    const tiro = disparar(m)
+    if (tiro) return tiro
     if (v.turno.conquistas < m.c.maxConquistas) {
       const umbral = m.c.umbral - (v.turno.conquistas === 0 ? 0.12 : 0)
       const plan = planes(m).find((x) => x.p >= umbral && x.puntaje > 0)
@@ -173,6 +179,67 @@ function reforzar(m: Mirada, n: number): Accion {
   const propios = territoriosDe(v, yo)
   const flojo = propios.reduce((a, b) => (amenaza(v, yo, b) / tropas(v, b) > amenaza(v, yo, a) / tropas(v, a) ? b : a))
   return poner(flojo, Math.ceil(n / 2))
+}
+
+/**
+ * Qué levantar y dónde, si conviene. Elige el lugar sin azar: a veces primero hay que llevar tropas ahí y la
+ * próxima llamada tiene que llegar a lo mismo.
+ */
+function construir(m: Mirada, n: number): Accion | null {
+  const { v, yo } = m
+  if (!v.opciones.obras) return null
+  const propios = territoriosDe(v, yo)
+  // Con el objetivo al alcance, cada tropa va a cumplirlo.
+  if (m.base > 0.85) return null
+  const hacer = (obra: Obra, puntaje: (id: string) => number, quedan: number): Accion | null => {
+    const { costo, porJugador } = CONFIG.obras[obra]
+    // Con los refuerzos justos conviene atacar: gastarlos en una obra hace perder el ritmo.
+    if (n <= costo) return null
+    if (obrasDe(v, yo, obra).length >= porJugador) return null
+    let mejor: string | null = null, p = 0
+    for (const id of propios) {
+      if (v.territorios[id]![obra] || tropas(v, id) + n < costo + quedan) continue
+      const x = puntaje(id)
+      if (x > p) { p = x; mejor = id }
+    }
+    if (!mejor) return null
+    const faltan = costo + quedan - tropas(v, mejor)
+    return faltan > 0 ? { tipo: 'ubicar', jugador: yo, territorio: mejor, cantidad: faltan } : { tipo: 'construir', jugador: yo, territorio: mejor, obra }
+  }
+  const rival = (id: string): boolean => v.territorios[id]!.dueno !== yo
+  // Catapulta: donde tenga a varios vecinos a quienes tirarles y no sea fácil de quitar.
+  const catapulta = hacer('catapulta', (id) => {
+    const blancos = aTiro(id).filter((x) => rival(x) && tropas(v, x) > 2 && alcanzables(x).some((y) => !rival(y))).length
+    return blancos >= 3 ? blancos - Math.max(0, amenaza(v, yo, id) - 3) : 0
+  }, 2)
+  if (catapulta) return catapulta
+  // Castillo: en la puerta de un continente propio, o en el país más buscado si la amenaza es grande.
+  return hacer('castillo', (id) => {
+    const r = region(territorio(id).region), a = amenaza(v, yo, id)
+    const cerrado = r.territorios.every((x) => !rival(x))
+    return a < 3 ? 0 : a >= 7 || cerrado ? a + (cerrado ? r.bono * 3 : 0) : 0
+  }, 2)
+}
+
+/** Un tiro que ablande el próximo ataque; si no hay ninguno, al rival más cargado de los que amenazan. */
+function disparar(m: Mirada): Accion | null {
+  const { v, yo } = m
+  if (!v.opciones.obras) return null
+  const listas = catapultasListas(v, yo)
+  if (!listas.length) return null
+  const tiro = (hacia: string): Accion | null => {
+    const desde = listas.find((id) => blancosDe(v, yo, id).includes(hacia))
+    if (!desde) return null
+    const d = v.territorios[hacia]!, tropasNo = motivoNoDisparar(v, yo, desde, hacia, 'tropas')
+    // Al castillo, si sacarlo baja más la defensa que sacar tropas.
+    const fuerza = (n: number, castillo: boolean): number => probabilidadConquista(9, n, { ...condicionesDe(v, desde, hacia), castillo })
+    const alCastillo = d.castillo && (tropasNo !== null || fuerza(d.tropas, false) > fuerza(Math.max(1, d.tropas - CONFIG.obras.catapulta.bajas), true))
+    return { tipo: 'disparar', jugador: yo, desde, hacia, blanco: alCastillo ? 'castillo' : 'tropas' }
+  }
+  for (const x of planes(m).slice(0, 6)) if (x.puntaje > 0) { const a = tiro(x.hacia); if (a) return a }
+  const resto = [...new Set(listas.flatMap((id) => blancosDe(v, yo, id)))]
+  const peso = (id: string): number => tropas(v, id) + (v.territorios[id]!.dueno >= 0 ? 4 : 0) + (alcanzables(id).some((x) => v.territorios[x]!.dueno === yo) ? 4 : 0)
+  return tiro(resto.reduce((a, b) => (peso(b) > peso(a) ? b : a)))
 }
 
 function tactica(m: Mirada, mano: readonly Carta[]): Accion | null {

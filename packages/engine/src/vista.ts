@@ -13,7 +13,7 @@ export function vistaPara(e: Estado, yo: number | null): Vista {
     resultado: e.resultado, resumen: e.resumen, cartasEnMazo: e.mazo.length,
     turno: {
       conquistas: e.turno.conquistas, tacticaJugada: e.turno.tacticaJugada, reagrupesRestantes: e.turno.reagrupesRestantes,
-      pasoSecreto: e.turno.pasoSecreto, moralAlta: e.turno.moralAlta, relanceUsado: e.turno.relanceUsado,
+      pasoSecreto: e.turno.pasoSecreto, moralAlta: e.turno.moralAlta, relanceUsado: e.turno.relanceUsado, disparos: e.turno.disparos,
       combate: e.turno.combate, pendiente: e.turno.pendiente,
       espia: yo !== null && yo === activo ? e.turno.espia : null, levantadas: yo !== null && yo === activo ? e.turno.levantadas : [],
     },

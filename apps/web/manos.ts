@@ -42,6 +42,20 @@ export function manosDe(p: Page, alVer: (que: 'canje' | 'mazo') => Promise<void>
         await boton(a.modo === 'asalto' ? 'Un asalto' : 'A fondo').click()
         return [a.modo === 'asalto' ? a : { ...a, hastaQuedar: 1, usarComandante: true }]
       }
+      case 'construir':
+        await boton('Construir').click()
+        await p.locator('.jugada').getByRole('button', { name: a.obra === 'catapulta' ? /^Catapulta/ : /^Castillo/ }).click()
+        await pais(a.territorio)
+        return [a]
+      case 'disparar':
+        await boton('Disparar catapulta').click()
+        await p.waitForSelector('.jugada >> text=Cancelar')
+        if (!(await p.locator(`.ficha.origen #ficha-${a.desde}`).count())) await pais(a.desde)
+        await p.waitForSelector(`.ficha.origen #ficha-${a.desde}`)
+        await pais(a.hacia)
+        await p.waitForSelector(`.ficha.destino #ficha-${a.hacia}`)
+        await boton(a.blanco === 'castillo' ? 'Destruir el castillo' : /^Quitar \d tropas?$/).click()
+        return [a]
       case 'relanzar': await boton(a.usar ? 'Tirar de nuevo' : 'Dejarlo así').click(); return [a]
       case 'ocupar': {
         await cantidad(a.tropas); await comandante(a.comandante === true); await boton('Mover').click(); return [a]

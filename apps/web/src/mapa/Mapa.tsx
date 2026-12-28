@@ -35,23 +35,25 @@ function Bordes({ vivas }: { vivas: readonly string[] }): ReactNode {
     </div>
   )
 }
-const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel, marca }: {
-  i: number; tropas: number; casa: string | null; jugador: string; comandante: string | null; papel: string; marca: 'niebla' | 'muralla' | null
+const Ficha = memo(function Ficha({ i, tropas, casa, jugador, comandante, papel, marca, catapulta, castillo }: {
+  i: number; tropas: number; casa: string | null; jugador: string; comandante: string | null; papel: string; marca: 'niebla' | 'muralla' | null; catapulta: boolean; castillo: boolean
 }): ReactNode {
   const t = MAPA.territorios[i]!
   const c = casa ? CASAS[casa as keyof typeof CASAS] : { color: PAPEL, sobre: TINTA }
   return (
     <button
       type="button" className={`ficha ${casa ? '' : 'neutral'} ${tropas ? '' : 'libre'} ${papel}`} style={{ left: t.ficha[0], top: t.ficha[1], '--casa': c.color, '--sobre': c.sobre } as CSSProperties}
-      aria-label={!tropas ? `${t.nombre}, libre` : `${t.nombre}, ${jugador}, ${tropas} ${tropas === 1 ? 'tropa' : 'tropas'}${marca ? `, con ${marca}` : ''}`} onClick={(ev) => { ev.stopPropagation(); tocarSiFueToque(t.id) }}
+      aria-label={!tropas ? `${t.nombre}, libre` : `${t.nombre}, ${jugador}, ${tropas} ${tropas === 1 ? 'tropa' : 'tropas'}${[marca, castillo && 'castillo', catapulta && 'catapulta'].filter(Boolean).map((x) => `, con ${x}`).join('')}`} onClick={(ev) => { ev.stopPropagation(); tocarSiFueToque(t.id) }}
     >
       <span className="aro-ficha" />
+      {castillo && <svg className="torres" viewBox="0 0 60 40" aria-hidden="true"><path d="M3 38V5h4v4h4V5h4v4h4V5h3v11h5v-4h6v4h5V5h3v4h4V5h4v4h4V5h4v33z" /><path className="luz" d="M12.500 14.500v5M47.500 14.500v5" /></svg>}
       <span className="chapa" id={`ficha-${t.id}`}>
         {casa && <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`#emblema-${casa}`} /></svg>}
         {tropas > 0 ? <b>{tropas}</b> : <Icono de="mas" />}
       </span>
       {comandante && <svg className="insignia" viewBox="0 0 24 24" style={{ color: comandante }} aria-hidden="true"><path d="M6 23V2l14 5-14 6" /></svg>}
       {marca && <span className="marca"><Icono de={marca} /></span>}
+      {catapulta && <span className="artilleria"><Icono de="catapulta" /></span>}
       <span className="nombre">{t.nombre}</span>
     </button>
   )
@@ -136,7 +138,7 @@ export function Mapa({ vista, desde, hacia, objetivos, plegado, alPlegar }: { vi
         <div className="fichas" role="group" aria-label="Países">
           {MAPA.territorios.map((t, i) => {
             const s = vista.territorios[t.id]!, j = s.dueno === NEUTRAL ? null : vista.jugadores[s.dueno]!
-            return <Ficha key={t.id} i={i} tropas={s.tropas} casa={j?.casa ?? null} jugador={j?.nombre ?? 'neutral'} comandante={comandantes.get(t.id) ?? null} papel={papel(t.id)} marca={s.niebla ? 'niebla' : s.muralla ? 'muralla' : null} />
+            return <Ficha key={t.id} i={i} tropas={s.tropas} casa={j?.casa ?? null} jugador={j?.nombre ?? 'neutral'} comandante={comandantes.get(t.id) ?? null} papel={papel(t.id)} marca={s.niebla ? 'niebla' : s.muralla ? 'muralla' : null} catapulta={s.catapulta} castillo={s.castillo} />
           })}
         </div>
         <div className="escena" ref={escena} aria-hidden="true" />

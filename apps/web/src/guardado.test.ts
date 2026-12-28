@@ -31,7 +31,7 @@ test('una partida del formato viejo no se abre, pero se avisa', () => {
     expect(partidaGuardada()).toBeNull()
     expect(hayPartidaVieja()).toBe(true)
   }
-  expect(VERSION).toBe(4)
+  expect(VERSION).toBe(5)
   guardar(nueva())
   expect(hayPartidaVieja()).toBe(false)
   caja.set('vendaval.partida', '{')
@@ -39,13 +39,22 @@ test('una partida del formato viejo no se abre, pero se avisa', () => {
 })
 test('una de cuando había viento se sigue jugando', () => {
   const { terreno: _, ...e } = nueva()
-  const { terreno: __, ...o } = e.opciones
+  const { terreno: __, obras: ___, ...o } = e.opciones
   caja.set('vendaval.partida', JSON.stringify({ v: 1, marcas: [], eventos: [{ tipo: 'viento_cambio', ronda: 1, viento: 'popa', pronostico: 'calma' }], estado: { ...e, version: 3, viento: 'popa', pronostico: 'calma', opciones: { ...o, viento: true } } }))
   expect(hayPartidaVieja()).toBe(false)
   const g = partidaGuardada()!
   expect(g.estado).toMatchObject({ version: VERSION, terreno: 'despejado', opciones: { terreno: true } })
   expect(g.eventos[0]!.tipo).toBe('terreno_cambio')
   expect(() => aplicar(g.estado, { tipo: 'elegir_pais', jugador: e.orden[0]!, territorio: 'brasil' })).not.toThrow()
+})
+test('una de antes de las catapultas sigue, y sigue sin ellas', () => {
+  const { ...e } = nueva(), { obras: _, ...opciones } = e.opciones, { disparos: __, ...turno } = e.turno
+  const territorios = Object.fromEntries(Object.entries(e.territorios).map(([id, { catapulta: _c, castillo: _d, ...t }]) => [id, t]))
+  caja.set('vendaval.partida', JSON.stringify({ v: 1, marcas: [], eventos: [], estado: { ...e, version: 4, opciones, turno, territorios } }))
+  expect(hayPartidaVieja()).toBe(false)
+  const g = partidaGuardada()!
+  expect(g.estado).toMatchObject({ version: VERSION, opciones: { obras: false }, turno: { disparos: [] } })
+  expect(g.estado.territorios.brasil).toMatchObject({ catapulta: false, castillo: false })
 })
 test('borrar no deja nada y quedarse sin espacio no rompe', () => {
   guardar(nueva())

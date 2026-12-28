@@ -5,7 +5,7 @@ import { mostrar } from './mostrar.ts'
 describe('lo que se muestra', () => {
   it.each([[1, false], [2, true], [3, false], [4, true]])('siguiendo solo los eventos se llega al mismo mapa que el motor (semilla %i)', (semilla, todo) => {
     let { estado } = crearPartida({
-      semilla, opciones: { terreno: todo, tacticas: todo, comandante: todo },
+      semilla, opciones: { terreno: todo, tacticas: todo, comandante: todo, obras: semilla !== 3 },
       jugadores: (['brasa', 'petrel', 'junco'] as Casa[]).map((casa) => ({ nombre: casa, casa, control: 'bot' as Control })),
     })
     let k = semilla
@@ -15,7 +15,7 @@ describe('lo que se muestra', () => {
       const accion = decidir(vistaPara(estado, yo), yo, 'picante', rnd)
       const paso = aplicar(estado, accion)
       const mesa = paso.eventos.reduce(mostrar, estado.territorios)
-      const corto = (t: typeof mesa): string => Object.entries(t).map(([id, x]) => `${id}:${x.dueno}:${x.tropas}:${x.niebla}:${x.muralla}`).join(' ')
+      const corto = (t: typeof mesa): string => Object.entries(t).map(([id, x]) => `${id}:${x.dueno}:${x.tropas}:${x.niebla}:${x.muralla}:${x.catapulta}:${x.castillo}`).join(' ')
       expect(corto(mesa), JSON.stringify([accion, paso.eventos])).toBe(corto(paso.estado.territorios))
       estado = paso.estado
     }

@@ -5,7 +5,7 @@ export const CONFIG = {
   jugadoresMin: 2,
   jugadoresMax: 6,
   /** Modo tranquilo: tácticas y comandante se prenden en "Opciones de partida". */
-  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, terreno: true, tacticas: false, comandante: false, tiempo: 150 } as Opciones,
+  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, terreno: true, obras: true, tacticas: false, comandante: false, tiempo: 150 } as Opciones,
   /** Segundos por turno que se pueden elegir; 0, sin límite. */
   tiempos: [0, 90, 150, 240],
   /** En el reparto el reloj es por país elegido. */
@@ -41,6 +41,14 @@ export const CONFIG = {
     /** Dados del atacante con barro, arena o mar bravo. */
     dadosFrenado: 2,
     tropasCosecha: 2,
+  },
+
+  /** Se construyen en refuerzos, con tropas del país: siempre queda 1. Con costo 4, a los bots les convenía no construir (`simular -- --duelo`). */
+  obras: {
+    /** `alcance`: en países, por tierra o por mar. */
+    catapulta: { costo: 3, porJugador: 2, alcance: 2, bajas: 2 },
+    /** Suma `dados` a la defensa, sin pasar de `tope`. */
+    castillo: { costo: 3, porJugador: 2, dados: 1, tope: 3 },
   },
 
   /** Con esta cantidad no se levantan más, y al empezar el turno hay que canjear. */

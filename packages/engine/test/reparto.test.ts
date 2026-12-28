@@ -54,7 +54,7 @@ describe('reparto por elección', () => {
   })
   it('nadie completa un continente eligiendo', () => {
     const e = deA(), ids = region('oceania').territorios
-    for (const id of ids.slice(1)) e.territorios[id] = { dueno: A, tropas: 1, niebla: false, muralla: false }
+    for (const id of ids.slice(1)) e.territorios[id] = { dueno: A, tropas: 1, niebla: false, muralla: false, catapulta: false, castillo: false }
     expect(motivo(e, { tipo: 'elegir_pais', jugador: A, territorio: ids[0]! })).toBe('Con ese completás Oceanía. En el reparto no se puede.')
     expect(elegibles(e, A)).not.toContain(ids[0])
     expect(motivoNoElegir(e, B, ids[0]!)).toBeNull()

@@ -6,7 +6,7 @@ import {
 import { siguiente } from '../src/azar.ts'
 import { conComandante, escena } from './ayuda.ts'
 
-const NADA: Condiciones = { ferrea: false, muralla: false, nieve: false, freno: null, moralAlta: false, comandanteDefiende: false }
+const NADA: Condiciones = { ferrea: false, muralla: false, castillo: false, nieve: false, freno: null, moralAlta: false, comandanteDefiende: false }
 
 describe('dados', () => {
   it('el ataque tira tropas menos 1, hasta 3', () => expect([2, 3, 4, 9].map((t) => dadosDelAtaque(t, NADA))).toEqual([1, 2, 3, 3]))

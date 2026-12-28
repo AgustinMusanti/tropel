@@ -11,6 +11,9 @@ const TRAZOS = {
   espia: <><path d="M2.500 12c5-7.300 14-7.300 19 0-5 7.300-14 7.300-19 0z" /><circle cx="12" cy="12" r="2.600" /></>,
   moral_alta: <><path d="M12 3v11M7.500 7.500 12 3l4.500 4.500" /><path d="M4 14c2 5 14 5 16 0" /></>,
   muralla: <path d="M3 20V6h4v3h3V6h4v3h3V6h4v14zM3 14.500h18M9 14.500V20M15 14.500V20" />,
+  // Obras
+  catapulta: <><path d="M2.500 17.500h19M8 17.500l5-9 5 9M15 13 5 8" /><circle cx="4.500" cy="5.500" r="2.300" fill="currentColor" /><circle cx="6.500" cy="19.500" r="2" /><circle cx="17.500" cy="19.500" r="2" /></>,
+  castillo: <path d="M3 21V7h3v2.500h2.500V7h7v2.500H18V7h3v14zM9.500 21v-4.500a2.500 2.500 0 0 1 5 0V21M12 7V2.500l4 1.500-4 1.500" />,
   // Símbolos
   faro: <><path d="M9 21l1.200-12h3.600L15 21zM9.500 9V5.500h5V9M12 5.500V3" /><path d="M6.500 7 3 5.500M17.500 7 21 5.500" /></>,
   ancla: <><circle cx="12" cy="5" r="2" /><path d="M12 7v13.500M8 10.500h8M4 13.500c.5 4.500 4 7 8 7s7.500-2.500 8-7" /></>,

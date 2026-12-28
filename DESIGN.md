@@ -190,6 +190,9 @@ Cada jugador es una placa de acero cepillado, atornillada a la viga, con su escu
 ### Ficha
 Píldora con emblema y tropas, y el nombre del país debajo con reborde de papel. Neutral: más chica, color papel, sin emblema. Elegida: aro claro. Objetivo: aro lacre. No elegible: ficha a 0.7, nombre intacto.
 
+### Catapulta y castillo
+Piezas de madera y piedra clara con contorno de tinta. En el mapa, el castillo son torres que asoman detrás de la ficha y la catapulta una chapa de madera a su izquierda: nunca tapan el número, y se ven también de lejos.
+
 ### Papel
 Contenedor único de los paneles: pergamino con grano, canto fino de hierro con un remache por esquina y sombra. El canto es un `border-image`: no ocupa lugar. No se anida.
 
@@ -214,4 +217,4 @@ Soldado de tinta con el color del jugador: lanza si ataca, escudo si defiende. S
 - **Don't** sumar ornamentos al mapa: su marco fino, la rosa chica, dos barquitos y unos treinta signos de relieve en sepia tenue alcanzan. Las texturas del tablero salen de `texturas.ts` y no se animan. Nada de guardas vegetales, dorados ni filetes finos. Nada de doble hemisferio, sol con cara ni medallones.
 - **Don't** mostrar sangre ni estética militar realista en los combates.
 - **Don't** tapar con el terreno una ficha, un nombre o el filo del dueño, ni teñir con un color parecido al de una casa: nieve blanquea, arena ensucia, y cada efecto va solo donde rige.
-- **Don't** mostrar terreno, tácticas o comandante si la opción está apagada.
+- **Don't** mostrar terreno, obras, tácticas o comandante si la opción está apagada.

@@ -4,9 +4,9 @@
  * En línea, `estado` es la vista que mandó el servidor: no tiene nada ajeno, y las jugadas las resuelve él.
  */
 import {
-  aplicar, cadenaPropia, crearPartida, decidir, elegibles, IDS, mejorCanje, motivoNoAtacar, motivoNoReagrupar, motivoNoSabotear,
+  aplicar, blancosDe, cadenaPropia, catapultasListas, crearPartida, decidir, elegibles, IDS, mejorCanje, motivoNoAtacar, motivoNoCargar, motivoNoConstruir, motivoNoDisparar, motivoNoReagrupar, motivoNoSabotear,
   nombre, objetivosDeAtaque, territoriosDe, turnoDe, vistaPara, AccionInvalida,
-  type Accion, type Estado, type Evento, type Tablero, type Tactica, type Vista,
+  type Accion, type Estado, type Evento, type Obra, type Tablero, type Tactica, type Vista,
 } from '@vendaval/engine'
 import type { PasoVisto, RelojVisto } from '@vendaval/server/protocolo'
 import { create } from 'zustand'
@@ -17,7 +17,7 @@ import { soltarGiro } from './pantalla.ts'
 import { borrarPartida, guardarMesa, guardarPartida, partidaGuardada, type Mesa as Configuracion } from './guardado.ts'
 
 /** Cuando hay que tocar un país para algo que no es atacar ni mover. */
-export type Modo = { tipo: 'tactica'; carta: number; tactica: Tactica } | { tipo: 'comandante' }
+export type Modo = { tipo: 'tactica'; carta: number; tactica: Tactica } | { tipo: 'comandante' } | { tipo: 'construir'; obra: Obra | null } | { tipo: 'disparar' }
 export type Clima = Pick<Estado, 'terreno' | 'pronostico' | 'ronda'>
 const climaDe = ({ terreno, pronostico, ronda }: Clima): Clima => ({ terreno, pronostico, ronda })
 export interface Reloj { clave: string; jugador: number; resta: number; desde: number | null }
@@ -290,12 +290,12 @@ async function animar(queda: Estado | Vista, eventos: readonly Evento[], accion:
   }
 }
 
-/** Lo que hace un bot pasa rápido, salvo los dados: esos se leen siempre igual. */
+/** Lo que hace un bot pasa rápido, salvo los dados y los disparos: esos se ven siempre igual. */
 function ritmo(e: Tablero, a: Pick<Accion, 'jugador'>, eventos: readonly Evento[]): Velocidad {
   const { velocidad } = leer()
   if (velocidad === 'instantanea' || esHumano(e, a.jugador)) return velocidad
   if (e.fase === 'ubicacion') return 'instantanea'
-  return eventos.some((ev) => ev.tipo === 'dados_tirados') ? velocidad : 'rapida'
+  return eventos.some((ev) => ev.tipo === 'dados_tirados' || ev.tipo === 'catapulta_disparada') ? velocidad : 'rapida'
 }
 
 /** Cambia cada vez que se abre o se deja una partida: corta a los bots que quedaron pensando. */
@@ -312,7 +312,7 @@ function seguir(): void {
   if (enLinea || pantalla !== 'partida' || estado.fase === 'fin' || control === 'humano' || leFaltaMirar(estado, vieron) !== null) return
   // El bot decide con lo mismo que vería una persona en su lugar.
   const accion = decidir(vistaPara(estado, quien), quien, control, Math.random)
-  setTimeout(() => { if (mia === vuelta) void jugar(accion) }, accion.tipo === 'atacar' ? PAUSA[velocidad] : accion.tipo === 'elegir_pais' ? PAUSA_REPARTO[velocidad] : 0)
+  setTimeout(() => { if (mia === vuelta) void jugar(accion) }, accion.tipo === 'atacar' || accion.tipo === 'disparar' ? PAUSA[velocidad] : accion.tipo === 'elegir_pais' ? PAUSA_REPARTO[velocidad] : 0)
 }
 
 /** Qué queda elegido después de cada jugada: seguir atacando no tiene que costar toques de más. */
@@ -323,7 +323,7 @@ function seleccion(e: Tablero, a: Pick<Accion, 'tipo' | 'jugador'>): Pick<Juego,
   if (!esHumano(e, yo) || a.jugador !== yo || (enLinea && yo !== presente)) return nada
   if (p) return { desde: p.desde, hacia: p.hacia }
   const puede = (id: string): boolean => objetivosDeAtaque(e, yo, id).length > 0
-  if (a.tipo === 'atacar' || a.tipo === 'relanzar' || (a.tipo === 'jugar_tactica' && e.fase === 'ataque')) {
+  if (a.tipo === 'atacar' || a.tipo === 'relanzar' || a.tipo === 'disparar' || (a.tipo === 'jugar_tactica' && e.fase === 'ataque')) {
     if (desde && hacia && motivoNoAtacar(e, yo, desde, hacia) === null) return { desde, hacia }
     return { desde: desde && puede(desde) ? desde : null, hacia: null }
   }
@@ -337,6 +337,8 @@ export function posibles(v: Vista, desde: string | null, modo: Modo | null): str
   if (v.fase === 'eleccion' && !leer().enLinea) return elegibles(v, yo)
   if (v.yo !== yo) return []
   if (v.fase === 'eleccion') return elegibles(v, yo)
+  if (modo?.tipo === 'construir') return IDS.filter((id) => modo.obra && motivoNoConstruir(v, yo, id, modo.obra) === null)
+  if (modo?.tipo === 'disparar') return desde ? blancosDe(v, yo, desde) : catapultasListas(v, yo)
   if (modo) return modo.tipo === 'tactica' && modo.tactica === 'sabotaje' ? IDS.filter((id) => motivoNoSabotear(v, yo, id) === null) : territoriosDe(v, yo)
   if (!desde || v.turno.pendiente) return []
   if (v.fase === 'ataque') return objetivosDeAtaque(v, yo, desde)
@@ -348,6 +350,17 @@ export function tocar(id: string): void {
   if (animando) return apurar()
   if (presente !== yo || estado.fase === 'fin' || leFaltaMirar(estado, vieron) !== null) return
   if (estado.fase === 'eleccion') return void jugar({ tipo: 'elegir_pais', jugador: yo, territorio: id })
+  if (modo?.tipo === 'construir') return modo.obra ? void jugar({ tipo: 'construir', jugador: yo, territorio: id, obra: modo.obra }) : avisar('Primero elegí qué vas a construir.')
+  if (modo?.tipo === 'disparar') {
+    // Los países propios solo sirven para elegir otra catapulta.
+    if (t.dueno === yo) {
+      const motivo = motivoNoCargar(estado, yo, id)
+      return motivo ? avisar(motivo) : poner({ desde: id, hacia: null, aviso: null })
+    }
+    if (!desde) return avisar('Primero tocá una catapulta tuya.')
+    const motivo = motivoNoDisparar(estado, yo, desde, id, 'tropas')
+    return motivo && motivoNoDisparar(estado, yo, desde, id, 'castillo') ? avisar(motivo) : poner({ hacia: id, aviso: null })
+  }
   if (modo) {
     void jugar(modo.tipo === 'comandante' ? { tipo: 'ubicar_comandante', jugador: yo, territorio: id } : { tipo: 'jugar_tactica', jugador: yo, carta: modo.carta, territorio: id })
     return
@@ -373,6 +386,11 @@ export function tocar(id: string): void {
   if (t.dueno !== yo) return avisar(estado.fase === 'ataque' ? 'Primero elegí un país tuyo con 2 tropas o más.' : `${nombre(id)} no es tuyo.`)
   if (t.tropas < 2) return avisar(`En ${nombre(id)} hay una sola tropa: tiene que quedarse.`)
   poner({ desde: id, hacia: null })
+}
+/** Prepara el tiro. Con una sola catapulta lista, o con la suya ya elegida, falta solo el blanco. */
+export function apuntar(): void {
+  const { estado, desde } = leer(), listas = catapultasListas(estado, turnoDe(estado))
+  poner({ modo: { tipo: 'disparar' }, desde: desde && listas.includes(desde) ? desde : listas.length === 1 ? listas[0]! : null, hacia: null, aviso: null })
 }
 export const elegirModo = (modo: Modo | null): void => poner({ modo, desde: null, hacia: null, aviso: null })
 

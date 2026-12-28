@@ -1,6 +1,6 @@
 /**
  * Mesa de muestra para revisar el diseño en `/demo-mesa`: la juegan los bots hasta un momento interesante.
- * `?jugadores=6` y `?completo` (tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último; `?terreno=nieve` elige la condición (despejado, nieve, barro, arena, mar_bravo, cosecha).
+ * `?jugadores=6` y `?completo` (tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último; `?terreno=nieve` elige la condición (despejado, nieve, barro, arena, mar_bravo, cosecha); `?obras` pone una catapulta y un castillo donde se ataca; `?refuerzos` vuelve al momento de construir.
  */
 import {
   aplicar, conexion, crearPartida, decidir, jugadorActivo, objetivosDeAtaque, pronosticoAtaque, territoriosDe, vistaPara,
@@ -29,6 +29,8 @@ export function escenaDeMuestra(): Escena {
         const final = { ...estado, terreno }
         if (q.has('eliminado')) dejarAfuera(final)
         const plan = buscarAtaque(final)
+        if (plan && q.has('obras')) { final.territorios[plan.desde]!.catapulta = true; final.territorios[plan.hacia]!.castillo = true }
+        if (plan && q.has('refuerzos')) { final.fase = 'refuerzos'; final.jugadores[0]!.porUbicar = 5 }
         if (plan && estado.jugadores[0]!.mano.length >= 2) return { estado: final, eventos, ...plan }
       }
       const r = aplicar(estado, decidir(vistaPara(estado, yo), yo, 'picante', rnd))

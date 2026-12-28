@@ -2,10 +2,10 @@
  * El director: recibe los eventos del motor y los pone en escena. Nunca decide nada; solo muestra lo que ya pasó.
  * Todo lo que se mueve son elementos sueltos sobre el mapa, animados con transform y opacity.
  */
-import { INFO_TACTICA, INFO_TERRENO, MAPA, nombre, region, ruta as rutaDe, territorio, type Carta, type Casa, type Evento, type Terreno } from '@vendaval/engine'
+import { INFO_OBRA, INFO_TACTICA, INFO_TERRENO, MAPA, nombre, region, ruta as rutaDe, territorio, type Carta, type Casa, type Evento, type Terreno } from '@vendaval/engine'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import type { Camara } from '../mapa/camara.ts'
-import { almena, bandera, barril, bote, caraDado, galones, ojo, polvo, sol, soldado, type Pose } from './figuras.ts'
+import { almena, bandera, barril, bote, caraDado, castillo, catapulta, piedraArdiente, galones, ojo, polvo, sol, soldado, type Pose } from './figuras.ts'
 import { climaDeTirada, resumenTirada } from '../relato.ts'
 import { DADOS } from './ritmo.ts'
 import { sonar, vibrar } from './sonido.ts'
@@ -17,7 +17,7 @@ type Conquista = Extract<Evento, { tipo: 'territorio_conquistado' }>
 
 /** Duraciones en milisegundos a velocidad normal. */
 export const TIEMPOS = {
-  marcha: 500, mar: 700, borde: 550, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, terreno: 1500, tactica: 1000, comandante: 1200, victoria: 3000,
+  marcha: 500, mar: 700, borde: 550, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, terreno: 1500, tactica: 1000, obra: 1000, disparo: 1100, comandante: 1200, victoria: 3000,
 }
 
 export interface Mesa {
@@ -279,11 +279,11 @@ export class Escenario {
   /** Sin movimiento: lo que no se nota en las fichas se avisa con un cartel fijo. */
   private async quieto(ev: Evento): Promise<void> {
     this.m.aplicar(ev)
-    const texto = ev.tipo === 'tactica_jugada' ? INFO_TACTICA[ev.tactica].nombre : ev.tipo === 'terreno_cambio' ? INFO_TERRENO[ev.terreno].nombre : ev.tipo === 'comandante_cae' ? 'Cayó el comandante' : null
+    const texto = ev.tipo === 'tactica_jugada' ? INFO_TACTICA[ev.tactica].nombre : ev.tipo === 'terreno_cambio' ? INFO_TERRENO[ev.terreno].nombre : ev.tipo === 'comandante_cae' ? 'Cayó el comandante' : ev.tipo === 'obra_construida' ? `${INFO_OBRA[ev.obra].nombre} en ${nombre(ev.territorio)}` : ev.tipo === 'catapulta_disparada' ? (ev.blanco === 'castillo' ? `Cayó el castillo de ${nombre(ev.hacia)}` : `Catapulta: −${ev.tropas} en ${nombre(ev.hacia)}`) : null
     if (!texto) return
     const el = this.crear('leyenda', `<span>${texto}</span>`), [x, y] = this.enZona(0.5, 0.4)
     el.style.transform = `translate(${x}px, ${y}px) scale(${1.4 / this.m.camara.encuadre.k})`
-    sonar(ev.tipo === 'terreno_cambio' ? SUENA[ev.terreno] : ev.tipo === 'comandante_cae' ? 'caida' : 'tactica')
+    sonar(ev.tipo === 'terreno_cambio' ? SUENA[ev.terreno] : ev.tipo === 'comandante_cae' ? 'caida' : ev.tipo === 'obra_construida' ? 'obra' : ev.tipo === 'catapulta_disparada' ? (ev.blanco === 'castillo' ? 'derrumbe' : 'impacto') : 'tactica')
     await this.espera(800)
     this.quitar(el)
   }
@@ -386,14 +386,14 @@ export class Escenario {
     await this.espera(ms * 0.72)
     this.pose(gana, 'quieto')
   }
-  private menos(M: P, dir: number, n: number, e: number, ms: number, donde?: P): void {
+  private menos(M: P, dir: number, n: number, e: number, ms: number, donde?: P, easing = SALE): void {
     const el = this.crear('menos', `−${n}`)
     const p = donde ?? [M[0] + dir * 34 * e, M[1] - 10 * e]
     void this.animar(el, [
       { transform: `translate(${p[0]}px, ${p[1] - 62 * e}px) scale(${0.7 * e})`, opacity: 0 },
       { transform: `translate(${p[0]}px, ${p[1] - 80 * e}px) scale(${1.1 * e})`, opacity: 1, offset: 0.25 },
       { transform: `translate(${p[0]}px, ${p[1] - 104 * e}px) scale(${e})`, opacity: 0 },
-    ], Math.max(260, ms)).then(() => this.quitar(el))
+    ], Math.max(260, ms), { easing }).then(() => this.quitar(el))
   }
   private pulso(id: string): Promise<void> {
     return this.animar(this.ficha(id), [
@@ -424,6 +424,7 @@ export class Escenario {
     const f = this.ficha(gano.hacia)
     await this.animar(f, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }], ms * 0.16, { easing: 'ease-in' })
     this.m.aplicar(gano)
+    if (gano.castillo) void this.derrumbar(B, e, this.m.casaDe(gano.anterior), 430)
     await this.animar(f, [{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], ms * 0.2, { easing: 'ease-out' })
     f?.getAnimations().forEach((a) => a.cancel())
     await this.espera(ms * 0.32)
@@ -583,6 +584,8 @@ export class Escenario {
         return
       }
       case 'terreno_cambio': return this.terreno(ev)
+      case 'obra_construida': return this.construir(ev)
+      case 'catapulta_disparada': return this.disparo(ev)
       case 'tactica_jugada': return this.tactica(ev, e)
       case 'comandante_cae': {
         const [x, y] = territorio(ev.territorio).ficha, casa = this.m.casaDe(ev.jugador)
@@ -616,12 +619,85 @@ export class Escenario {
     await this.animar(el, [{ transform: en(12), opacity: 0 }, { transform: en(0), opacity: 1, offset: 0.2 }, { transform: en(0), opacity: 1, offset: 0.82 }, { transform: en(-8), opacity: 0 }], ms)
     this.quitar(el)
   }
-  private nube(p: P, tam: number, ms: number): void {
+  private nube(p: P, tam: number, ms: number, easing = SALE): void {
     const n = this.crear('polvo', polvo)
-    void this.animar(n, [{ transform: `translate(${p[0]}px, ${p[1]}px) scale(${tam * 0.4})`, opacity: 0.95 }, { transform: `translate(${p[0]}px, ${p[1] - 10 * tam}px) scale(${tam})`, opacity: 0 }], ms).then(() => this.quitar(n))
+    void this.animar(n, [{ transform: `translate(${p[0]}px, ${p[1]}px) scale(${tam * 0.4})`, opacity: 0.95 }, { transform: `translate(${p[0]}px, ${p[1] - 10 * tam}px) scale(${tam})`, opacity: 0 }], ms, { easing }).then(() => this.quitar(n))
   }
   private dibujo(clase: string, paths: readonly string[], casa: Casa | null = null): HTMLElement {
     return this.crear(clase, `<svg viewBox="0 0 ${MAPA.ancho} ${MAPA.alto}" width="${MAPA.ancho}" height="${MAPA.alto}">${paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`, casa)
+  }
+
+  /** Llega el polvo de la obra: el castillo sube torre por torre y la catapulta cae armada en su lugar. */
+  private async construir(ev: Extract<Evento, { tipo: 'obra_construida' }>): Promise<void> {
+    const ms = TIEMPOS.obra, casa = this.m.casaDe(ev.jugador), cam = this.m.camara, p = territorio(ev.territorio).ficha
+    cam.asomar([p], 200 * this.factor)
+    cam.volver(ms * this.factor + 500, 450)
+    const e = 1 / Math.max(0.42, cam.encuadre.k), en = (dy: number, s = 1): string => `translate(${p[0]}px, ${p[1] + dy * e}px) scale(${s * e})`
+    sonar('obra')
+    const x = this.crear('obra', ev.obra === 'castillo' ? castillo : catapulta, casa)
+    this.mirar(x, 1)
+    x.style.transform = en(14)
+    if (ev.obra === 'castillo') {
+      const partes = [...x.querySelectorAll('.parte')]
+      await Promise.all(partes.map((q, i) => {
+        void this.espera(ms * 0.13 * i).then(() => { if (!this.saltado) this.nube([p[0] + [0, -34, 34, 0][i]! * e, p[1] + 8 * e], 1.3 * e, 340, PAREJO) })
+        return this.animar(q, [{ transform: 'scale(1, 0)' }, { transform: 'scale(1, 1.1)', offset: 0.7 }, { transform: 'scale(1, 1)' }], ms * 0.26, { delay: ms * 0.13 * i, fill: 'both' })
+      }))
+    } else {
+      await this.animar(x, [{ transform: en(-70), opacity: 0, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }, { transform: en(14), opacity: 1, offset: 0.55 }, { transform: en(4), opacity: 1, offset: 0.76 }, { transform: en(14), opacity: 1 }], ms * 0.5)
+      if (!this.saltado) this.nube([p[0], p[1] + 10 * e], 1.8 * e, 360, PAREJO)
+    }
+    await this.espera(ms * 0.12)
+    this.m.aplicar(ev)
+    await this.animar(x, [{ transform: en(14), opacity: 1 }, { transform: en(0, 0.45), opacity: 0 }], ms * 0.2, { easing: 'ease-in' })
+    this.quitar(x)
+  }
+  /** Se suelta el brazo, la piedra cruza en arco y golpea. Si queda más cerca por el borde del mapa, sale por uno y entra por el otro. */
+  private async disparo(ev: Extract<Evento, { tipo: 'catapulta_disparada' }>): Promise<void> {
+    const ms = TIEMPOS.disparo, cam = this.m.camara, A = territorio(ev.desde).ficha, B = territorio(ev.hacia).ficha
+    const salto = Math.abs(B[0] - A[0]) > MAPA.ancho / 2 ? Math.sign(A[0] - B[0]) * MAPA.ancho : 0
+    cam.asomar([A, B], 170 * this.factor)
+    cam.volver(ms * this.factor + 500, 450)
+    const e = 1 / Math.max(0.42, cam.encuadre.k), dx = B[0] + salto - A[0], dir = Math.sign(dx) || 1
+    const m = this.crear('obra', catapulta, this.m.casaDe(ev.jugador))
+    this.mirar(m, dir)
+    m.style.transform = `translate(${A[0]}px, ${A[1] + 12 * e}px) scale(${e})`
+    sonar('catapulta')
+    void this.animar(m.querySelector('.palanca'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-9deg)', offset: 0.4, easing: 'cubic-bezier(0.5, 0, 1, 0.6)' }, { transform: 'rotate(98deg)', offset: 0.8 }, { transform: 'rotate(88deg)' }], ms * 0.26)
+    await this.espera(ms * 0.17)
+    const hoja = m.querySelector<SVGElement>('.piedra')
+    if (hoja) hoja.style.opacity = '0'
+    const x0 = A[0], y0 = A[1] - 62 * e, alto = 46 * e + Math.abs(dx) * 0.2, N = 14
+    const punto = (t: number): P => [x0 + dx * t, y0 + (B[1] - y0) * t - 4 * alto * t * (1 - t)]
+    const vuelo = (corre: number): Keyframe[] => Array.from({ length: N + 1 }, (_, i) => {
+      const [x, y] = punto(i / N), [u, w] = punto(i / N - 0.02), [r, s] = punto(i / N + 0.02)
+      return { transform: `translate(${(x + corre).toFixed(1)}px, ${y.toFixed(1)}px) scale(${e.toFixed(4)}) rotate(${((Math.atan2(s - w, r - u) * 180) / Math.PI).toFixed(1)}deg)` }
+    })
+    const piedras = (salto ? [0, -salto] : [0]).map((corre) => [this.crear('piedra-suelta', piedraArdiente), corre] as const)
+    await Promise.all(piedras.map(([q, corre]) => this.animar(q, vuelo(corre), ms * 0.46, { easing: 'linear' })))
+    for (const [q] of piedras) this.quitar(q)
+    const dueno = this.m.casaDe(ev.defensor)
+    this.m.aplicar(ev)
+    if (this.saltado) return
+    sonar('impacto')
+    vibrar(26)
+    for (const [x, y] of [[-24, 2], [24, -6], [0, 12]] as const) this.nube([B[0] + x * e, B[1] + y * e], 2.1 * e, ms * 0.36, PAREJO)
+    void this.animar(m, [{ opacity: 1 }, { opacity: 0 }], ms * 0.28)
+    if (ev.blanco === 'castillo') return this.derrumbar(B, e, dueno, ms * 0.36)
+    this.menos(B, 1, ev.tropas, e, ms * 0.36, B, PAREJO)
+    await this.espera(ms * 0.36)
+  }
+  private async derrumbar(p: P, e: number, casa: Casa | null, ms: number): Promise<void> {
+    if (this.saltado) return
+    sonar('derrumbe')
+    const x = this.crear('obra', castillo, casa)
+    x.style.transform = `translate(${p[0]}px, ${p[1] + 14 * e}px) scale(${e})`
+    this.nube([p[0] - 30 * e, p[1]], 2 * e, ms, PAREJO)
+    this.nube([p[0] + 32 * e, p[1] + 6 * e], 2 * e, ms, PAREJO)
+    await Promise.all([...x.querySelectorAll('.parte')].map((q, i) => this.animar(q, [
+      { transform: 'none', opacity: 1 }, { transform: `translate(${[0, -16, 16, 0][i]}px, 22px) rotate(${[6, -20, 20, -4][i]}deg) scale(1, 0.6)`, opacity: 1, offset: 0.65 }, { transform: `translate(${[0, -26, 26, 0][i]}px, 40px) rotate(${[9, -34, 34, -6][i]}deg) scale(1, 0.2)`, opacity: 0 },
+    ], ms * 0.8, { delay: ms * 0.06 * i, easing: 'cubic-bezier(0.5, 0, 0.8, 0.6)', fill: 'both' })))
+    this.quitar(x)
   }
 
   /** Cambia la condición: un cartel con su nombre, y el mapa se cubre mientras se lee. */

@@ -51,6 +51,24 @@ export const polvo = `
 
 export const almena = `
 <svg viewBox="0 0 96 48" width="96" height="48" aria-hidden="true"><path d="M3 46V7h15v11h12V7h15v11h12V7h15v11h6V7h15v39z"/><path class="junta" d="M3 31h90M26 18v13M62 18v13M44 31v15M78 31v15M14 31v15"/></svg>`
+/** La catapulta mira a la derecha, con el brazo cargado; el escenario lo suelta. */
+export const catapulta = `
+<svg class="maquina" viewBox="0 0 80 64" width="80" height="64" aria-hidden="true">
+  <ellipse class="sombra" cx="40" cy="61" rx="32" ry="3"/><path class="madera" d="M6 47h68v7H6z"/><path class="pata" d="M28 47 43 19l15 28"/>
+  <g class="palanca"><path class="viga" d="M52 31 12 37"/><path class="cuchara" d="M3 31c0 10 14 11 17 2z"/><path class="piedra" d="M5 30c0-9 13-10 13 0 0 5-13 6-13 0z"/></g>
+  <circle class="eje" cx="43" cy="32" r="3.500"/><g class="rueda"><circle cx="20" cy="54" r="7.500"/><path d="M20 47v14M13 54h14"/></g><g class="rueda"><circle cx="60" cy="54" r="7.500"/><path d="M60 47v14M53 54h14"/></g>
+</svg>`
+/** Vuela hacia la derecha, con la llama atrás. */
+export const piedraArdiente = `
+<svg viewBox="-44 -16 60 32" width="60" height="32" aria-hidden="true"><path class="llama" d="M4-11C-12-15-20-9-42-10c10 4 6 6-1 9 9 1 9 4 3 9 18-2 26 5 44 2z"/><path class="brasa" d="M3-7C-8-9-14-5-26-4c7 2 6 5 1 8C-14 3-7 8 3 7z"/><path class="roca" d="M-7-5C-4-11 6-12 10-5c4 6 0 14-7 14-8 0-13-7-10-14z"/></svg>`
+/** Cada parte se levanta y se cae por separado, de atrás para adelante. */
+export const castillo = `
+<svg class="fortaleza" viewBox="0 0 110 96" width="110" height="96" aria-hidden="true">
+  <g class="parte"><path class="mastil" d="M55 26V6"/><path class="tela" d="M56 6c8-4 12 3 21 0-2 5-2 8 0 12-9 3-13-4-21 0z"/><path d="M37 94V24h7v7h7v-7h8v7h7v-7h7v70z"/><path class="trazo-piedra" d="M55 42v9"/></g>
+  <g class="parte"><path d="M5 94V37h7v7h6v-7h7v7h6v-7h6v57z"/><path class="trazo-piedra" d="M21 55v9M8 76h9"/></g>
+  <g class="parte"><path d="M73 94V37h7v7h6v-7h7v7h6v-7h6v57z"/><path class="trazo-piedra" d="M89 55v9M93 78h9"/></g>
+  <g class="parte"><path d="M29 94V60h8v7h9v-7h18v7h9v-7h8v34z"/><path class="puerta" d="M46 94V83c0-12 18-12 18 0v11z"/></g>
+</svg>`
 export const barril = `
 <svg viewBox="0 0 48 62" width="48" height="62" aria-hidden="true"><path class="mecha" d="M24 17c0-9 9-6 9-14"/><path class="madera" d="M9 18c10-4 20-4 30 0 4 13 4 26 0 39-10 4-20 4-30 0-4-13-4-26 0-39z"/><path class="aro" d="M6 29c12 4 24 4 36 0M6 46c12 4 24 4 36 0"/><path class="chispa" d="M33-6l2.500 6 6 1-5 4 1.500 6-5-3.500-5 3.500 1.500-6-5-4 6-1z"/></svg>`
 export const ojo = `

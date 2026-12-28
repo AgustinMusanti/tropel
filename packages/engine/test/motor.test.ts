@@ -383,7 +383,7 @@ describe('modo tranquilo', () => {
   const tranquilo = { terreno: false, tacticas: false, comandante: false }
   it('es el modo por defecto', () => {
     const { estado, eventos } = crearPartida({ semilla: 3, jugadores: CASAS.slice(0, 2).map((casa) => ({ nombre: casa, casa, control: 'humano' })) })
-    expect(estado.opciones).toEqual({ repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, tiempo: 150, ...tranquilo, terreno: true })
+    expect(estado.opciones).toEqual({ repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, tiempo: 150, ...tranquilo, terreno: true, obras: true })
     expect(eventos.map((x) => x.tipo)).toEqual(['partida_iniciada', 'terreno_cambio'])
   })
   it('sin terreno, siempre está despejado', () => {
