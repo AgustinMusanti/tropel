@@ -1,6 +1,6 @@
 /**
  * Mesa de muestra para revisar el diseño en `/demo-mesa`: la juegan los bots hasta un momento interesante.
- * `?jugadores=6` y `?completo` (viento, tácticas y comandante) cambian la escena.
+ * `?jugadores=6` y `?completo` (viento, tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último.
  */
 import {
   aplicar, conexion, crearPartida, decidir, jugadorActivo, objetivosDeAtaque, pronosticoAtaque, territoriosDe, vistaPara,
@@ -27,6 +27,7 @@ export function escenaDeMuestra(): Escena {
       const yo = estado.fase === 'ubicacion' ? estado.jugadores.find((j) => !j.listo)!.id : jugadorActivo(estado)
       if (yo === 0 && territoriosDe(estado, 0).length >= 24 / n && estado.ronda >= 3 && estado.fase === 'ataque' && !estado.turno.pendiente) {
         const final = viento ? { ...estado, viento } : estado
+        if (q.has('eliminado')) dejarAfuera(final)
         const plan = buscarAtaque(final)
         if (plan && estado.jugadores[0]!.mano.length >= 2) return { estado: final, eventos, ...plan }
       }
@@ -36,6 +37,13 @@ export function escenaDeMuestra(): Escena {
     }
   }
   throw new Error('No apareció una escena de muestra')
+}
+
+/** Sus países pasan al primer rival: solo para ver cómo queda el escudo. */
+function dejarAfuera(e: Estado): void {
+  const id = e.orden.at(-1)!, hereda = e.orden.find((x) => x !== id && x !== 0)!
+  e.jugadores[id]!.vivo = false
+  for (const t of territoriosDe(e, id)) e.territorios[t]!.dueno = hereda
 }
 
 /** Un ataque por tierra, contra otro jugador y con final abierto. */

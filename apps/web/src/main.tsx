@@ -5,6 +5,7 @@ import '@fontsource/alegreya-sans/latin-500.css'
 import '@fontsource/alegreya-sans/latin-700.css'
 import '@fontsource/alegreya-sans/latin-800.css'
 import './estilos.css'
+import './tablero/tablero.css'
 import './animacion/escena.css'
 import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -12,8 +13,10 @@ import { App } from './App.tsx'
 import { Rescate } from './ui/Rescate.tsx'
 import { pergamino } from './mapa/texturas.ts'
 import { encenderReloj } from './reloj.ts'
+import { vestir } from './tablero/ornamentos.ts'
 
 document.documentElement.style.setProperty('--grano', `url(${pergamino()})`)
+vestir(document.documentElement)
 
 encenderReloj()
 // Las páginas de prueba se cargan aparte: no pesan en el juego.

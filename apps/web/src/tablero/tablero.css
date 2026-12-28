@@ -1,0 +1,67 @@
+/* ---------- Tablero ---------- */
+/* El marco va por encima del mapa y por debajo de los controles. No se mueve ni se vuelve a pintar. */
+.tablero { position: absolute; inset: calc(var(--franja) + var(--seg-arriba)) 0 0; pointer-events: none; contain: strict; }
+.guarda { position: absolute; }
+.guarda:is(.arriba, .abajo) { left: 0; right: 0; height: var(--guarda); background: var(--guarda-h) 50% 0 / auto 100%; }
+.guarda:is(.izquierda, .derecha) { top: 0; bottom: 0; width: var(--guarda); background: var(--guarda-v) 0 50% / 100% auto; }
+.guarda.arriba { top: 0; box-shadow: 0 3px 7px rgb(20 12 6 / 0.45); }
+.guarda.abajo { bottom: 0; box-shadow: 0 -1px 4px rgb(20 12 6 / 0.35); }
+.guarda.izquierda { left: 0; box-shadow: 2px 0 6px rgb(20 12 6 / 0.35); }
+.guarda.derecha { right: 0; box-shadow: -2px 0 6px rgb(20 12 6 / 0.35); }
+.esquina { position: absolute; width: calc(var(--guarda) * 3.6); height: calc(var(--guarda) * 3.6); filter: drop-shadow(0 2px 2px rgb(10 6 3 / 0.55)); }
+.esquina[data-x='0'] { left: 0; } .esquina[data-x='1'] { right: 0; }
+.esquina[data-y='0'] { top: 0; } .esquina[data-y='1'] { bottom: 0; }
+
+/* ---------- Escudos ---------- */
+.escudo { flex: none; overflow: visible; }
+.escudo .canto { fill: none; stroke: #140d07; stroke-width: 6.4; stroke-linejoin: round; }
+.escudo .campo { fill: var(--casa); }
+.escudo .media-sombra { fill: rgb(20 10 4 / 0.14); }
+.escudo use { color: var(--sobre); }
+.escudo .metal { fill: none; stroke: #8b8478; stroke-width: 2.6; stroke-linejoin: round; }
+.escudo.grande .metal { stroke: #dcbc6e; }
+/* Cuelgan del borde de la madera y pisan la guarda. El del turno baja un poco más y le da la luz. */
+.jugadores .escudo { width: 40px; height: 47px; margin: 6px 0 -6px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5)); }
+.jugadores .activo { position: relative; }
+.jugadores .activo::before {
+  content: ''; position: absolute; left: 14px; top: 8px; width: 28px; height: 32px; border-radius: 50%; pointer-events: none;
+  background: rgb(255 214 120 / 0.8); box-shadow: 0 2px 34px 20px rgb(250 192 92 / 0.6); animation: se-ilumina 420ms var(--sale);
+}
+.jugadores .activo > :not(.reloj) { position: relative; }
+.jugadores .activo .escudo { width: 46px; height: 54px; margin: 10px 0 -10px; animation: se-ilumina 420ms var(--sale); }
+.jugadores .activo .metal { stroke: #f0cf78; stroke-width: 3; }
+.jugadores .partido { filter: saturate(0.45) brightness(0.85); }
+@keyframes se-ilumina { from { opacity: 0.3; transform: translateY(-5px); } }
+.franja :focus-visible { outline-color: #f0cf78; }
+
+/* ---------- Pergaminos ---------- */
+/* El filete se dibuja sobre el fondo y no ocupa lugar: el contenido queda donde estaba. */
+.papel, .espiar, .usar { border-image: var(--filete) 16 / 16px; }
+.espiar:hover:enabled, .usar:hover:enabled { background: var(--grano), var(--papel-2); }
+
+/* Letra capitular: solo en títulos. El recuadro son dos fondos centrados en la letra: su caja es mucho más alta que ella. */
+:is(.hoja-inicio h1, .ventana header h2, .cartel h2)::first-letter {
+  padding: 0 0.15em; margin-right: 0.05em; color: #f0d796; font-weight: 800; font-size: 1.12em;
+  background: linear-gradient(#28443c, #28443c) 50% 57% / calc(100% - 4px) calc(66% - 4px) no-repeat, linear-gradient(#b8954d, #b8954d) 50% 57% / 100% 66% no-repeat;
+}
+
+@container marco (max-width: 1520px) and (min-height: 521px) {
+  .jugadores li:has(.reloj) .escudo { margin-bottom: -26px; }
+}
+@container marco (max-width: 860px) and (orientation: portrait) {
+  .jugadores .escudo, .jugadores .activo .escudo { width: 27px; height: 32px; margin: 0; }
+  .jugadores { gap: 3px; }
+  .jugadores .activo::before { left: 9px; top: 9px; width: 18px; height: 20px; box-shadow: 0 1px 20px 12px rgb(250 192 92 / 0.6); }
+  .jugadores li:has(.reloj) .escudo { margin-bottom: -15px; }
+  .jugadores .reloj { left: 0; right: 0; padding-right: 5px; text-align: right; }
+  .guarda.abajo { display: none; }
+}
+/* Celular: del marco queda un hilo de madera y oro sobre el borde, que no le saca lugar al mapa. */
+@container marco (max-height: 520px) and (orientation: landscape) {
+  .guarda { display: none; }
+  .tablero { box-shadow: inset 0 0 0 1px #140d07, inset 0 0 0 3px #3a2516, inset 0 0 0 4px #b8954d, inset 0 0 0 4.8px rgb(20 13 7 / 0.55); }
+  .esquina { width: 26px; height: 26px; }
+  .jugadores .escudo { width: 31px; height: 36px; margin: 0; }
+  .jugadores .activo .escudo { width: 34px; height: 40px; margin: 3px 0 -3px; }
+  .jugadores .activo::before { left: 11px; top: 9px; width: 20px; height: 22px; box-shadow: 0 1px 22px 14px rgb(250 192 92 / 0.6); }
+}

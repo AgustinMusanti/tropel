@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { CASAS, Emblema } from '../casas.tsx'
 import { irAlInicio, revancha, usarJuego } from '../juego.ts'
 import { usarSala } from '../sala.ts'
+import { Escudo } from '../tablero/Escudo.tsx'
 
 /** Con el foco puesto pero sin correr la hoja: arriba dice quién ganó. */
 const enfocar = (el: HTMLElement | null): void => el?.focus({ preventScroll: true })
@@ -30,7 +31,7 @@ export function Final({ vista: v }: { vista: Vista }): ReactNode {
   return (
     <div className="velo" style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>
       <section className="papel cartel final" role="dialog" aria-modal="true" aria-labelledby="titulo-final">
-        <span className="sello grande"><Emblema casa={g.casa} /></span>
+        <Escudo casa={g.casa} className="grande" />
         <h2 id="titulo-final">Ganó {g.nombre}</h2>
         <p>{motivo} Fueron {v.ronda} {v.ronda === 1 ? 'ronda' : 'rondas'}.</p>
         <table>

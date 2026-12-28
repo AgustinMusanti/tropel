@@ -32,7 +32,7 @@
 * { box-sizing: border-box; margin: 0; font-variant-numeric: lining-nums tabular-nums !important; }
 html, body, #app { height: 100%; }
 html { overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-body { position: fixed; inset: 0; background: var(--papel-2); overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body { position: fixed; inset: 0; background: #2e1d12; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 ul, ol { list-style: none; padding: 0; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 ::selection { background: var(--tinta); color: var(--papel); }
@@ -56,12 +56,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .mesa {
   position: fixed; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none;
   /* Lo que ocupan los controles: la cámara del mapa lo respeta. */
-  --franja: 56px; --libre-arriba: 60px; --libre-abajo: 92px; --libre-izquierda: 0px; --libre-derecha: 0px;
+  --franja: 52px; --guarda: 20px; --libre-arriba: calc(var(--franja) + var(--guarda)); --libre-abajo: calc(var(--guarda) + 80px); --libre-izquierda: var(--guarda); --libre-derecha: var(--guarda);
 }
-.papel { background: var(--grano), var(--papel); border-radius: 5px; box-shadow: var(--sombra); border: 1.5px solid var(--tinta-2); }
+.papel { background: var(--grano), var(--papel); border-radius: 5px; box-shadow: var(--sombra), inset 0 0 18px rgb(140 98 44 / 0.2); border: 1.5px solid var(--tinta-2); }
 
 /* ---------- Mapa ---------- */
-.mapa { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--grano), var(--papel-2); }
+.mapa { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--madera); }
 .mapa:active { cursor: grabbing; }
 .capa { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform var(--pase, 0ms) var(--sale); }
 .capa.moviendo { will-change: transform; }
@@ -149,7 +149,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .eleccion .indicacion b { font-weight: 800; white-space: nowrap; }
 .pide { display: grid; gap: 4px; font-size: 18px; }
 
-.lupa { position: absolute; right: var(--borde); top: calc(var(--libre-arriba) + 8px); display: grid; border-radius: 5px; overflow: hidden; box-shadow: var(--sombra); background: var(--papel); border: 1.500px solid var(--tinta-2); }
+.lupa { position: absolute; right: calc(var(--borde) + var(--guarda)); top: calc(var(--libre-arriba) + 10px); display: grid; border-radius: 5px; overflow: hidden; box-shadow: var(--sombra); background: var(--papel); border: 1.500px solid var(--tinta-2); }
 .lupa button, .cuadrado, .ajustes button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; }
 .lupa .plegar { display: none; }
 .lupa button + button { border-top: 1px solid var(--papel-3); }
@@ -158,12 +158,15 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* ---------- Franja de arriba ---------- */
 .franja {
   position: absolute; inset: 0 0 auto; min-height: calc(var(--franja) + var(--seg-arriba)); display: flex; align-items: center; gap: 14px;
-  padding: var(--seg-arriba) var(--borde) 0; background: var(--grano), var(--papel); border-bottom: 1.500px solid var(--tinta-2); box-shadow: 0 2px 8px rgb(61 42 27 / 0.3);
+  padding: var(--seg-arriba) var(--borde) 0; background: var(--madera); color: var(--tinta);
+  /* Sobre la madera se escribe en claro. */
+  --tinta: #f3e8cd; --tinta-2: #d3bd92; --papel-2: #4a3121; --papel-3: #6b4b31;
 }
-.jugadores { display: flex; gap: 4px; flex: none; }
-.jugadores li { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 11px 0 6px; border-radius: 4px; border: 1.500px solid transparent; }
-.jugadores .activo { background: color-mix(in oklab, var(--casa) 30%, var(--papel)); border-color: var(--tinta-2); }
-.jugadores .afuera { opacity: 0.5; text-decoration: line-through; }
+.jugadores { display: flex; gap: 6px; flex: none; }
+.jugadores li { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 11px 0 6px; border-radius: 4px; border: 1.500px solid transparent; }
+/* El renglón de quien juega es un pergamino: ahí se vuelve a la tinta. */
+.jugadores .activo { --tinta: #3d2a1b; --tinta-2: #6b513a; background: var(--grano), var(--papel); color: var(--tinta); border-color: #a07c3e; box-shadow: 0 2px 7px rgb(0 0 0 / 0.45); }
+.jugadores .afuera > :not(.escudo) { opacity: 0.6; }
 .sello { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--casa); color: var(--sobre); border: 2px solid var(--tinta); }
 .sello svg { width: 19px; height: 19px; }
 .quien { font-weight: 800; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -180,7 +183,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 [data-jugadores='5'] .dato, [data-jugadores='6'] .dato { display: none; }
 
 /* ---------- Pie: cartas y jugada ---------- */
-.pie { position: absolute; left: var(--borde); right: var(--borde); bottom: calc(var(--borde) + var(--seg-abajo)); display: flex; align-items: flex-end; justify-content: center; gap: 10px; pointer-events: none; }
+.pie { position: absolute; left: calc(var(--borde) + var(--guarda)); right: calc(var(--borde) + var(--guarda)); bottom: calc(var(--guarda) + 5px + var(--seg-abajo)); display: flex; align-items: flex-end; justify-content: center; gap: 10px; pointer-events: none; }
 .pie > * { pointer-events: auto; }
 .panel-accion { position: relative; display: flex; align-items: center; gap: 18px; min-height: 72px; padding: 8px 12px 8px 16px; }
 .fases { display: grid; gap: 1px; flex: none; font-size: 14px; line-height: 1.22; color: var(--tinta-2); padding-right: 16px; border-right: 1px solid var(--papel-3); }
@@ -208,8 +211,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .boton:hover:enabled { background: var(--papel-2); }
 .boton:active:enabled { transform: translateY(1px); }
 .boton:disabled { opacity: 0.45; cursor: default; }
-.boton.principal { background: var(--casa); color: var(--sobre); }
-.boton.principal:hover:enabled { background: color-mix(in oklab, var(--casa) 88%, var(--tinta)); }
+/* La acción principal es un sello de lacre: el SVG se estira en nueve partes y se sale 3px de la caja. */
+.boton.principal { color: #fff3dc; border-color: transparent; background: none; border-image: var(--sello-lacre) 24 fill / 24px / 3px; text-shadow: 0 1px 0 rgb(70 14 8 / 0.7); }
+.boton.principal:hover:enabled { background: none; filter: brightness(1.12); }
+.boton.principal:active:enabled { filter: brightness(0.92); }
 .boton.callado { border-color: transparent; background: none; font-weight: 700; padding-inline: 10px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .aviso { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); margin-inline: auto; width: max-content; max-width: 100%; padding: 8px 14px; border-radius: 4px; background: var(--tinta); color: var(--papel); font-weight: 700; animation: aparece 180ms var(--sale); }
 @keyframes aparece { from { opacity: 0; transform: translateY(6px); } }
@@ -450,8 +455,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @keyframes cubre { from { opacity: 0; } }
 .cartel { margin: auto; width: min(480px, 100%); padding: 26px 28px; display: grid; justify-items: center; text-align: center; gap: 10px; }
 .cartel h2 { font: 700 30px/1.08 var(--atlas); text-wrap: balance; }
-.sello.grande { width: 72px; height: 72px; border-width: 3px; }
-.sello.grande svg { width: 46px; height: 46px; }
+.escudo.grande { width: 76px; height: 89px; }
 .cartel > .boton { min-width: 200px; margin-top: 8px; }
 .mientras { justify-self: stretch; text-align: left; border-block: 1px solid var(--papel-3); padding: 10px 0; }
 .mientras h3 { font-weight: 800; font-size: 16px; }
@@ -467,25 +471,25 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .final th .sello { display: inline-grid; vertical-align: middle; margin-right: 8px; }
 
 /* ---------- Página de prueba ---------- */
-.barra-demo { position: absolute; bottom: var(--borde); left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100cqw - 2 * var(--borde)); padding: 10px 14px; display: grid; gap: 8px; justify-items: center; }
+.barra-demo { position: absolute; bottom: calc(var(--guarda) + 5px); left: 0; right: 0; margin-inline: auto; width: max-content; max-width: calc(100cqw - 2 * var(--borde)); padding: 10px 14px; display: grid; gap: 8px; justify-items: center; }
 .barra-demo .botones { flex-wrap: wrap; justify-content: center; gap: 6px; }
 .barra-demo .otros .boton { font-size: 15px; font-weight: 700; min-height: 44px; border-width: 1.500px; padding-inline: 12px; }
 .barra-demo label, .barra-demo p { white-space: nowrap; }
 .barra-demo p { display: flex; gap: 18px; align-items: center; font-size: 15px; color: var(--tinta-2); }
 .barra-demo select { font: inherit; min-height: 44px; padding: 0 8px; border: 1.500px solid var(--tinta-2); border-radius: 4px; background: var(--papel); color: var(--tinta); }
 .barra-demo a { color: inherit; padding-block: 12px; }
-.es-demo { --libre-abajo: 186px; }
+.es-demo { --libre-abajo: 200px; }
 
 /* ---------- Anchos ---------- */
 /* Pantalla ancha, o celular acostado: el alto es lo que falta. La jugada pasa a una columna y el mapa usa todo el resto. */
 @container marco ((min-aspect-ratio: 15/8) and (min-width: 1100px) and (min-height: 521px)) or ((max-height: 520px) and (orientation: landscape)) {
-  .mesa:not(.es-demo) { --libre-izquierda: 262px; --libre-abajo: 4px; }
-  .lupa { left: var(--borde); right: auto; grid-auto-flow: column; }
+  .mesa:not(.es-demo) { --libre-izquierda: calc(262px + var(--guarda)); --libre-abajo: var(--guarda); }
+  .lupa { left: calc(var(--borde) + var(--guarda)); right: auto; grid-auto-flow: column; }
   .lupa button + button { border-top: 0; border-left: 1px solid var(--papel-3); }
   .pie { right: auto; width: 246px; flex-direction: column; align-items: stretch; }
   .secretos { flex-direction: column; align-items: stretch; }
   .espiar, .usar { min-height: 56px; }
-  .a-la-vista { position: fixed; left: 270px; bottom: var(--borde); max-width: calc(100cqw - 290px); max-height: calc(100cqh - 76px); overflow: auto; }
+  .a-la-vista { position: fixed; left: 290px; bottom: calc(var(--guarda) + 5px); max-width: calc(100cqw - 330px); max-height: calc(100cqh - 112px); overflow: auto; }
   .panel-accion { display: block; min-height: 190px; padding: 12px 14px 14px; }
   .fases { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; border: 0; padding: 0 0 9px; }
   .jugada { display: grid; gap: 12px; }
@@ -514,7 +518,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .cual { display: inline; }
 }
 @container marco (min-width: 861px) and (max-width: 1180px) {
-  [data-viento='true'][data-jugadores='5'] .quien, [data-viento='true'][data-jugadores='6'] .quien { display: none; }
+  [data-viento='true'][data-jugadores='5'] .quien, [data-viento='true'][data-jugadores='6'] .quien, [data-viento='true'][data-jugadores='3'] .dato { display: none; }
 }
 @container marco (min-width: 861px) and (max-width: 1020px) {
   [data-viento='true'][data-jugadores='4'] .quien, [data-jugadores='6'] .quien { display: none; }
@@ -526,9 +530,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 /* Donde no entra al costado, el reloj va en su renglón, dentro del recuadro de quien juega. */
 @container marco (max-width: 1520px) and (min-height: 521px) {
-  .jugadores li:has(.reloj) { flex-wrap: wrap; align-content: center; row-gap: 1px; }
-  .jugadores li:has(.reloj) .sello { width: 24px; height: 24px; }
-  .jugadores .reloj { order: 9; flex: 1 0 100%; padding: 0; border: 0; text-align: center; font-size: 14px; line-height: 15px; }
+  .jugadores li:has(.reloj) { padding-bottom: 15px; }
+  .jugadores .reloj { position: absolute; left: 60px; bottom: 2px; padding: 0; border: 0; font-size: 14px; line-height: 14px; }
+  .jugadores .reloj.apura { left: 56px; padding: 0 4px; }
 }
 @container marco (max-width: 1020px) {
   .franja .dato, [data-viento='true'][data-jugadores='5'] .quien, [data-viento='true'][data-jugadores='6'] .quien { display: none; }
@@ -539,9 +543,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 /* Vertical: la jugada pasa a ser una hoja abajo y el registro baja a su propio renglón. */
 @container marco (max-width: 860px) and (orientation: portrait) {
-  .mesa { --borde: 8px; --libre-arriba: 86px; --libre-abajo: 176px; }
+  .mesa { --borde: 8px; --franja: 82px; --guarda: 14px; --libre-abajo: 176px; }
   .es-demo { --libre-abajo: 362px; }
-  .franja { flex-wrap: wrap; gap: 0 6px; padding-inline: 6px; min-height: calc(82px + var(--seg-arriba)); align-content: flex-start; }
+  .franja { flex-wrap: wrap; gap: 0 6px; padding-inline: 6px; min-height: calc(var(--franja) + var(--seg-arriba)); align-content: flex-start; }
   .jugadores { flex: 1; min-width: 0; padding-top: 6px; }
   .jugadores li { flex: 1; min-width: 0; gap: 6px; padding-inline: 5px; }
   .quien { font-size: 17px; }
@@ -551,7 +555,6 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   [data-jugadores='4'] .jugadores li, [data-jugadores='5'] .jugadores li, [data-jugadores='6'] .jugadores li { justify-content: center; padding-inline: 0; gap: 2px; }
   [data-jugadores='6'] .jugadores { gap: 1px; }
   [data-jugadores='6'] .dominio b { letter-spacing: -0.02em; }
-  [data-jugadores='5'] .sello, [data-jugadores='6'] .sello { width: 25px; height: 25px; }
   [data-jugadores='5'] .dominio b, [data-jugadores='6'] .dominio b { font-size: 18px; }
 
   .pie { left: 0; right: 0; bottom: 0; display: block; }
@@ -590,7 +593,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .mano.con-tacticas { grid-template-columns: repeat(3, 1fr); }
   .naipe, .naipe.simple { width: 100%; min-width: 0; padding: 6px; }
   /* El viento baja a un tercer renglón de la franja. */
-  .mesa[data-viento='true'] { --libre-arriba: 128px; }
+  .mesa[data-viento='true'] { --franja: 124px; }
   [data-viento='true'] .registro { padding-bottom: 2px; }
   .panel-viento { order: 4; flex: 1 0 100%; justify-content: center; padding: 0 4px 5px; gap: 8px; }
   .rosa { width: 38px; height: 38px; }
@@ -627,7 +630,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 /* Lo mismo que en la compu, más junto. Va al final: manda sobre todo lo anterior. */
 @container marco (max-height: 520px) and (orientation: landscape) {
   .mesa {
-    --borde: 6px; --franja: 46px; --columna: 212px; touch-action: none;
+    --borde: 6px; --franja: 46px; --guarda: 0px; --columna: 212px; touch-action: none;
     --libre-arriba: calc(48px + var(--seg-arriba)); --libre-abajo: calc(4px + var(--seg-abajo)); --libre-derecha: var(--seg-derecha);
   }
   .mesa:not(.es-demo) { --libre-izquierda: calc(var(--columna) + 10px + var(--seg-izquierda)); --libre-abajo: calc(4px + var(--seg-abajo)); }
@@ -650,7 +653,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   [data-jugadores='5'] .quien, [data-jugadores='6'] .quien { display: none; }
   .registro { font-size: 16px; }
   /* Donde no entra en la franja, el registro va en una tira al pie del mapa. */
-  :is([data-jugadores='4'], [data-jugadores='5'], [data-jugadores='6'], [data-viento='true']) .registro { position: absolute; left: var(--libre-izquierda); right: var(--libre-derecha); top: calc(100cqh - var(--libre-abajo) - 22px); width: fit-content; max-width: calc(100cqw - var(--libre-izquierda) - var(--libre-derecha) - 8px); margin-inline: auto; padding: 0 9px 1px; border-radius: 4px; font-size: 15px; background: rgb(243 232 205 / 0.88); pointer-events: none; }
+  :is([data-jugadores='4'], [data-jugadores='5'], [data-jugadores='6'], [data-viento='true']) .registro { position: absolute; left: var(--libre-izquierda); right: var(--libre-derecha); top: calc(100cqh - var(--libre-abajo) - 22px); width: fit-content; max-width: calc(100cqw - var(--libre-izquierda) - var(--libre-derecha) - 8px); margin-inline: auto; padding: 0 9px 1px; border-radius: 4px; font-size: 15px; color: #6b513a; background: rgb(243 232 205 / 0.88); pointer-events: none; }
 
   .lupa { left: auto; right: calc(var(--borde) + var(--seg-derecha)); top: calc(var(--libre-arriba) + 6px); }
   .lupa button:nth-child(-n + 2) { display: none; }
@@ -718,8 +721,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .ventana { width: min(560px, calc(100cqw - 24px)); }
   .velo { padding: calc(8px + var(--seg-arriba)) calc(12px + var(--seg-derecha)) calc(8px + var(--seg-abajo)) calc(12px + var(--seg-izquierda)); }
   .cartel { padding: 12px 18px; gap: 5px; }
-  .sello.grande { width: 46px; height: 46px; }
-  .sello.grande svg { width: 28px; height: 28px; }
+  .escudo.grande { width: 46px; height: 54px; }
   .cartel h2 { font-size: 24px; }
   .te-toca, .ausentes { left: var(--libre-izquierda); right: var(--libre-derecha); }
   .te-toca { top: calc(var(--libre-arriba) + 4px); }

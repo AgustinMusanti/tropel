@@ -2,14 +2,14 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Lo último que se pidió (Kamchatka, ruta Chile – Nueva Zelanda, objetivos más claros, reloj, música y balance) está resumido en las decisiones de acá abajo y manda sobre las tres. Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: parte A (celular acostado, pantalla completa y sonido) terminada; ✋ punto de control: esperar que el usuario confirme que anda en su celular antes de empezar la parte B (condiciones del campo de batalla, pactos, misiles).** No está publicado en internet: no hacerlo sin pedido.
+**Hito actual: tablero medieval terminado; ✋ punto de control: esperar el OK del usuario sobre las capturas antes de seguir con las condiciones del terreno (reemplazan al viento), catapultas y castillos, 2 contra 2, pactos y bots con nombre.** Celular, música, animaciones, dados, combates y reparto están aprobados: no cambiarlos. No está publicado en internet: no hacerlo sin pedido.
 
 ## Comandos
 - `npm run dev`: compila la web y levanta el juego con sus salas en un solo proceso y puerto (5173 o `PORT`), y muestra la dirección para el celular. No se actualiza al tocar el código. `npm run build` y `npm start` hacen lo mismo por separado, para publicarlo (variables en `apps/server/src/index.ts`).
 - `npm test` · `npm run cobertura` · `npm run tipos`
 - `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
 - `npm run mapa`: regenera `packages/engine/src/mapa.datos.ts` y las líneas de agua de la web a partir de Natural Earth. Países, fichas y rutas se editan en `packages/engine/scripts/mundo.ts`.
-- `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, viento, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?completo&viento=pampero`).
+- `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, viento, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?eliminado`, `?completo&viento=pampero`).
 - `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 19 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
 - `npm run celular -w @vendaval/web`: con el servidor levantado, los cuatro tamaños de celular acostados y girados con gestos de dedo (arrastre, pellizco, toques, ventanas), la entrada, un iPhone simulado y el sonido entrando por la IP.
 - `npm run partida -w @vendaval/web`: juega 4 partidas enteras tocando la interfaz y compara cada jugada guardada con lo que da el motor. Una sola: `-- 0` a `-- 3`.
@@ -22,7 +22,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
   - Una acción inválida lanza `AccionInvalida` con un mensaje listo para mostrar.
 - `sim/`: partidas entre bots y simulador en paralelo.
 - `apps/server`: `salas.ts` quién está, turnos, bots y qué ve cada uno · `servidor.ts` HTTP (sirve la web compilada) y WebSocket en `/ws` · `leer.ts` arma de nuevo todo lo que llega de afuera · `guardado.ts` un archivo por sala en `~/.vendaval/salas` · `protocolo.ts` los mensajes · `red.ts` la IP de la casa.
-- `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `pantalla.ts` celular: pantalla completa, bloqueo, giro y `puntoEn` · `reloj.ts` el tiempo por turno · `guardado.ts` localStorage · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `musica.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
+- `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `pantalla.ts` celular: pantalla completa, bloqueo, giro y `puntoEn` · `reloj.ts` el tiempo por turno · `guardado.ts` localStorage · `tablero/` (`ornamentos.ts` dibuja en SVG madera, guarda, filete y lacre, y los pasa a CSS; `Marco.tsx`, `Escudo.tsx`) · `mapa/` (`lamina.ts` dibuja el mapa en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `musica.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
 
 ## Decisiones
 - `opciones.viento/tacticas/comandante` vienen apagadas; apagadas no aparecen en pantalla y el motor rechaza sus acciones.
@@ -76,6 +76,8 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 
 ### Visual
 - El sistema visual está en `DESIGN.md`; el contrato de dirección, en `apps/web/.impeccable/surfaces/`. Los fija `CAMBIO-MAPA.md`.
+- El marco (`.tablero`) va entre el mapa y los controles, quieto y sin recibir toques. Su grosor es `--guarda`, y `--libre-*` ya lo cuenta; en el celular es 0 y queda un hilo dibujado sobre el mapa. `border-image` no ocupa lugar: los paneles miden lo mismo que antes.
+- La acción principal es lacre, igual para todos; de quién es el turno lo dicen el escudo iluminado y su renglón. Dentro de `.franja` las variables de tinta se invierten porque se escribe sobre madera.
 - El color del país es del continente; el dueño se ve en la ficha (color y emblema) y en el filo interior de la frontera.
 - El mapa va en canvas por baldosas: como SVG, cada zoom congelaba la pantalla medio segundo. Solo se repinta el país que cambia.
 - Las animaciones no deciden nada: muestran eventos. Pase lo que pase, al terminar `mesa` = `estado.territorios`.

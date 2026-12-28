@@ -1,9 +1,10 @@
 import { CONFIG, cuantosTiene, territoriosDe, type Vista } from '@vendaval/engine'
 import type { CSSProperties, ReactNode } from 'react'
-import { CASAS, Emblema } from '../casas.tsx'
+import { CASAS } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { callarTodo, hayAudio, turnoDe, usarJuego } from '../juego.ts'
 import { alternarCompleta, usarPantalla } from '../pantalla.ts'
+import { Escudo } from '../tablero/Escudo.tsx'
 import { Reloj } from './Reloj.tsx'
 import { PanelViento } from './Viento.tsx'
 
@@ -20,8 +21,8 @@ export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; reg
           const tropas = territoriosDe(vista, id).reduce((s, t) => s + vista.territorios[t]!.tropas, 0)
           return (
             <li key={id} className={`${id === activo ? 'activo' : ''} ${j.vivo ? '' : 'afuera'}`} style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties} aria-current={id === activo ? 'step' : undefined}>
-              <span className="sello"><Emblema casa={j.casa} /></span>
-              <span className="quien">{j.nombre}</span>
+              <Escudo casa={j.casa} partido={!j.vivo} />
+              <span className="quien">{j.nombre}{!j.vivo && <span className="solo-lector">, quedó afuera</span>}</span>
               {id === activo && <Reloj vista={vista} jugador={id} />}
               <span className="dominio" title={`${n} de ${meta} países para ganar por dominio`}><b>{n}</b><span className="meta">/{meta}</span></span>
               <span className="dato" title="Tropas"><Icono de="tropas" />{tropas}</span>

@@ -4,6 +4,8 @@ import { ambientar, cerrarMusica, musicar } from './animacion/sonido.ts'
 import { CASAS, DefsEmblemas } from './casas.tsx'
 import { DefsSimbolos } from './iconos.tsx'
 import { usarPantalla } from './pantalla.ts'
+import { DefsEscudo } from './tablero/Escudo.tsx'
+import { Marco } from './tablero/Marco.tsx'
 import { faltaPasar, leFaltaMirar, posibles, turnoDe, usarJuego, vistaDe } from './juego.ts'
 import { Objetivo } from './ui/Objetivo.tsx'
 import { Cumplido } from './ui/Metas.tsx'
@@ -26,7 +28,7 @@ export function App({ barra }: { barra?: ReactNode }): ReactNode {
   // Se juega siempre acostado: si el celular quedó parado, se gira todo lo que está adentro.
   return (
     <div className="marco" data-girado={vertical && pantalla === 'partida'}>
-      <svg width="0" height="0" aria-hidden="true" className="defs"><defs><DefsEmblemas /><DefsSimbolos /></defs></svg>
+      <svg width="0" height="0" aria-hidden="true" className="defs"><defs><DefsEmblemas /><DefsSimbolos /><DefsEscudo /></defs></svg>
       {pantalla === 'inicio' ? <Inicio /> : <Partida barra={barra} />}
     </div>
   )
@@ -65,6 +67,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
     <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} data-plegado={plegado} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
       <h1 className="solo-lector">Vendaval</h1>
       <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} plegado={plegado} alPlegar={() => setPlegado(!plegado)} />
+      <Marco />
       <Franja vista={vista} registro={contado} alAbrirOpciones={() => setVentana('opciones')} />
       {barra ?? <div className="pie">
         {!pasar && !fin && mira === null && <Secretos vista={vista} alUsarCartas={() => { setPropuesta([]); setVentana('cartas') }} />}

@@ -1,7 +1,7 @@
 import { cupoDe, objetivo, textoCondicion, type Estado } from '@vendaval/engine'
 import type { ReactNode } from 'react'
-import { Emblema } from '../casas.tsx'
 import { comparten, objetivoVisto } from '../juego.ts'
+import { Escudo } from '../tablero/Escudo.tsx'
 
 /** Antes del reparto: con el objetivo a la vista se elige mejor. */
 export function Objetivo({ estado, quien }: { estado: Estado; quien: number }): ReactNode {
@@ -9,7 +9,7 @@ export function Objetivo({ estado, quien }: { estado: Estado; quien: number }): 
   return (
     <div className="velo">
       <section className="papel cartel" data-objetivo role="dialog" aria-modal="true" aria-labelledby="titulo-objetivo">
-        <span className="sello grande"><Emblema casa={j.casa} /></span>
+        <Escudo casa={j.casa} className="grande" />
         <p>{j.nombre}, tu objetivo secreto es</p>
         <h2 id="titulo-objetivo">{o.titulo}</h2>
         {o.condiciones.length > 1 && <p>Para ganar tenés que cumplir las dos:</p>}
