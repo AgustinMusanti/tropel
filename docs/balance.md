@@ -1,6 +1,6 @@
 # Balance
 
-Generado con `npm run simular -- 2000 --doc`. No editar a mano.
+Generado con `npm run simular -- 2000 --doc`. No editar a mano, salvo "Pendientes", que se conserva.
 
 2000 partidas por cantidad de jugadores, todas entre bots de nivel "picante" con un estilo al azar cada uno, que solo ven lo que vería una persona en su lugar. Opciones de fábrica: sin tácticas ni comandante, con condiciones del terreno, con catapultas y castillos, con pactos desde cuatro jugadores. Semillas fijas: el resultado se puede repetir.
 
@@ -190,3 +190,12 @@ Objetivos: promedio 13.4 %, máximo 1.63 veces el promedio (meta < 2): cumple.
 | Defensivo | 0.98 | 5.2 | 1.5 | 3 % | 0.54 | 1.30 | 2.48 |
 | Oportunista | 1.08 | 5.5 | 1.4 | 3 % | 1.13 | 0.62 | 2.37 |
 | Diplomático | 0.87 | 5.5 | 1.7 | 8 % | 0.90 | 0.55 | 2.90 |
+
+## Pendientes
+
+Del cierre: 200 partidas de 2 jugadores, 200 de 4 y 200 de 2 contra 2, con todo encendido (también tácticas y comandante). Nada grave: terminan todas, ninguna en la primera ronda, y ningún lado pasa del 60 %. No se tocó `config.ts`.
+
+- De a cuatro, el agresivo gana 0,64 veces lo parejo y el diplomático 1,33. Con 200 partidas hay mucho azar; con las 2000 de arriba, sin tácticas ni comandante, ningún estilo se aparta más de 19 %. Falta repetirlo con más partidas y todo encendido.
+- Casi no se dispara contra castillos: 0,1 a 0,3 veces por partida.
+- De a dos, con todo encendido, hay castillos en el 52 % de las partidas: apenas sobre la meta de 50 %.
+- El oportunista se distingue poco cuando no hay pactos.

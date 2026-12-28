@@ -16,7 +16,7 @@
  *   npm run simular -- 1000 --sin-estilos  todos los bots parejos
  *   npm run simular -- 1000 --azar        con el reparto rápido al azar
  */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import type { Nivel } from '../src/bots.ts'
@@ -199,11 +199,13 @@ if (!isMainThread) {
   if (process.argv.includes('--doc')) {
     const intro = [
       '# Balance', '',
-      `Generado con \`npm run simular -- ${partidas} --doc\`. No editar a mano.`, '',
+      `Generado con \`npm run simular -- ${partidas} --doc\`. No editar a mano, salvo "Pendientes", que se conserva.`, '',
       `${partidas} partidas por cantidad de jugadores, todas entre bots de nivel "${nivel}" ${conEstilos ? 'con un estilo al azar cada uno, ' : ''}que solo ven lo que vería una persona en su lugar. ${completo ? 'Con tácticas y comandante' : 'Opciones de fábrica: sin tácticas ni comandante'}, ${llano ? 'sin' : 'con'} condiciones del terreno, ${obras ? 'con' : 'sin'} catapultas y castillos, ${pactos ? 'con' : 'sin'} pactos desde cuatro jugadores. Semillas fijas: el resultado se puede repetir.`, '',
       `Compensación por jugar después: ${Object.entries(CONFIG.compensacionPorPuesto).map(([n, c]) => `${c} (${n} jug.)`).join(', ')} tropas por puesto. "Gana cuando toca" es la proporción de partidas ganadas *por cumplir ese objetivo* entre las partidas en las que alguien lo tuvo.`, '',
     ]
-    writeFileSync(new URL('../../../docs/balance.md', import.meta.url), [...intro, ...doc].join('\n'))
+    // Lo escrito a mano, desde "Pendientes" hasta el final, se conserva.
+    const archivo = new URL('../../../docs/balance.md', import.meta.url), pendientes = readFileSync(archivo, 'utf8').split('\n## Pendientes\n')[1]
+    writeFileSync(archivo, [...intro, ...doc].join('\n') + (pendientes ? `\n## Pendientes\n${pendientes}` : ''))
   }
   if (!todoBien) process.exitCode = 1
 }
