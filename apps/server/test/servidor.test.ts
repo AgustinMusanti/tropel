@@ -157,7 +157,8 @@ describe('equipos en la sala', () => {
     expect(a.errores.map((e) => e.texto)).toEqual(['No se puede cambiar de equipo.', 'En 2 contra 2 hacen falta cuatro. Podés sumar bots.'])
     const b = await new Aparato().abrir({ t: 'entrar', codigo: codigo(a), nombre: 'Valen', casa: 'petrel' })
     await hasta(() => b.sala)
-    b.mandar({ t: 'cambiar_equipo', lugar: 1 })
+    // Al resto no lo mueve quien no armó la sala.
+    b.mandar({ t: 'cambiar_equipo', lugar: 0 })
     await hasta(() => b.errores.length)
     for (let i = 0; i < 3; i++) a.mandar({ t: 'sumar_bot', nivel: 'tranquilo' })
     await hasta(() => a.errores.length === 3)
@@ -171,6 +172,28 @@ describe('equipos en la sala', () => {
     await hasta(() => a.vista && b.vista)
     expect(a.vista!.jugadores.map((j) => j.equipo)).toEqual([0, 1, 1, 0])
     expect(a.vista!.orden.map((j) => a.vista!.jugadores[j]!.equipo! + a.vista!.jugadores[a.vista!.orden[0]!]!.equipo!).map((x) => x % 2)).toEqual([0, 1, 0, 1])
+  })
+  it('una persona ocupa el lugar de un bot si está lleno, y elige el modo y su equipo', async () => {
+    const a = await new Aparato().abrir({ t: 'crear', nombre: 'Agus', casa: 'brasa' })
+    await hasta(() => a.sala)
+    a.mandar({ t: 'opciones', opciones: { equipos: true } })
+    for (let i = 0; i < 3; i++) a.mandar({ t: 'sumar_bot', nivel: 'tranquilo' })
+    await hasta(() => a.sala!.lugares.length === 4)
+    const deBot = a.sala!.lugares[1]!.casa
+    const b = await new Aparato().abrir({ t: 'entrar', codigo: codigo(a), nombre: 'Valen', casa: deBot })
+    await hasta(() => b.sala)
+    expect(b.sala!.lugares.map((l) => l.control)).toEqual(['humano', 'tranquilo', 'tranquilo', 'humano'])
+    expect(b.sala!.lugares.map((l) => l.equipo).sort()).toEqual([0, 0, 1, 1])
+    expect(new Set(b.sala!.lugares.map((l) => l.casa)).size).toBe(4)
+    b.mandar({ t: 'opciones', opciones: { equipos: false } })
+    await hasta(() => !a.sala!.opciones.equipos)
+    b.mandar({ t: 'opciones', opciones: { tiempo: 0 } })
+    await hasta(() => b.errores.length === 1)
+    // Sin llenar la sala, el bot que tenía ese color cambia de color y se queda.
+    const c = await new Aparato().abrir({ t: 'entrar', codigo: codigo(a), nombre: 'Lola', casa: a.sala!.lugares[1]!.casa })
+    await hasta(() => c.sala)
+    expect(c.sala!.lugares).toHaveLength(5)
+    expect(new Set(c.sala!.lugares.map((l) => l.casa)).size).toBe(5)
   })
   it('con más de cuatro no se puede pasar a equipos', async () => {
     const a = await new Aparato().abrir({ t: 'crear', nombre: 'Agus', casa: 'brasa' })

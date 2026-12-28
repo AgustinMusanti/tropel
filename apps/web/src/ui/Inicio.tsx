@@ -9,7 +9,8 @@ import { Lamina } from '../mapa/lamina.ts'
 import { NOMBRES, ORDEN } from '../nombres.ts'
 import { MAPA } from '@vendaval/engine'
 import { acostar, iconoOfrecido, ofrecerIcono } from '../pantalla.ts'
-import { crearSala, mirarSala, pase, usarSala, volverASala } from '../sala.ts'
+import { crearSala, dejarSala, mirarSala, pase, usarSala, volverASala } from '../sala.ts'
+import type { SalaVista } from '@vendaval/server/protocolo'
 import { Modo, TituloEquipo } from './Equipos.tsx'
 import { Reglas } from './Reglas.tsx'
 import { EnSala, MiLugar } from './Sala.tsx'
@@ -29,14 +30,24 @@ export function Inicio(): ReactNode {
   // Quien armó la sala lo ve sobre el código, dentro de la invitación.
   const invita = usarSala((s) => !!s.codigo && s.sala?.yo === 0)
   const [modo, setModo] = useState<'portada' | 'local' | 'sala'>('portada')
-  const volver = (): void => setModo('portada')
+  /** La mesa que venía armada en una sala, para seguirla en este dispositivo con otra persona. */
+  const [traida, setTraida] = useState<Mesa | null>(null)
+  const alMismo = (s: SalaVista): void => {
+    const js: Lugar[] = s.lugares.map(({ nombre, casa, control, estilo }) => ({ nombre, casa, control, estilo })), lleno = js.length >= (s.opciones.equipos ? CONFIG.equipos.jugadores : CONFIG.jugadoresMax)
+    if (lleno) js.pop()
+    js.splice(1, 0, { nombre: otraPersona(js), casa: ORDEN.find((c) => !js.some((j) => j.casa === c))!, control: 'humano' })
+    dejarSala()
+    setTraida({ jugadores: js, opciones: s.opciones })
+    setModo('local')
+  }
+  const volver = (): void => { setTraida(null); setModo('portada') }
   return (
     <main className="inicio">
       <Fondo />
       <div className="papel hoja-inicio">
         {!invita && <h1><img src={logo} alt="Tropel" /></h1>}
         <AgregarAInicio />
-        {codigo ? <EnSala /> : modo === 'local' ? <EsteDispositivo alVolver={volver} /> : modo === 'sala' ? <MiLugar titulo="Tu lugar en la sala" boton="Crear la sala" ocupados={[]} alListo={crearSala} alVolver={volver} /> : <Portada alElegir={setModo} />}
+        {codigo ? <EnSala alMismo={alMismo} /> : modo === 'local' ? <EsteDispositivo traida={traida} alVolver={volver} /> : modo === 'sala' ? <MiLugar titulo="Tu lugar en la sala" boton="Crear la sala" ocupados={[]} alListo={crearSala} alVolver={volver} /> : <Portada alElegir={setModo} />}
       </div>
     </main>
   )
@@ -93,9 +104,9 @@ function Portada({ alElegir }: { alElegir: (m: 'local' | 'sala') => void }): Rea
 }
 
 /** Todos juegan acá: se arma la mesa entera de una vez. */
-function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
+function EsteDispositivo({ traida, alVolver }: { traida: Mesa | null; alVolver: () => void }): ReactNode {
   const [guardada] = useState(partidaGuardada)
-  const [mesa, setMesa] = useState(inicial)
+  const [mesa, setMesa] = useState(() => traida ?? inicial())
   const { jugadores, opciones } = mesa
   const cambiar = (i: number, c: Partial<Lugar>): void => setMesa({ ...mesa, jugadores: jugadores.map((j, k) => (k === i ? { ...j, ...c } : j)) })
   /** Al pasar de persona a bot, o al revés, cambia también quién es. */
@@ -112,6 +123,7 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
     ...otroBot(js),
     casa: ORDEN.find((c) => !js.some((j) => j.casa === c))!, control: 'tranquilo',
   }]
+  const unaPersona = (js: Lugar[]): Lugar[] => [...js, { nombre: otraPersona(js), casa: ORDEN.find((c) => !js.some((j) => j.casa === c))!, control: 'humano' }]
   const enEquipos = opciones.equipos, cuatro = CONFIG.equipos.jugadores
   // En equipos la mesa es siempre de cuatro: los dos primeros contra los otros dos.
   const cambiarModo = (equipos: boolean): void => {
@@ -141,7 +153,10 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
           )
         })}
       </ul></Fragment>)}
-      {!enEquipos && jugadores.length < CONFIG.jugadoresMax && <button type="button" className="boton callado sumar" onClick={() => setMesa({ ...mesa, jugadores: otroMas(jugadores) })}><Icono de="mas" />Sumar jugador</button>}
+      {!enEquipos && jugadores.length < CONFIG.jugadoresMax && <div className="sumar-bots">
+        <button type="button" className="boton callado sumar" onClick={() => setMesa({ ...mesa, jugadores: unaPersona(jugadores) })}><Icono de="mas" />Sumar persona</button>
+        <button type="button" className="boton callado sumar" onClick={() => setMesa({ ...mesa, jugadores: otroMas(jugadores) })}><Icono de="mas" />Sumar bot</button>
+      </div>}
       {jugadores.some((j) => j.control !== 'humano') && <p className="aclaracion">Tocá el nombre de un bot para que venga otro.</p>}
       <Reglas opciones={opciones} alCambiar={(c) => setMesa({ ...mesa, opciones: { ...opciones, ...c } })} />
       <div className="arrancar">

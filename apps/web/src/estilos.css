@@ -510,6 +510,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .titulo-equipo i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--tinta); background: linear-gradient(135deg, var(--metal-2), var(--metal) 60%); }
 .lugares .vacio { display: grid; grid-template-columns: 1fr; place-items: center; min-height: 44px; border: 1.500px dashed var(--tinta-2); border-radius: 4px; color: var(--tinta-2); }
 .lugares.con-cambio li:not(.vacio) { grid-template-columns: 44px minmax(0, 1fr) 44px 44px; }
+.misma-compu { margin: 12px 0 16px; }
+.misma-compu .aclaracion { margin-top: 6px; }
 .sentados + .sumar-bots { margin-top: 4px; }
 .modo + h2 { margin-top: 14px; }
 .trato { right: auto; left: clamp(8px, var(--x), calc(100cqw - 338px)); width: 330px; max-width: calc(100cqw - 16px); display: grid; gap: 8px; }

@@ -77,12 +77,17 @@ class Sala {
 
   sentar(nombre: string, casa: Casa, control: LugarGuardado['control'], estilo: Estilo | null = null): Lugar {
     exigir(!this.estado, 'Esa partida ya empezó.')
-    exigir(this.lugares.length < (this.opciones.equipos ? CONFIG.equipos.jugadores : CONFIG.jugadoresMax), 'La sala está llena.')
+    const lleno = this.lugares.length >= (this.opciones.equipos ? CONFIG.equipos.jugadores : CONFIG.jugadoresMax), esBot = (l: Lugar): boolean => l.control !== 'humano'
+    // Las personas van primero: si no hay lugar, se va un bot.
+    const cede = lleno && control === 'humano' ? this.lugares.find((l) => esBot(l) && l.casa === casa) ?? this.lugares.findLast(esBot) : undefined
+    exigir(!lleno || cede, 'La sala está llena.')
     exigir(nombre, 'Falta tu nombre.')
-    exigir(!this.lugares.some((l) => l.nombre.toLowerCase() === nombre.toLowerCase()), 'Ya hay alguien con ese nombre.')
-    const otro = this.lugares.find((l) => l.casa === casa)
-    exigir(!otro, `Ese color ya lo tiene ${otro?.nombre}.`)
-    const l: Lugar = { nombre, casa, control, estilo, llave: control === 'humano' ? randomUUID() : null, suplente: false, equipo: this.equipoLibre(), aparatos: new Set(), conectado: true, reloj: undefined }
+    exigir(!this.lugares.some((l) => l !== cede && l.nombre.toLowerCase() === nombre.toLowerCase()), 'Ya hay alguien con ese nombre.')
+    const otro = this.lugares.find((l) => l !== cede && l.casa === casa), deBot = control === 'humano' && otro && esBot(otro)
+    exigir(!otro || deBot, `Ese color ya lo tiene ${otro?.nombre}.`)
+    if (cede) this.lugares.splice(this.lugares.indexOf(cede), 1)
+    if (deBot) otro.casa = ORDEN.find((c) => c !== casa && !this.lugares.some((l) => l.casa === c))!
+    const l: Lugar = { nombre, casa, control, estilo, llave: control === 'humano' ? randomUUID() : null, suplente: false, equipo: cede?.equipo ?? this.equipoLibre(), aparatos: new Set(), conectado: true, reloj: undefined }
     this.lugares.push(l)
     return l
   }
@@ -364,7 +369,9 @@ export class Salas {
       if (s.estado) return this.seFue(d)
       if (yo > 0) { this.seFue(d); s.sacar(yo) } else return this.cerrarSala(s)
     } else {
-      exigir(yo === 0, 'Eso lo decide quien armó la sala.')
+      // El modo y el equipo propio los elige cualquiera que esté sentado; lo demás, quien armó la sala.
+      const suyo = (m.t === 'opciones' && Object.keys(leerOpciones(m.opciones)).every((k) => k === 'equipos')) || (m.t === 'cambiar_equipo' && Number(m.lugar) === yo)
+      exigir(yo === 0 || suyo, 'Eso lo decide quien armó la sala.')
       switch (m.t) {
         case 'empezar': exigir(!s.estado, 'La partida ya empezó.'); return s.empezar()
         case 'revancha': exigir(s.estado?.fase === 'fin', 'La partida todavía no terminó.'); return s.empezar()

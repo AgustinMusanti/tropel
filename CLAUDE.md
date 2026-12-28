@@ -64,7 +64,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 ### Partida por sala
 - El servidor es el único con el estado completo. Hacia afuera salen solo `vistaPara` y `eventosPara`; `servidor.test.ts` revisa cada mensaje de partidas enteras.
 - En 2 contra 2 cada uno ve la mano de su compañero, en la vista y en los eventos; los rivales, nunca.
-- Los equipos los arma quien creó la sala; los dos primeros en entrar quedan juntos. No empieza sin cuatro lugares y dos por equipo.
+- Los equipos los arma quien creó la sala, y cada uno puede cambiarse el suyo; los dos primeros en entrar quedan juntos. No empieza sin cuatro lugares y dos por equipo.
 - El azar se renueva con el del sistema en cada jugada, y el mazo se mezcla aparte: no se pueden deducir de lo que se ve.
 - En la web, `estado` pasa a ser la vista que mandó el servidor (`enLinea`). Los pasos se encolan en `juego.ts`; si se juntan, se ven más rápido y al final instantáneos. Al reconectar llega una `foto`, sin animar.
 - Cada jugada lleva el número del último paso visto: sobre una mesa vieja, no vale.
@@ -72,7 +72,9 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - El reloj lo lleva el servidor: manda cuánto resta y si corre, y la web solo lo muestra. Descuenta la pausa de los dados y frena si se corta el jugador del turno. `tiempo_agotado` nunca se acepta desde afuera.
 - Se guarda antes de avisar a nadie. Las salas sin tocar vencen a la semana.
 - Un corte se avisa a los 2,5 s, para que recargar no moleste. Sin nadie conectado, los bots esperan.
-- Quien armó la sala es siempre el lugar 0: decide opciones, reemplazos y revancha. Si la cierra antes de empezar, se cierra para todos; salir de una partida empezada no libera el lugar.
+- Las personas van antes que los bots: si la sala está llena, quien entra ocupa el lugar de un bot, y puede elegir el color de cualquier bot. El modo y el equipo propio los cambia cualquiera que esté sentado.
+- Desde la sala, sin otra persona adentro, "Jugar en este mismo dispositivo" la cierra y pasa la mesa a la partida local, con un lugar más para escribir el nombre. Un dispositivo es un solo lugar de la sala.
+- Quien armó la sala es siempre el lugar 0: decide las demás opciones, los bots, reemplazos y revancha. Si la cierra antes de empezar, se cierra para todos; salir de una partida empezada no libera el lugar.
 - El objetivo está a la vista durante todo el reparto, así que no hay pantalla previa. En el reparto el cartel dice "está eligiendo".
 - El servidor carga el motor al prender y la web se lee del disco: tras tocar el motor hay que reiniciarlo, y probar la sala empezando una partida. Si las versiones no coinciden (`VERSION`), la web lo avisa y no dibuja la mesa. `ui/Rescate.tsx` evita la pantalla vacía ante cualquier error.
 - `npm run dev` sirve la web compilada: la de Vite abre su propio WebSocket y, apagado, le trababa la conexión al juego.

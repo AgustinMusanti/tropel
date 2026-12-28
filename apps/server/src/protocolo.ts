@@ -9,7 +9,7 @@ export type AlServidor =
   /** Recuperar el lugar propio después de recargar o perder la conexión. */
   | { t: 'volver'; codigo: string; llave: string }
   | { t: 'salir' }
-  // Solo quien creó la sala:
+  // Solo quien creó la sala, salvo el modo (`opciones.equipos`) y el equipo propio, que los elige cualquiera:
   | { t: 'sumar_bot'; nivel: 'tranquilo' | 'picante' }
   | { t: 'sacar'; lugar: number }
   | { t: 'opciones'; opciones: Partial<Opciones> }

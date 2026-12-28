@@ -27,10 +27,11 @@ export function MiLugar({ titulo, boton, ocupados, alListo, alVolver, entra = fa
   const libre = (c: Casa): boolean => !ocupados.some((l) => l.casa === c)
   const casa = elegida && libre(elegida) ? elegida : ORDEN.find(libre)!
   const listo = nombre.trim().length > 0
+  const [toco, setToco] = useState(false)
   return (
     <form onSubmit={(ev) => {
       ev.preventDefault()
-      if (!listo) return
+      if (!listo) return setToco(true)
       despertarSonido()
       if (entra) void acostar()
       try { localStorage.setItem(YO, nombre.trim()) } catch { /* la próxima lo escribe de nuevo */ }
@@ -38,7 +39,8 @@ export function MiLugar({ titulo, boton, ocupados, alListo, alVolver, entra = fa
     }}>
       <h2>{titulo}</h2>
       {error && <p className="problema" role="alert">{error}</p>}
-      <label className="campo">Tu nombre<input value={nombre} maxLength={12} autoComplete="off" spellCheck={false} onChange={(ev) => setNombre(ev.target.value)} /></label>
+      <label className="campo">Tu nombre<input value={nombre} maxLength={12} placeholder="Escribilo acá" autoComplete="off" spellCheck={false} onChange={(ev) => setNombre(ev.target.value)} /></label>
+      {toco && !listo && <p className="problema" role="alert">Escribí tu nombre para entrar.</p>}
       <fieldset className="emblemas">
         <legend>Tu color y emblema</legend>
         {ORDEN.map((c) => {
@@ -53,7 +55,7 @@ export function MiLugar({ titulo, boton, ocupados, alListo, alVolver, entra = fa
       </fieldset>
       <div className="arrancar">
         <button type="button" className="boton callado" onClick={alVolver}>Volver</button>
-        <button type="submit" className="boton principal" style={colores(casa)} disabled={!listo}>{boton}</button>
+        <button type="submit" className="boton principal" style={colores(casa)}>{boton}</button>
       </div>
     </form>
   )
@@ -61,7 +63,7 @@ export function MiLugar({ titulo, boton, ocupados, alListo, alVolver, entra = fa
 
 /** La sala antes de empezar: elegir lugar, o esperar a los demás. */
 const cupo = (s: SalaVista): number => (s.opciones.equipos ? CONFIG.equipos.jugadores : CONFIG.jugadoresMax)
-export function EnSala(): ReactNode {
+export function EnSala({ alMismo }: { alMismo: (s: SalaVista) => void }): ReactNode {
   const { codigo, sala, conectado, error } = usarSala()
   if (!sala) {
     return (
@@ -72,14 +74,14 @@ export function EnSala(): ReactNode {
     )
   }
   if (sala.yo === null) {
-    const lleno = sala.empezada ? 'Esa partida ya empezó: no se puede entrar.' : sala.lugares.length >= cupo(sala) ? 'La sala está llena.' : null
+    const lleno = sala.empezada ? 'Esa partida ya empezó: no se puede entrar.' : sala.lugares.length >= cupo(sala) && sala.lugares.every((l) => l.control === 'humano') ? 'La sala está llena.' : null
     if (lleno) return <><p className="indicacion" role="status">{lleno}</p><div className="arrancar"><button type="button" className="boton" onClick={dejarSala}>Volver</button></div></>
-    return <MiLugar titulo={`Sala ${sala.codigo}, con ${new Intl.ListFormat('es').format(sala.lugares.map((l) => l.nombre))}`} boton="Entrar a la sala" entra ocupados={sala.lugares} alListo={entrarASala} alVolver={dejarSala} />
+    return <MiLugar titulo={`Sala ${sala.codigo}, con ${new Intl.ListFormat('es').format(sala.lugares.map((l) => l.nombre))}`} boton="Entrar a la sala" entra ocupados={sala.lugares.filter((l) => l.control === 'humano')} alListo={entrarASala} alVolver={dejarSala} />
   }
-  return <Espera sala={sala} yo={sala.yo} conectado={conectado} error={error} />
+  return <Espera sala={sala} yo={sala.yo} conectado={conectado} error={error} alMismo={alMismo} />
 }
 
-function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; conectado: boolean; error: string | null }): ReactNode {
+function Espera({ sala, yo, conectado, error, alMismo }: { sala: SalaVista; yo: number; conectado: boolean; error: string | null; alMismo: (s: SalaVista) => void }): ReactNode {
   const creador = yo === 0, hayLugar = sala.lugares.length < cupo(sala), con = prendidas(sala.opciones, sala.lugares.length)
   const enEquipos = sala.opciones.equipos, filas = sala.lugares.map((l, i) => ({ l, i })), grupos = enEquipos ? [0, 1].map((e) => filas.filter(({ l }) => l.equipo === e)) : [filas]
   const faltan = CONFIG.equipos.jugadores - sala.lugares.length
@@ -88,14 +90,14 @@ function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; c
     <div className="espera">
       {creador ? <Invitacion sala={sala} /> : <h2>Sala {sala.codigo}</h2>}
       <div>
-        {creador && <Modo equipos={enEquipos} sobran={sala.lugares.length > CONFIG.equipos.jugadores} alCambiar={(equipos) => enSala({ t: 'opciones', opciones: { equipos } })} />}
+        <Modo equipos={enEquipos} sobran={sala.lugares.length > CONFIG.equipos.jugadores} alCambiar={(equipos) => enSala({ t: 'opciones', opciones: { equipos } })} />
         <h2>Quiénes juegan</h2>
         {grupos.map((grupo, g) => <Fragment key={g}>{enEquipos && <TituloEquipo cual={g} />}<ul className={`lugares sentados ${enEquipos && creador ? 'con-cambio' : ''}`}>
           {grupo.map(({ l, i }) => (
             <li key={l.casa} style={colores(l.casa)}>
               <span className="sello"><Emblema casa={l.casa} /></span>
               <span><strong>{l.nombre}</strong>{i === yo ? ' (vos)' : ''}<small>{l.control !== 'humano' ? decirBot(l) : !l.conectado ? 'Se desconectó, esperando…' : i === 0 ? 'Armó la sala' : 'Listo'}</small></span>
-              {creador && enEquipos && <button type="button" className="quitar cambia" aria-label={`Pasar a ${l.nombre} al equipo ${METALES[1 - l.equipo]}`} onClick={() => enSala({ t: 'cambiar_equipo', lugar: i })}><Icono de="cambiar" /></button>}
+              {(creador || i === yo) && enEquipos && <button type="button" className="quitar cambia" aria-label={`Pasar a ${l.nombre} al equipo ${METALES[1 - l.equipo]}`} onClick={() => enSala({ t: 'cambiar_equipo', lugar: i })}><Icono de="cambiar" /></button>}
               {creador && i > 0 && <button type="button" className="quitar" aria-label={`Sacar a ${l.nombre}`} onClick={() => enSala({ t: 'sacar', lugar: i })}><Icono de="cerrar" /></button>}
             </li>
           ))}
@@ -105,6 +107,12 @@ function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; c
           <div className="sumar-bots">
             <button type="button" className="boton callado sumar" onClick={() => enSala({ t: 'sumar_bot', nivel: 'tranquilo' })}><Icono de="mas" />Bot tranquilo</button>
             <button type="button" className="boton callado sumar" onClick={() => enSala({ t: 'sumar_bot', nivel: 'picante' })}><Icono de="mas" />Bot picante</button>
+          </div>
+        )}
+        {creador && sala.lugares.every((l, i) => i === 0 || l.control !== 'humano') && (
+          <div className="misma-compu">
+            <button type="button" className="boton" onClick={() => alMismo(sala)}>Jugar en este mismo dispositivo</button>
+            <p className="aclaracion">Ponen los nombres acá y se lo van pasando en cada turno. Para jugar cada uno en el suyo, que entren con el QR o el link.</p>
           </div>
         )}
         {creador ? <Reglas opciones={sala.opciones} alCambiar={(opciones) => enSala({ t: 'opciones', opciones })} />

@@ -62,7 +62,7 @@ async function jugarEntera(c: Caso): Promise<void> {
     await p.reload()
     await boton(/^En este dispositivo/).click()
     if (c.equipos) await p.getByRole('radio', { name: '2 contra 2' }).check({ force: true })
-    else for (let i = 2; i < c.lugares.length; i++) await boton('Sumar jugador').click()
+    else for (let i = 2; i < c.lugares.length; i++) await boton('Sumar bot').click()
     for (const [i, l] of c.lugares.entries()) await p.locator('.lugares select').nth(i).selectOption(l)
     await p.getByText('Opciones de partida').click()
     await mirar('inicio')
