@@ -26,13 +26,15 @@ const inicial = (): Mesa => ({ jugadores: sortearBots(mesaGuardada()?.jugadores 
 
 export function Inicio(): ReactNode {
   const codigo = usarSala((s) => s.codigo)
+  // Quien armó la sala lo ve sobre el código, dentro de la invitación.
+  const invita = usarSala((s) => !!s.codigo && s.sala?.yo === 0)
   const [modo, setModo] = useState<'portada' | 'local' | 'sala'>('portada')
   const volver = (): void => setModo('portada')
   return (
     <main className="inicio">
       <Fondo />
       <div className="papel hoja-inicio">
-        <h1><img src={logo} alt="Tropel" /></h1>
+        {!invita && <h1><img src={logo} alt="Tropel" /></h1>}
         <AgregarAInicio />
         {codigo ? <EnSala /> : modo === 'local' ? <EsteDispositivo alVolver={volver} /> : modo === 'sala' ? <MiLugar titulo="Tu lugar en la sala" boton="Crear la sala" ocupados={[]} alListo={crearSala} alVolver={volver} /> : <Portada alElegir={setModo} />}
       </div>

@@ -8,6 +8,7 @@ import { despertarSonido } from '../animacion/sonido.ts'
 import { acostar } from '../pantalla.ts'
 import { decirBot, ORDEN } from '../nombres.ts'
 import { dejarSala, enSala, entrarASala, linkDe, usarSala } from '../sala.ts'
+import logo from '../tablero/logo.svg'
 import { METALES, Modo, TituloEquipo } from './Equipos.tsx'
 import { prendidas, Reglas, tiempoDe } from './Reglas.tsx'
 
@@ -126,6 +127,7 @@ function Invitacion({ sala }: { sala: SalaVista }): ReactNode {
   const [copiado, setCopiado] = useState<boolean | null>(null)
   return (
     <section className="invitacion" aria-label="Para invitar">
+      <h1><img src={logo} alt="Tropel" /></h1>
       <p>Código de la sala</p>
       <strong className="codigo" aria-label={[...sala.codigo].join(' ')}>{sala.codigo}</strong>
       <div className="qr" role="img" aria-label="QR para entrar a la sala" dangerouslySetInnerHTML={{ __html: qr }} />

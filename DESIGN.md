@@ -156,7 +156,7 @@ Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores 
 - **Body** (500, 17–18px): indicaciones.
 - **Label** (500, 14–15px): datos secundarios. No se baja de 14px en la interfaz; la excepción son los nombres largos en las placas con cinco o seis jugadores, que se achican hasta 11px para no cortarse.
 
-- **Capitular** (800, 1.12em): primera letra de los títulos de ventana, cartel e inicio, en pergamino sobre una chapita de hierro. Nunca en textos, números ni títulos menores.
+- **Capitular** (800, 1.12em): primera letra de los títulos de ventana y cartel, en pergamino sobre una chapita de hierro. Nunca en textos, números ni títulos menores.
 
 ### Named Rules
 **The Impreso o Tocable Rule.** Si está impreso en el mapa, va en Piazzolla. Si se toca o se lee para decidir, va en Alegreya Sans.

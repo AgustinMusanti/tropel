@@ -97,7 +97,7 @@
 .cuadrado:hover:enabled { background: none; filter: brightness(1.16); }
 
 /* Letra capitular: solo en títulos, sobre una chapita. Su caja es mucho más alta que la letra: por eso el fondo se recorta. */
-:is(.hoja-inicio h1, .ventana header h2, .cartel h2)::first-letter {
+:is(.ventana header h2, .cartel h2)::first-letter {
   padding: 0 0.15em; margin-right: 0.05em; color: #f8f2e6; font-weight: 800; font-size: 1.12em;
   background: linear-gradient(135deg, #5d6064, #35373a) 50% 57% / calc(100% - 3px) calc(66% - 3px) no-repeat, linear-gradient(135deg, #a9adb0, #17181a 70%) 50% 57% / 100% 66% no-repeat;
 }
