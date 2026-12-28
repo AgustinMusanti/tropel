@@ -1,4 +1,4 @@
-import { CONFIG, IDS, type Opciones } from '@vendaval/engine'
+import { CONFIG, IDS, INFO_TERRENO, TERRENOS, type Opciones } from '@vendaval/engine'
 import type { ReactNode } from 'react'
 import { enMinutos } from './Reloj.tsx'
 
@@ -6,7 +6,7 @@ import { enMinutos } from './Reloj.tsx'
 type Interruptor = Exclude<keyof Opciones, 'tiempo'>
 const OPCIONES: [Interruptor, string, string][] = [
   ['repartoAlAzar', 'Reparto rápido al azar', 'Los países salen sorteados en vez de elegirse de a uno.'],
-  ['viento', 'Viento', 'Cambia cada ronda y abre o cierra las rutas por mar.'],
+  ['terreno', 'Condiciones del terreno', 'Una por ronda, igual para todos, y se sabe cuál viene después.'],
   ['tacticas', 'Cartas tácticas', 'Cada carta tiene además un efecto. Una por turno.'],
   ['comandante', 'Comandante', 'Uno por jugador. Mejora un ataque por turno y la defensa.'],
   ['defensaFerrea', 'Defensa férrea', 'El que defiende tira hasta 3 dados en vez de 2.'],
@@ -22,6 +22,7 @@ const COMO_SE_JUEGA: [string, string][] = [
   ['Para ganar', `Terminá tu turno con el objetivo secreto cumplido, o con los países que pide Dominio. Algunos objetivos tienen dos condiciones: hay que cumplir las dos.`],
   ['El turno', 'Primero ubicás refuerzos, después atacás todo lo que quieras y al final podés mover tropas una vez entre países tuyos.'],
   ['El mapa', `Son ${IDS.length} países. Se ataca al vecino, por tierra o por las rutas de mar. Dos rutas salen por un borde y entran por el otro: Chile con Nueva Zelanda, y Estados Unidos con Kamchatka.`],
+  ['El terreno', `Cada ronda trae una condición. ${TERRENOS.filter((t) => t !== 'despejado').map((t) => INFO_TERRENO[t].texto).join(' ')} Tocá la placa de arriba para recordarla. Se puede apagar al crear la partida.`],
   ['Las cartas', `Si conquistaste, levantás una. Da ${CONFIG.bonoPais} tropas en su país, si es tuyo. Tres con el mismo símbolo valen ${iguales} tropas, y tres distintas, ${distintas}. Cada canje suma ${incremento} más, hasta ${tope}. Con ${CONFIG.manoMaxima} hay que canjear.`],
   ['El tiempo', `El reloj es para todo el turno y se frena con los dados. Si llega a cero, las tropas que falten van a tus fronteras y pasa el turno. Para elegir cada país del reparto hay ${CONFIG.segundosEleccion} segundos.`],
 ]
@@ -34,7 +35,7 @@ export function ComoSeJuega(): ReactNode {
   )
 }
 
-/** Los interruptores de las opciones de partida. Se abren solos si hay algo prendido. */
+/** Los interruptores de las opciones de partida. Se abren solos si algo no está como viene de fábrica. */
 export function Reglas({ opciones, alCambiar }: { opciones: Opciones; alCambiar: (c: Partial<Opciones>) => void }): ReactNode {
   return (
     <>
@@ -42,7 +43,7 @@ export function Reglas({ opciones, alCambiar }: { opciones: Opciones; alCambiar:
       <legend>Tiempo por turno</legend>
       {CONFIG.tiempos.map((s) => <label key={s}><input type="radio" name="tiempo" checked={opciones.tiempo === s} onChange={() => alCambiar({ tiempo: s })} /><span>{textoTiempo(s)}</span></label>)}
     </fieldset>
-    <details open={OPCIONES.some(([k]) => opciones[k])}>
+    <details open={OPCIONES.some(([k]) => opciones[k] !== CONFIG.opciones[k])}>
       <summary>Opciones de partida</summary>
       {OPCIONES.map(([k, n, texto]) => (
         <label key={k} className="interruptor">

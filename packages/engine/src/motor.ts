@@ -5,6 +5,7 @@ import {
 } from './combate.ts'
 import { CONFIG } from './config.ts'
 import { existe, IDS, MAPA, nombre, territorio } from './mapa.ts'
+import { sortearTerreno } from './terreno.ts'
 import { cumpleObjetivo, IDS_OBJETIVOS, objetivo } from './objetivos.ts'
 import {
   alcanzables, conexion, cuantosTiene, elegibles, jugadorActivo, cupoDe, debeCanjear, motivoNoAtacar, motivoNoBono, motivoNoElegir, motivoNoPasoSecreto, motivoNoReagrupar,
@@ -14,7 +15,6 @@ import {
   NEUTRAL, VERSION, type Accion, type Carta, type Casa, type Control, type Estado, type Evento, type Jugador,
   type MotivoVictoria, type Opciones, type Turno,
 } from './tipos.ts'
-import { sortearViento } from './viento.ts'
 
 /** La acción no respeta las reglas. El mensaje está escrito para mostrárselo al jugador. */
 export class AccionInvalida extends Error {
@@ -35,7 +35,7 @@ export interface ConfigPartida {
 export interface Paso { estado: Estado; eventos: Evento[] }
 
 const turnoNuevo = (): Turno => ({
-  conquistas: 0, tacticaJugada: false, reagrupesRestantes: 1, pasoSecreto: null, moralAlta: 'no',
+  conquistas: 0, tacticaJugada: false, reagrupesRestantes: 1, pasoSecreto: false, moralAlta: 'no',
   relanceUsado: false, combate: null, pendiente: null, levantadas: [], espia: null,
 })
 
@@ -57,15 +57,14 @@ export function crearPartida(cfg: ConfigPartida): Paso {
     }
   })
   const mazo = mezclar(az, crearMazo())
-  // Sin viento es siempre Calma: todas las rutas abiertas.
-  const viento = opciones.viento ? sortearViento(az, null) : 'calma'
-  const pronostico = opciones.viento ? sortearViento(az, viento) : 'calma'
+  const terreno = opciones.terreno ? sortearTerreno(az, null) : 'despejado'
+  const pronostico = opciones.terreno ? sortearTerreno(az, terreno) : 'despejado'
   const estado: Estado = {
     version: VERSION,
     opciones,
     jugadores,
     territorios: Object.fromEntries(IDS.map((id) => [id, { dueno: NEUTRAL, tropas: 0, niebla: false, muralla: false }])),
-    orden, puesto: 0, ronda: 1, fase: 'eleccion', vuelta: 1, ultimaEleccion: null, turno: turnoNuevo(), viento, pronostico,
+    orden, puesto: 0, ronda: 1, fase: 'eleccion', vuelta: 1, ultimaEleccion: null, turno: turnoNuevo(), terreno, pronostico,
     canjes: 0, resultado: null, azar: az.azar, mazo, descarte: [],
     resumen: {
       dominio: [jugadores.map(() => prep.territorios)], disputas: {},
@@ -73,7 +72,7 @@ export function crearPartida(cfg: ConfigPartida): Paso {
     },
   }
   const eventos: Evento[] = [{ tipo: 'partida_iniciada', orden }]
-  if (opciones.viento) eventos.push({ tipo: 'viento_cambio', ronda: 1, viento, pronostico })
+  if (opciones.terreno) eventos.push({ tipo: 'terreno_cambio', ronda: 1, terreno, pronostico })
   if (opciones.repartoAlAzar) {
     sortearPaises(estado, prep.territorios)
     empezarUbicacion(estado, eventos)
@@ -394,13 +393,13 @@ function ubicar(e: Estado, ev: Evento[], j: Jugador, id: string, cantidad: numbe
 
 /** "Repartir por mí": refuerza las fronteras, con más peso donde hay más enemigos al lado. `soloFrontera`: a los de adentro no va ninguna. */
 function repartir(e: Estado, ev: Evento[], j: Jugador, soloFrontera = false): void {
-  const todos = territoriosDe(e, j.id), frontera = todos.filter((id) => alcanzables(e, j.id, id).some((v) => e.territorios[v]!.dueno !== j.id))
+  const todos = territoriosDe(e, j.id), frontera = todos.filter((id) => alcanzables(id).some((v) => e.territorios[v]!.dueno !== j.id))
   const propios = soloFrontera && frontera.length ? frontera : todos
   const suma = new Map<string, number>()
   while (j.porUbicar - [...suma.values()].reduce((s, x) => s + x, 0) > 0) {
     let mejor = propios[0]!, puntaje = -Infinity
     for (const id of propios) {
-      const enemigos = alcanzables(e, j.id, id).filter((v) => e.territorios[v]!.dueno !== j.id).length
+      const enemigos = alcanzables(id).filter((v) => e.territorios[v]!.dueno !== j.id).length
       const p = (enemigos + 0.5 + siguiente(e)) / (e.territorios[id]!.tropas + (suma.get(id) ?? 0))
       if (p > puntaje) { puntaje = p; mejor = id }
     }
@@ -429,7 +428,7 @@ function atacar(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { tipo: 
   const o = e.territorios[desde]!, d = e.territorios[hacia]!
   const puedeRelanzar = (): boolean => !e.turno.relanceUsado && j.comandante.territorio === desde
   const tirar = (): { ataque: number[]; defensa: number[] } => ({
-    ataque: Array.from({ length: dadosDelAtaque(o.tropas) }, () => dado(e)),
+    ataque: Array.from({ length: dadosDelAtaque(o.tropas, condicionesDe(e, desde, hacia)) }, () => dado(e)),
     defensa: Array.from({ length: dadosDeLaDefensa(d.tropas, condicionesDe(e, desde, hacia)) }, () => dado(e)),
   })
 
@@ -464,7 +463,7 @@ function resolverAsalto(
   const o = e.territorios[desde]!, d = e.territorios[hacia]!
   const atacante = o.dueno, defensor = d.dueno
   const cond = condicionesDe(e, desde, hacia)
-  const con = conexion(e, atacante, desde, hacia)
+  const con = conexion(desde, hacia)
   const ruta = con?.via === 'mar' ? con.ruta.id : null
   const r = comparar(ataque, defensa, cond)
   const bajasDefensa = Math.min(r.bajasDefensa, d.tropas)
@@ -489,7 +488,9 @@ function resolverAsalto(
 
   ev.push({
     tipo: 'dados_tirados', desde, hacia, atacante, defensor, ruta, dadosAtaque: r.dadosAtaque, dadosDefensa: r.dadosDefensa,
-    bajasAtaque: r.bajasAtaque, bajasDefensa, popa: cond.popa, comandanteDefiende: cond.comandanteDefiende,
+    bajasAtaque: r.bajasAtaque, bajasDefensa, nieve: cond.nieve,
+    // Con 3 tropas o menos ya tiraba 2 dados: el terreno no le sacó nada.
+    freno: o.tropas + r.bajasAtaque - 1 > ataque.length ? cond.freno : null, comandanteDefiende: cond.comandanteDefiende,
     moralAlta: cond.moralAlta, relanzado, modo, asalto: t.combate.asaltos,
   })
   if (d.tropas <= 0) conquistar(e, ev, desde, hacia, ruta)
@@ -584,9 +585,8 @@ function jugarTactica(e: Estado, ev: Evento[], j: Jugador, a: Extract<Accion, { 
       hecho.tropas = CONFIG.tropasLeva
       break
     case 'paso_secreto':
-      permitir(motivoNoPasoSecreto(e, j.id, a.ruta ?? ''))
-      e.turno.pasoSecreto = a.ruta!
-      hecho.ruta = a.ruta
+      permitir(motivoNoPasoSecreto(e))
+      e.turno.pasoSecreto = true
       break
     case 'doble_marcha': e.turno.reagrupesRestantes++; break
     case 'moral_alta': e.turno.moralAlta = 'lista'; break
@@ -630,9 +630,9 @@ function iniciarTurno(e: Estado, ev: Evento[]): void {
     const t = e.territorios[id]!
     if (t.dueno === j.id) { t.niebla = false; t.muralla = false }
   }
-  const { base, bonos, total } = refuerzosDe(e, j.id)
+  const { base, bonos, cosecha, total } = refuerzosDe(e, j.id)
   j.porUbicar = total
-  ev.push({ tipo: 'turno_iniciado', jugador: j.id, ronda: e.ronda, base, bonos })
+  ev.push({ tipo: 'turno_iniciado', jugador: j.id, ronda: e.ronda, base, bonos, cosecha })
   if (e.opciones.comandante && j.comandante.territorio === null && --j.comandante.vuelveEn <= 0) {
     // Vuelve donde hay más tropas; durante estos refuerzos el jugador puede cambiarlo.
     const destino = territoriosDe(e, j.id).reduce((a, b) => (e.territorios[b]!.tropas > e.territorios[a]!.tropas ? b : a))
@@ -653,10 +653,10 @@ function cerrarTurno(e: Estado, ev: Evento[]): void {
       e.resumen.dominio.push(e.jugadores.map((x) => cuantosTiene(e, x.id)))
       if (e.opciones.partidaCorta && e.ronda >= CONFIG.rondasPartidaCorta) return terminar(e, ev, ganadorPorPuntos(e), 'puntos')
       e.ronda++
-      if (e.opciones.viento) {
-        e.viento = e.pronostico
-        e.pronostico = sortearViento(e, e.viento)
-        ev.push({ tipo: 'viento_cambio', ronda: e.ronda, viento: e.viento, pronostico: e.pronostico })
+      if (e.opciones.terreno) {
+        e.terreno = e.pronostico
+        e.pronostico = sortearTerreno(e, e.terreno)
+        ev.push({ tipo: 'terreno_cambio', ronda: e.ronda, terreno: e.terreno, pronostico: e.pronostico })
       }
     }
   } while (!e.jugadores[jugadorActivo(e)]!.vivo)

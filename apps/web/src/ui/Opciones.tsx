@@ -7,7 +7,7 @@ import { ProbarSonido } from './Sonido.tsx'
 import { ComoSeJuega, tiempoDe } from './Reglas.tsx'
 
 const VELOCIDADES: [Velocidad, string][] = [['normal', 'Normal'], ['rapida', 'Rápida'], ['instantanea', 'Instantánea']]
-const NOMBRES: Record<Exclude<keyof TOpciones, 'tiempo'>, string> = { repartoAlAzar: 'reparto al azar', viento: 'viento', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
+const NOMBRES: Record<Exclude<keyof TOpciones, 'tiempo'>, string> = { repartoAlAzar: 'reparto al azar', terreno: 'condiciones del terreno', tacticas: 'cartas tácticas', comandante: 'comandante', defensaFerrea: 'defensa férrea', partidaCorta: 'partida corta' }
 
 /** Música y efectos por separado: silencio y volumen. Se recuerda en este dispositivo. */
 function Sonido(): ReactNode {

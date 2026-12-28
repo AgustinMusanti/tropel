@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
+import { TERRENOS, type Terreno,
   aplicar, AccionInvalida, CONFIG, crearMazo, crearPartida, cuantosTiene, IDS, jugadorActivo, MAPA, NEUTRAL, puntosDe, refuerzosDe, region,
   territoriosDe, type Accion, type Estado, type Simbolo,
 } from '../src/index.ts'
@@ -127,14 +127,24 @@ describe('ataque', () => {
     expect(motivo(e, atacar('rd_congo', 'nigeria', { modo: 'a_fondo', hastaQuedar: 4 }))).toContain('entre 1 y 3')
     expect(motivo(e, { tipo: 'bailar', jugador: A } as unknown as Accion)).toContain('No entiendo')
   })
-  it('por mar depende del viento, y dice cuál lo impide', () => {
+  it('las rutas están abiertas con cualquier terreno', () => {
     const e = base()
-    for (const [viento, vale] of [['calma', true], ['popa', true], ['pampero', true], ['sudestada', false], ['vendaval', false]] as const) {
-      e.viento = viento
-      expect(motivo(e, atacar('brasil', 'nigeria')) === null, viento).toBe(vale)
+    for (const t of TERRENOS) { e.terreno = t; expect(motivo(e, atacar('brasil', 'nigeria')), t).toBeNull() }
+  })
+  it('el combate dice qué pesó del terreno, y no lo dice si no cambió nada', () => {
+    const tiro = (terreno: Terreno, tropas: number, desde: string, hacia: string) => {
+      const e = escena({ [desde]: [A, tropas], [hacia]: [B, 3] })
+      e.terreno = terreno
+      return de(correr(e, atacar(desde, hacia)).ev, 'dados_tirados')[0]!
     }
-    e.viento = 'sudestada'
-    expect(motivo(e, atacar('brasil', 'nigeria'))).toBe('La ruta está cerrada por Sudestada.')
+    const mar = tiro('mar_bravo', 6, 'brasil', 'nigeria')
+    expect(mar.dadosAtaque).toHaveLength(2)
+    expect(mar).toMatchObject({ freno: 'mar_bravo', nieve: false })
+    // Con 3 tropas ya tiraba 2 dados.
+    expect(tiro('mar_bravo', 3, 'brasil', 'nigeria').freno).toBeNull()
+    expect(tiro('nieve', 6, 'estados_unidos', 'canada')).toMatchObject({ nieve: true, freno: null })
+    expect(tiro('barro', 6, 'brasil', 'argentina').dadosAtaque).toHaveLength(2)
+    expect(tiro('barro', 6, 'brasil', 'nigeria').dadosAtaque).toHaveLength(3)
   })
   it('un asalto tira los dados correctos y descuenta las bajas que informa', () => {
     const { e, ev } = correr(base(), atacar('rd_congo', 'nigeria'))
@@ -253,11 +263,10 @@ describe('reagrupar', () => {
     return e
   }
   const ir = (desde: string, hacia: string, tropas = 2, comandante = false): Accion => ({ tipo: 'reagrupar', jugador: A, desde, hacia, tropas, comandante })
-  it('camina por una cadena propia, incluso por rutas abiertas', () => {
+  it('camina por una cadena propia, también por mar', () => {
     const e = base()
     expect(motivo(e, ir('rd_congo', 'espana'))).toBeNull()
-    e.viento = 'pampero'
-    expect(motivo(e, ir('rd_congo', 'espana'))).toContain('No hay un camino tuyo')
+    expect(motivo(e, ir('rd_congo', 'india'))).toContain('No hay un camino tuyo')
     expect(motivo(e, ir('rd_congo', 'argelia'))).toBeNull()
   })
   it('se hace una vez, lleva al comandante y se puede deshacer', () => {
@@ -319,17 +328,17 @@ describe('tácticas', () => {
       expect(pasarTurno(x).territorios.rd_congo![t]).toBe(false)
     }
   })
-  it('Paso secreto abre una ruta cerrada solo para vos y solo este turno', () => {
+  it('Paso secreto ignora Mar bravo, solo este turno, y no se puede gastar sin él', () => {
     const { c, e } = con('paso_secreto')
-    const id = 'espana-argelia'
-    expect(motivo(e, jugar(c.id, { ruta: id }))).toContain('ya está abierta')
-    expect(motivo(e, jugar(c.id))).toContain('no existe')
-    e.viento = 'vendaval'
+    for (const t of TERRENOS) { e.terreno = t; expect(motivo(e, jugar(c.id)) === null, t).toBe(t === 'mar_bravo') }
+    e.terreno = 'mar_bravo'
+    e.territorios.argelia = { ...e.territorios.argelia!, dueno: A, tropas: 6 }
     const ataque: Accion = { tipo: 'atacar', jugador: A, desde: 'argelia', hacia: 'espana', modo: 'asalto' }
-    expect(motivo(e, ataque)).toBe('La ruta está cerrada por Vendaval.')
-    const x = correr(e, jugar(c.id, { ruta: id })).e
-    expect(motivo(x, ataque)).toBeNull()
-    expect(pasarTurno(x).turno.pasoSecreto).toBeNull()
+    expect(de(correr(e, ataque).ev, 'dados_tirados')[0]!.dadosAtaque).toHaveLength(2)
+    const x = correr(e, jugar(c.id)).e
+    expect(de(correr(x, ataque).ev, 'dados_tirados')[0]).toMatchObject({ freno: null })
+    expect(de(correr(x, ataque).ev, 'dados_tirados')[0]!.dadosAtaque).toHaveLength(3)
+    expect(pasarTurno(x).turno.pasoSecreto).toBe(false)
   })
   it('Doble marcha da un reagrupamiento más', () => {
     const { c, e } = con('doble_marcha')
@@ -371,18 +380,18 @@ describe('tácticas', () => {
 })
 
 describe('modo tranquilo', () => {
-  const tranquilo = { viento: false, tacticas: false, comandante: false }
+  const tranquilo = { terreno: false, tacticas: false, comandante: false }
   it('es el modo por defecto', () => {
     const { estado, eventos } = crearPartida({ semilla: 3, jugadores: CASAS.slice(0, 2).map((casa) => ({ nombre: casa, casa, control: 'humano' })) })
-    expect(estado.opciones).toEqual({ repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, tiempo: 150, ...tranquilo })
-    expect(eventos.map((x) => x.tipo)).toEqual(['partida_iniciada'])
+    expect(estado.opciones).toEqual({ repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, tiempo: 150, ...tranquilo, terreno: true })
+    expect(eventos.map((x) => x.tipo)).toEqual(['partida_iniciada', 'terreno_cambio'])
   })
-  it('sin viento, todas las rutas siguen abiertas ronda tras ronda', () => {
+  it('sin terreno, siempre está despejado', () => {
     const e = escena({ rd_congo: [A, 1], nigeria: [B, 1] }, 2, tranquilo)
     e.puesto = 1
     const r = correr(e, { tipo: 'terminar_turno', jugador: B })
-    expect(r.e).toMatchObject({ ronda: 2, viento: 'calma', pronostico: 'calma' })
-    expect(de(r.ev, 'viento_cambio')).toEqual([])
+    expect(r.e).toMatchObject({ ronda: 2, terreno: 'despejado', pronostico: 'despejado' })
+    expect(de(r.ev, 'terreno_cambio')).toEqual([])
   })
   it('sin comandante, nadie lo tiene ni vuelve', () => {
     const e = nueva(3, 8, tranquilo)
@@ -484,14 +493,17 @@ describe('cierre de turno', () => {
     expect(x.jugadores[A]!.mano).toHaveLength(5)
     expect(jugadorActivo(x)).toBe(B)
   })
-  it('al dar la vuelta cambia el viento por el que estaba pronosticado', () => {
+  it('al dar la vuelta llega el terreno que estaba pronosticado', () => {
     const e = escena({ rd_congo: [A, 1], nigeria: [B, 1] })
-    e.pronostico = 'vendaval'
+    e.pronostico = 'cosecha'
     e.puesto = 1
     const r = correr(e, { tipo: 'terminar_turno', jugador: B })
-    expect(r.e).toMatchObject({ ronda: 2, viento: 'vendaval' })
-    expect(r.e.pronostico).not.toBe('vendaval')
-    expect(de(r.ev, 'viento_cambio')).toHaveLength(1)
+    expect(r.e).toMatchObject({ ronda: 2, terreno: 'cosecha' })
+    expect(r.e.pronostico).not.toBe('cosecha')
+    // Un país propio da el mínimo de 3; la cosecha suma 2.
+    expect(de(r.ev, 'turno_iniciado')[0]).toMatchObject({ base: 3, cosecha: 2 })
+    expect(r.e.jugadores[A]!.porUbicar).toBe(5)
+    expect(de(r.ev, 'terreno_cambio')).toHaveLength(1)
     expect(r.e.resumen.dominio.at(-1)).toEqual([1, 1])
   })
 })

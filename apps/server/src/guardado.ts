@@ -1,5 +1,5 @@
 /** Cada sala es un archivo. Se escribe antes de avisarle a nadie: si el servidor se corta, nadie vio algo que no quedó guardado. */
-import { VERSION, type Casa, type Control, type Estado, type Evento, type Opciones } from '@vendaval/engine'
+import { seActualiza, type Casa, type Control, type Estado, type Evento, type Opciones } from '@vendaval/engine'
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -41,7 +41,7 @@ export class Deposito {
         const s = JSON.parse(readFileSync(join(this.carpeta, f), 'utf8')) as SalaGuardada
         if (s.v !== 1 || !Array.isArray(s.lugares) || typeof s.tocada !== 'number') return []
         if (Date.now() - s.tocada > VENCE) { this.borrar(s.codigo); return [] }
-        if (s.estado && s.estado.version !== VERSION) { this.viejas.add(s.codigo); return [] }
+        if (s.estado && !seActualiza(s.estado.version)) { this.viejas.add(s.codigo); return [] }
         return [s]
       } catch { console.error(`No pude leer la sala ${f}: la dejo como está.`); return [] }
     })

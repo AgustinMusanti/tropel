@@ -3,7 +3,7 @@
  * El servidor es el único que tiene el estado completo; hacia afuera salen solo `vistaPara` y `eventosPara`.
  */
 import {
-  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, eventosPara, segundosDe, turnoDe, vistaPara,
+  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, estadoAlDia, eventosAlDia, eventosPara, opcionesAlDia, segundosDe, turnoDe, vistaPara,
   type Accion, type Casa, type Estado, type Evento, type Opciones,
 } from '@vendaval/engine'
 import { randomInt, randomUUID } from 'node:crypto'
@@ -59,7 +59,7 @@ class Sala {
     // Recién levantado el servidor nadie está conectado: se les da un momento para volver antes de avisar.
     s.lugares = g.lugares.map((l) => ({ ...l, aparatos: new Set(), conectado: l.llave !== null, reloj: undefined }))
     for (const l of s.lugares) if (l.llave) s.esperarVuelta(l, 6000)
-    Object.assign(s, { opciones: { ...CONFIG.opciones, ...g.opciones }, estado: g.estado, eventos: g.eventos, n: g.n, tocada: g.tocada })
+    Object.assign(s, { opciones: { ...CONFIG.opciones, ...opcionesAlDia(g.opciones) }, estado: g.estado && estadoAlDia(g.estado), eventos: eventosAlDia(g.eventos), n: g.n, tocada: g.tocada })
     // Hasta que vuelva quien tenía que jugar, queda en pausa.
     if (g.reloj) s.reloj = { ...g.reloj, desde: null }
     return s
@@ -256,7 +256,7 @@ function loQueTarda(e: Estado, vistos: readonly Evento[]): number {
 function pausaDelReloj(vistos: readonly Evento[]): number {
   const hay = (...tipos: Evento['tipo'][]): boolean => vistos.some((ev) => tipos.includes(ev.tipo)), tiradas = vistos.filter((ev) => ev.tipo === 'dados_tirados').length
   return (tiradas ? 3900 + (tiradas - 1) * 1500 + (hay('territorio_conquistado') ? 900 : 600) : 0)
-    + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('viento_cambio') ? 1800 : 0) + (hay('tactica_jugada') ? 1000 : 0)
+    + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('terreno_cambio') ? 1500 : 0) + (hay('tactica_jugada') ? 1000 : 0)
     + (hay('tropas_movidas', 'carta_levantada', 'canje_realizado', 'bono_pais_usado') ? 700 : 0)
 }
 

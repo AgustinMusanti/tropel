@@ -1,10 +1,10 @@
 /**
  * Mesa de muestra para revisar el diseño en `/demo-mesa`: la juegan los bots hasta un momento interesante.
- * `?jugadores=6` y `?completo` (viento, tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último.
+ * `?jugadores=6` y `?completo` (tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último; `?terreno=nieve` elige la condición (despejado, nieve, barro, arena, mar_bravo, cosecha).
  */
 import {
   aplicar, conexion, crearPartida, decidir, jugadorActivo, objetivosDeAtaque, pronosticoAtaque, territoriosDe, vistaPara,
-  type Estado, type Evento, type Viento,
+  type Estado, type Evento, type Terreno, TERRENOS,
 } from '@vendaval/engine'
 import { NOMBRES, ORDEN } from './nombres.ts'
 
@@ -14,8 +14,8 @@ export function escenaDeMuestra(): Escena {
   const q = new URLSearchParams(location.search)
   const n = Math.min(6, Math.max(2, Number(q.get('jugadores')) || 2))
   const todo = q.has('completo')
-  const op = { viento: todo, tacticas: todo, comandante: todo }
-  const viento = op.viento ? (q.get('viento') as Viento | null) : null
+  const op = { tacticas: todo, comandante: todo }
+  const terreno = TERRENOS.find((t) => t === (q.get('terreno') as Terreno | null)) ?? 'despejado'
   for (let semilla = 1; semilla < 400; semilla++) {
     let { estado } = crearPartida({
       semilla, opciones: op, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano' })),
@@ -26,7 +26,7 @@ export function escenaDeMuestra(): Escena {
     for (let paso = 0; paso < 1500 && estado.fase !== 'fin'; paso++) {
       const yo = estado.fase === 'ubicacion' ? estado.jugadores.find((j) => !j.listo)!.id : jugadorActivo(estado)
       if (yo === 0 && territoriosDe(estado, 0).length >= 24 / n && estado.ronda >= 3 && estado.fase === 'ataque' && !estado.turno.pendiente) {
-        const final = viento ? { ...estado, viento } : estado
+        const final = { ...estado, terreno }
         if (q.has('eliminado')) dejarAfuera(final)
         const plan = buscarAtaque(final)
         if (plan && estado.jugadores[0]!.mano.length >= 2) return { estado: final, eventos, ...plan }
@@ -51,7 +51,7 @@ function buscarAtaque(e: Estado): { desde: string; hacia: string } | null {
   for (const desde of territoriosDe(e, 0))
     for (const hacia of objetivosDeAtaque(e, 0, desde)) {
       const p = pronosticoAtaque(e, desde, hacia)
-      if (e.territorios[hacia]!.dueno > 0 && e.territorios[desde]!.tropas >= 5 && e.territorios[hacia]!.tropas >= 2 && conexion(e, 0, desde, hacia)?.via === 'tierra' && p > 0.55 && p < 0.95) return { desde, hacia }
+      if (e.territorios[hacia]!.dueno > 0 && e.territorios[desde]!.tropas >= 5 && e.territorios[hacia]!.tropas >= 2 && conexion(desde, hacia)?.via === 'tierra' && p > 0.55 && p < 0.95) return { desde, hacia }
     }
   return null
 }

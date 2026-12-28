@@ -107,11 +107,9 @@
 .naipe-suelto .dorso { color: var(--papel); background: var(--lacre); }
 .naipe-suelto .dorso svg { width: 72px; height: 100px; }
 
-/* ---------- Viento, tácticas y final ---------- */
-.racha { z-index: 50; }
-.racha svg { margin: -22px 0 0 -130px; fill: none; stroke: #fffaf0; stroke-width: 5; stroke-linecap: round; }
-.ruta-viva path { fill: none; stroke: #fffaf0; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1 13; }
-.ruta-viva.cierra path { stroke: var(--lacre); }
+/* ---------- Terreno, tácticas y final ---------- */
+/* Qué hizo el terreno con estos dados: va montado en el borde de arriba del tapete, donde no hay ningún dado. */
+.por-terreno { position: absolute; left: 0; bottom: calc(var(--dado) + 25px); transform: translate(-50%, 0); height: 22px; white-space: nowrap; font: 700 15px/22px var(--texto); color: var(--tinta); background: #fbf4e0; border-radius: 4px; padding: 0 9px; }
 .leyenda { z-index: 58; }
 .leyenda span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-align: center; font: 700 25px/1.05 var(--atlas); color: var(--tinta); -webkit-text-stroke: 6px #fff7df; paint-order: stroke fill; }
 .leyenda small { display: block; font: 500 15px/1.2 var(--texto); -webkit-text-stroke-width: 5px; }

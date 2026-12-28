@@ -7,7 +7,8 @@
  *   npm run simular -- 1000 --nivel=tranquilo
  *   npm run simular -- 1000 --cfg=refuerzoDivisor=3;dominio.2=26   prueba valores sin tocar config.ts
  *   npm run simular -- 1000 --breve      sin la tabla de objetivos
- *   npm run simular -- 1000 --completo    con viento, tácticas y comandante (sin esto, modo tranquilo)
+ *   npm run simular -- 1000 --completo    con tácticas y comandante (sin esto, modo tranquilo)
+ *   npm run simular -- 1000 --llano       sin condiciones del terreno
  *   npm run simular -- 1000 --azar        con el reparto rápido al azar
  */
 import { writeFileSync } from 'node:fs'
@@ -17,7 +18,7 @@ import type { Nivel } from '../src/bots.ts'
 import { CONFIG, IDS_OBJETIVOS, objetivo, textoObjetivo, type MotivoVictoria } from '../src/index.ts'
 import { jugar } from './partida.ts'
 
-interface Tanda { n: number; desde: number; hasta: number; nivel: Nivel; cfg: string; completo: boolean; azar: boolean }
+interface Tanda { n: number; desde: number; hasta: number; nivel: Nivel; cfg: string; completo: boolean; azar: boolean; llano: boolean }
 /** Pisa valores de CONFIG solo en este proceso, para explorar. */
 function probar(cfg: string): void {
   for (const par of cfg.split(';').filter(Boolean)) {
@@ -33,12 +34,12 @@ interface Fila { puesto: number; motivo: MotivoVictoria; rondas: number; ganador
 interface Salida { n: number; filas: Fila[]; trabadas: number }
 
 if (!isMainThread) {
-  const { n, desde, hasta, nivel, cfg, completo, azar } = workerData as Tanda
+  const { n, desde, hasta, nivel, cfg, completo, azar, llano } = workerData as Tanda
   probar(cfg)
   const filas: Fila[] = []
   let trabadas = 0
   for (let s = desde; s < hasta; s++) {
-    const { estado: e, trabada } = jugar(s * 7919 + n, Array<Nivel>(n).fill(nivel), { repartoAlAzar: azar, viento: completo, tacticas: completo, comandante: completo })
+    const { estado: e, trabada } = jugar(s * 7919 + n, Array<Nivel>(n).fill(nivel), { repartoAlAzar: azar, terreno: !llano, tacticas: completo, comandante: completo })
     if (trabada || !e.resultado) { trabadas++; continue }
     const g = e.resultado.ganador
     filas.push({
@@ -55,6 +56,7 @@ if (!isMainThread) {
   probar(cfg)
   const completo = process.argv.includes('--completo')
   const azar = process.argv.includes('--azar')
+  const llano = process.argv.includes('--llano')
   const breve = process.argv.includes('--breve')
   const cantidades = arg('solo') ? [Number(arg('solo'))] : [2, 3, 4, 5, 6]
   const hilos = Math.max(1, availableParallelism() - 2)
@@ -62,7 +64,7 @@ if (!isMainThread) {
 
   const paso = Math.ceil(partidas / hilos)
   const cola: Tanda[] = cantidades.flatMap((n) =>
-    Array.from({ length: Math.ceil(partidas / paso) }, (_, i) => ({ n, desde: i * paso, hasta: Math.min(partidas, (i + 1) * paso), nivel, cfg, completo, azar })))
+    Array.from({ length: Math.ceil(partidas / paso) }, (_, i) => ({ n, desde: i * paso, hasta: Math.min(partidas, (i + 1) * paso), nivel, cfg, completo, azar, llano })))
   const salidas: Salida[] = []
   const trabajar = async (): Promise<void> => {
     for (let t = cola.shift(); t; t = cola.shift())
@@ -125,7 +127,7 @@ if (!isMainThread) {
     const intro = [
       '# Balance', '',
       `Generado con \`npm run simular -- ${partidas} --doc\`. No editar a mano.`, '',
-      `${partidas} partidas por cantidad de jugadores, todas entre bots de nivel "${nivel}" que solo ven lo que vería una persona en su lugar. ${completo ? 'Con viento, tácticas y comandante' : 'Modo tranquilo, el de fábrica: sin viento, tácticas ni comandante'}. Semillas fijas: el resultado se puede repetir.`, '',
+      `${partidas} partidas por cantidad de jugadores, todas entre bots de nivel "${nivel}" que solo ven lo que vería una persona en su lugar. ${completo ? 'Con tácticas y comandante' : 'Opciones de fábrica: sin tácticas ni comandante'}, ${llano ? 'sin' : 'con'} condiciones del terreno. Semillas fijas: el resultado se puede repetir.`, '',
       `Compensación por jugar después: ${Object.entries(CONFIG.compensacionPorPuesto).map(([n, c]) => `${c} (${n} jug.)`).join(', ')} tropas por puesto. "Gana cuando toca" es la proporción de partidas ganadas *por cumplir ese objetivo* entre las partidas en las que alguien lo tuvo.`, '',
     ]
     writeFileSync(new URL('../../../docs/balance.md', import.meta.url), [...intro, ...doc].join('\n'))

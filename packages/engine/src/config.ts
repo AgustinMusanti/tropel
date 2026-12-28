@@ -4,8 +4,8 @@ import type { Opciones } from './tipos.ts'
 export const CONFIG = {
   jugadoresMin: 2,
   jugadoresMax: 6,
-  /** Modo tranquilo: viento, tácticas y comandante se prenden en "Opciones de partida". */
-  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, viento: false, tacticas: false, comandante: false, tiempo: 150 } as Opciones,
+  /** Modo tranquilo: tácticas y comandante se prenden en "Opciones de partida". */
+  opciones: { repartoAlAzar: false, defensaFerrea: false, partidaCorta: false, terreno: true, tacticas: false, comandante: false, tiempo: 150 } as Opciones,
   /** Segundos por turno que se pueden elegir; 0, sin límite. */
   tiempos: [0, 90, 150, 240],
   /** En el reparto el reloj es por país elegido. */
@@ -28,12 +28,20 @@ export const CONFIG = {
   dadosAtaque: 3,
   dadosDefensa: 2,
   dadosDefensaFerrea: 3,
-  bonoPopa: 1,
   bonoComandante: 1,
   dadosMuralla: 1,
   turnosSinComandante: 2,
 
-  vientos: { calma: 3, sudestada: 3, pampero: 3, popa: 2, vendaval: 1 },
+  terreno: {
+    /** Despejado sale una de cada tantas rondas; el resto se reparte parejo. */
+    despejadoCada: 4,
+    bonoNieve: 1,
+    frios: ['canada', 'groenlandia', 'suecia', 'polonia', 'rusia', 'kamchatka'],
+    desiertos: ['argelia', 'egipto', 'arabia_saudita', 'iran', 'australia'],
+    /** Dados del atacante con barro, arena o mar bravo. */
+    dadosFrenado: 2,
+    tropasCosecha: 2,
+  },
 
   /** Con esta cantidad no se levantan más, y al empezar el turno hay que canjear. */
   manoMaxima: 5,

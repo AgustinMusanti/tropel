@@ -2,11 +2,11 @@
  * El director: recibe los eventos del motor y los pone en escena. Nunca decide nada; solo muestra lo que ya pasó.
  * Todo lo que se mueve son elementos sueltos sobre el mapa, animados con transform y opacity.
  */
-import { INFO_TACTICA, MAPA, nombre, NOMBRE_VIENTO, region, ruta as rutaDe, territorio, type Carta, type Casa, type Evento, type Viento } from '@vendaval/engine'
+import { INFO_TACTICA, INFO_TERRENO, MAPA, nombre, region, ruta as rutaDe, territorio, type Carta, type Casa, type Evento, type Terreno } from '@vendaval/engine'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
 import type { Camara } from '../mapa/camara.ts'
-import { almena, bandera, barril, bote, caraDado, galones, ojo, polvo, racha, sol, soldado, type Pose } from './figuras.ts'
-import { resumenTirada } from '../relato.ts'
+import { almena, bandera, barril, bote, caraDado, galones, ojo, polvo, sol, soldado, type Pose } from './figuras.ts'
+import { climaDeTirada, resumenTirada } from '../relato.ts'
 import { DADOS } from './ritmo.ts'
 import { sonar, vibrar } from './sonido.ts'
 
@@ -17,7 +17,7 @@ type Conquista = Extract<Evento, { tipo: 'territorio_conquistado' }>
 
 /** Duraciones en milisegundos a velocidad normal. */
 export const TIEMPOS = {
-  marcha: 500, mar: 700, borde: 550, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, viento: 1800, tactica: 1000, comandante: 1200, victoria: 3000,
+  marcha: 500, mar: 700, borde: 550, par: 350, defensa: 600, conquista: 900, continente: 1200, refuerzo: 420, reagrupar: 700, eliminado: 1100, terreno: 1500, tactica: 1000, comandante: 1200, victoria: 3000,
 }
 
 export interface Mesa {
@@ -33,15 +33,11 @@ export interface Mesa {
   aplicar: (ev: Evento) => void
   /** Baja de a una mientras los soldados caen; el evento entero ya no se aplica. */
   baja: (territorio: string) => void
-  /** Rutas cerradas y países de un jugador, según lo que se está mostrando. */
-  cerradas: () => string[]
+  /** Países de un jugador, según lo que se está mostrando. */
   deJugador: (jugador: number) => string[]
 }
 
-/** Hacia dónde sopla cada viento: [x, y, cuántas rachas, qué tan rápido]. */
-const SOPLA: Record<Viento, [number, number, number, number]> = {
-  calma: [1, 0, 4, 0.7], sudestada: [-1, -0.62, 11, 1], pampero: [1, -0.62, 11, 1], popa: [1, 0, 11, 1.05], vendaval: [1, 0.3, 18, 1.25],
-}
+const SUENA: Record<Terreno, 'rafaga' | 'ola' | 'campo'> = { despejado: 'campo', nieve: 'rafaga', barro: 'rafaga', arena: 'rafaga', mar_bravo: 'ola', cosecha: 'campo' }
 
 const SALE = 'cubic-bezier(0.16, 1, 0.3, 1)', PAREJO = 'cubic-bezier(0.45, 0.05, 0.55, 0.95)'
 
@@ -283,11 +279,11 @@ export class Escenario {
   /** Sin movimiento: lo que no se nota en las fichas se avisa con un cartel fijo. */
   private async quieto(ev: Evento): Promise<void> {
     this.m.aplicar(ev)
-    const texto = ev.tipo === 'tactica_jugada' ? INFO_TACTICA[ev.tactica].nombre : ev.tipo === 'viento_cambio' ? NOMBRE_VIENTO[ev.viento] : ev.tipo === 'comandante_cae' ? 'Cayó el comandante' : null
+    const texto = ev.tipo === 'tactica_jugada' ? INFO_TACTICA[ev.tactica].nombre : ev.tipo === 'terreno_cambio' ? INFO_TERRENO[ev.terreno].nombre : ev.tipo === 'comandante_cae' ? 'Cayó el comandante' : null
     if (!texto) return
     const el = this.crear('leyenda', `<span>${texto}</span>`), [x, y] = this.enZona(0.5, 0.4)
     el.style.transform = `translate(${x}px, ${y}px) scale(${1.4 / this.m.camara.encuadre.k})`
-    sonar(ev.tipo === 'viento_cambio' ? 'rafaga' : ev.tipo === 'comandante_cae' ? 'caida' : 'tactica')
+    sonar(ev.tipo === 'terreno_cambio' ? SUENA[ev.terreno] : ev.tipo === 'comandante_cae' ? 'caida' : 'tactica')
     await this.espera(800)
     this.quitar(el)
   }
@@ -332,7 +328,7 @@ export class Escenario {
       const c = casa ? CASAS[casa] : { color: PAPEL, sobre: TINTA }
       return `<span class="dado" style="--casa:${c.color};--sobre:${c.sobre}">${caraDado(valor(xs[i]!))}</span>`
     }
-    return `<div class="tapete" data-dir="${dir}">${Array.from({ length: n }, (_, i) => `<div class="par">${cubo(t.dadosAtaque, i, casaA)}${cubo(t.dadosDefensa, i, casaD)}</div>`).join('')}</div><p class="resumen"></p>`
+    return `<div class="tapete" data-dir="${dir}">${Array.from({ length: n }, (_, i) => `<div class="par">${cubo(t.dadosAtaque, i, casaA)}${cubo(t.dadosDefensa, i, casaD)}</div>`).join('')}</div>${climaDeTirada(t) ? `<p class="por-terreno">${climaDeTirada(t)}</p>` : ''}<p class="resumen"></p>`
   }
   private ponerDados(el: HTMLElement, t: Tirada, casaA: Casa | null, casaD: Casa | null, dir: number): void {
     el.innerHTML = this.htmlDados(t, casaA, casaD, dir, (n) => n)
@@ -586,7 +582,7 @@ export class Escenario {
         }))
         return
       }
-      case 'viento_cambio': return this.rafaga(ev)
+      case 'terreno_cambio': return this.terreno(ev)
       case 'tactica_jugada': return this.tactica(ev, e)
       case 'comandante_cae': {
         const [x, y] = territorio(ev.territorio).ficha, casa = this.m.casaDe(ev.jugador)
@@ -628,35 +624,19 @@ export class Escenario {
     return this.crear(clase, `<svg viewBox="0 0 ${MAPA.ancho} ${MAPA.alto}" width="${MAPA.ancho}" height="${MAPA.alto}">${paths.map((d) => `<path d="${d}"/>`).join('')}</svg>`, casa)
   }
 
-  private async rafaga(ev: Extract<Evento, { tipo: 'viento_cambio' }>): Promise<void> {
-    const ms = TIEMPOS.viento, k = this.m.camara.encuadre.k, z = this.m.camara.zona(), antes = new Set(this.m.cerradas())
-    const [dx, dy, n, ritmo] = SOPLA[ev.viento], giro = Math.atan2(dy, dx) * 180 / Math.PI
-    sonar('rafaga')
-    for (let i = 0; i < n; i++) {
-      // En un vendaval sopla de todos lados.
-      const vuelta = ev.viento === 'vendaval' ? (i % 3) * 120 : 0, a = (giro + vuelta) * Math.PI / 180
-      const r = this.crear('racha', racha), p = this.enZona(((i * 0.618) % 1) * 1.1 - 0.05, (i + 0.5) / n)
-      const largo = (Math.max(z.w, z.h) * 0.55) / k, tam = (0.7 + (i % 3) * 0.3) / k
-      const en = (t: number): string => `translate(${p[0] + Math.cos(a) * largo * t}px, ${p[1] + Math.sin(a) * largo * t}px) rotate(${giro + vuelta}deg) scale(${tam}, ${tam * (dx < 0 ? -1 : 1)})`
-      void this.animar(r, [{ transform: en(-0.6), opacity: 0 }, { opacity: 0.95, offset: 0.3 }, { opacity: 0.95, offset: 0.65 }, { transform: en(0.6), opacity: 0 }], (ms * 0.6) / ritmo, { delay: ((i * 0.37) % 1) * ms * 0.3, easing: 'ease-in-out', fill: 'both' }).then(() => this.quitar(r))
-    }
-    void this.leyenda(`${NOMBRE_VIENTO[ev.viento]}<small>Ronda ${ev.ronda}</small>`, this.enZona(0.5, 0.42), 1.5 / k, ms * 0.94)
-    await this.espera(ms * 0.42)
+  /** Cambia la condición: un cartel con su nombre, y el mapa se cubre mientras se lee. */
+  private async terreno(ev: Extract<Evento, { tipo: 'terreno_cambio' }>): Promise<void> {
+    const ms = TIEMPOS.terreno, k = this.m.camara.encuadre.k
+    sonar(SUENA[ev.terreno])
+    void this.leyenda(`${INFO_TERRENO[ev.terreno].nombre}<small>Ronda ${ev.ronda}</small>`, this.enZona(0.5, 0.42), 1.5 / k, ms * 0.96)
+    await this.espera(ms * 0.25)
     this.m.aplicar(ev)
-    const ahora = new Set(this.m.cerradas()), ruta = (si: (id: string) => boolean): string[] => MAPA.rutas.filter((r) => si(r.id)).map((r) => r.path)
-    const abren = ruta((id) => antes.has(id) && !ahora.has(id)), cierran = ruta((id) => !antes.has(id) && ahora.has(id))
-    await Promise.all([
-      abren.length ? this.animar(this.dibujo('ruta-viva', abren), [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], ms * 0.56) : null,
-      cierran.length ? this.animar(this.dibujo('ruta-viva cierra', cierran), [{ opacity: 1 }, { opacity: 0 }], ms * 0.4, { easing: 'ease-in' }) : null,
-      this.espera(ms * 0.56),
-    ])
+    await this.espera(ms * 0.75)
   }
 
   private async tactica(ev: Extract<Evento, { tipo: 'tactica_jugada' }>, e: number): Promise<void> {
     const ms = TIEMPOS.tactica, casa = this.m.casaDe(ev.jugador), cam = this.m.camara
-    const r = ev.ruta ? rutaDe(ev.ruta)! : null
-    const lugares = ev.territorio ? [territorio(ev.territorio).ficha] : r ? r.entre.map((t) => territorio(t).ficha) : []
-    if (lugares.length) { cam.asomar(lugares, 180 * this.factor); cam.volver(1300, 450); await this.espera(120) }
+    if (ev.territorio) { cam.asomar([territorio(ev.territorio).ficha], 180 * this.factor); cam.volver(1300, 450); await this.espera(120) }
     const p: P = ev.territorio ? territorio(ev.territorio).ficha : this.enZona(0.5, 0.5)
     const en = (dx: number, dy: number, s = 1, extra = ''): string => `translate(${p[0] + dx * e}px, ${p[1] + dy * e}px) scale(${s * e}) ${extra}`
     const centro = (dx: number, dy: number, sx = 1, sy = sx): string => `translate(${p[0] + dx / cam.encuadre.k}px, ${p[1] + dy / cam.encuadre.k}px) scale(${sx / cam.encuadre.k}, ${sy / cam.encuadre.k})`
@@ -712,11 +692,8 @@ export class Escenario {
       }
       case 'paso_secreto': {
         this.m.aplicar(ev)
-        const luz = this.dibujo('ruta-viva', [r!.path])
-        void this.animar(luz, [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], largo)
-        const salida = this.m.deJugador(ev.jugador).includes(r!.entre[1]!) && !this.m.deJugador(ev.jugador).includes(r!.entre[0]!)
-        const v = puntosDeRuta(r!.path, salida)
-        await this.navegar(v, 0, casa, largo, e, Math.sign(v.at(-1)!.at(-1)![0] - v[0]![0]![0]) || 1)
+        // Un bote cruza tranquilo, de lado a lado.
+        await this.navegar([[this.enZona(0.22, 0.62), this.enZona(0.5, 0.54), this.enZona(0.78, 0.6)]], 0, casa, largo, 1.3 / cam.encuadre.k, 1)
         return
       }
       case 'doble_marcha': {

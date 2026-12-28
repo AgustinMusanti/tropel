@@ -9,7 +9,7 @@ export function vistaPara(e: Estado, yo: number | null): Vista {
   const activo = e.orden[e.puesto]
   return {
     version: e.version, yo, opciones: e.opciones, territorios: e.territorios, orden: e.orden, puesto: e.puesto,
-    ronda: e.ronda, fase: e.fase, vuelta: e.vuelta, ultimaEleccion: e.ultimaEleccion, viento: e.viento, pronostico: e.pronostico, canjes: e.canjes,
+    ronda: e.ronda, fase: e.fase, vuelta: e.vuelta, ultimaEleccion: e.ultimaEleccion, terreno: e.terreno, pronostico: e.pronostico, canjes: e.canjes,
     resultado: e.resultado, resumen: e.resumen, cartasEnMazo: e.mazo.length,
     turno: {
       conquistas: e.turno.conquistas, tacticaJugada: e.turno.tacticaJugada, reagrupesRestantes: e.turno.reagrupesRestantes,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CONFIG, crearMazo, IDS, MAPA, mejorCanje, sortearViento, TACTICAS, valorCanje, vientoAbre, type Carta, type Simbolo, type Viento } from '../src/index.ts'
+import { CONFIG, crearMazo, IDS, MAPA, mejorCanje, TACTICAS, valorCanje, type Carta, type Simbolo } from '../src/index.ts'
 
 const c = (id: number, simbolo: Simbolo): Carta => ({ id, simbolo, tactica: 'leva', pais: 'brasil', usada: false })
 
@@ -56,23 +56,5 @@ describe('canje', () => {
     const mano = [c(1, 'faro'), c(2, 'faro'), c(3, 'faro'), c(4, 'ancla'), c(5, 'brujula')]
     expect(new Set(mejorCanje(mano, 0)!.map((x) => x.simbolo)).size).toBe(3)
     expect(mejorCanje(mano.slice(1, 4), 0)).toBeNull()
-  })
-})
-
-describe('viento', () => {
-  it('abre las rutas que dice cada uno', () => {
-    const abre = (v: Viento): string[] => [...new Set(MAPA.rutas.filter((r) => vientoAbre(v, r)).map((r) => r.eje))].sort()
-    expect(abre('calma')).toEqual(['EO', 'NS'])
-    expect(abre('popa')).toEqual(['EO', 'NS'])
-    expect(abre('sudestada')).toEqual(['NS'])
-    expect(abre('pampero')).toEqual(['EO'])
-    expect(abre('vendaval')).toEqual([])
-  })
-  it('respeta los pesos y nunca sale Vendaval dos veces seguidas', () => {
-    const az = { azar: 3 }
-    const cuenta: Record<Viento, number> = { calma: 0, sudestada: 0, pampero: 0, popa: 0, vendaval: 0 }
-    for (let i = 0; i < 12_000; i++) cuenta[sortearViento(az, null)]++
-    for (const [v, p] of Object.entries(CONFIG.vientos)) expect(cuenta[v as Viento] / 12_000).toBeCloseTo(p / 12, 1)
-    for (let i = 0; i < 2000; i++) expect(sortearViento(az, 'vendaval')).not.toBe('vendaval')
   })
 })

@@ -8,6 +8,7 @@ import { CASAS, Emblema, PAPEL, TINTA } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { comparten, elegirModo, jugar, mejorTrio, saltear, turnoDe, usarJuego, type Modo } from '../juego.ts'
 import { resumenTirada } from '../relato.ts'
+import { pesoDelTerreno } from './Terreno.tsx'
 
 const FASES: [Fase, string][] = [['refuerzos', 'Refuerzos'], ['ataque', 'Ataque'], ['reagrupar', 'Reagrupar'], ['carta', 'Carta']]
 const cuantas = (n: number): string => `${n} ${n === 1 ? 'tropa' : 'tropas'}`
@@ -127,10 +128,10 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
     )
   }
   if (v.fase === 'refuerzos') {
-    const trio = mejorTrio(v), valor = trio ? valorCanje(j.mano!.filter((c) => trio.includes(c.id)), v.canjes) : null, obligado = debeCanjear(v, j.cantidadCartas)
+    const cosecha = v.terreno === 'cosecha' && !j.deshacer.length, trio = mejorTrio(v), valor = trio ? valorCanje(j.mano!.filter((c) => trio.includes(c.id)), v.canjes) : null, obligado = debeCanjear(v, j.cantidadCartas)
     return (
       <div className="jugada">
-        <p className="indicacion">{obligado ? <><strong>Tenés {CONFIG.manoMaxima} cartas.</strong> Canjeá tres para empezar el turno.</> : j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> Tocá un país tuyo por cada una.</> : <>Listo, {j.nombre}. Ya podés atacar.</>}</p>
+        <p className="indicacion">{obligado ? <><strong>Tenés {CONFIG.manoMaxima} cartas.</strong> Canjeá tres para empezar el turno.</> : j.porUbicar ? <><strong>{cuantas(j.porUbicar)} por ubicar.</strong> {cosecha && `${CONFIG.terreno.tropasCosecha} son de la buena cosecha. `}Tocá un país tuyo por cada una.</> : <>Listo, {j.nombre}. Ya podés atacar.</>}</p>
         <div className="botones">
           {!obligado && boton('Pasar al ataque', () => void jugar({ tipo: 'terminar_refuerzos', jugador: yo }), 'principal', j.porUbicar > 0)}
           {trio && boton(`Canjear por ${valor} tropas`, () => alCanjear(trio), obligado ? 'principal' : '')}
@@ -192,8 +193,9 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
 
 function Ataque({ v, desde, hacia, queda, maximo, alFrenar }: { v: Vista; desde: string; hacia: string; queda: number; maximo: number; alFrenar: (n: number) => void }): ReactNode {
   const p = pronosticoAtaque(v, desde, hacia, queda, true), c = condicionesDe(v, desde, hacia), d = v.territorios[hacia]!
+  const clima = pesoDelTerreno(c, v.territorios[desde]!.tropas)
   const notas = [
-    c.popa && 'Viento de popa: +1 a tu dado más alto.', c.comandanteDefiende && 'Lo defiende un comandante: +1 en el primer asalto.', c.muralla && 'Tiene muralla: tira un dado más.',
+    clima, c.comandanteDefiende && 'Lo defiende un comandante: +1 en el primer asalto.', c.muralla && 'Tiene muralla: tira un dado más.',
   ].filter((x): x is string => typeof x === 'string')
   const pct = p > 0.995 && p < 1 ? 99 : p < 0.005 && p > 0 ? 1 : Math.round(p * 100)
   return (
@@ -203,7 +205,7 @@ function Ataque({ v, desde, hacia, queda, maximo, alFrenar }: { v: Vista; desde:
         <Icono de="flecha" />
         <p className="bando"><strong>{nombre(hacia)}</strong><span>{cuantas(d.tropas)}{d.dueno === NEUTRAL ? (d.tropas === 1 ? ' neutral' : ' neutrales') : ` de ${nombreDueno(v, d.dueno)}`}</span></p>
       </div>
-      <p className="chance" title={notas.join(' ') || undefined}><strong>{pct} %</strong><span>de conquistar<i className="cual"> {nombre(hacia)}</i></span></p>
+      <p className="chance" title={notas.join(' ') || undefined}><strong>{pct} %</strong><span>de conquistar<i className="cual"> {nombre(hacia)}</i>{clima && <em>{clima}</em>}</span></p>
       <Cantidad texto="Frenar si me quedan" valor={queda} min={1} max={maximo} alCambiar={alFrenar} />
       {notas.length > 0 && <p className="notas">{notas.join(' ')}</p>}
     </>

@@ -17,9 +17,9 @@ const foto = (n: string): string => new URL(`../../docs/capturas/${n}.png`, impo
 interface Caso { nombre: string; ancho: number; alto: number; lugares: ('humano' | 'tranquilo' | 'picante')[]; opciones: string[]; fotos?: string }
 const CASOS: Caso[] = [
   { nombre: 'dos personas', ancho: 1440, alto: 900, lugares: ['humano', 'humano'], opciones: [], fotos: 'compu' },
-  { nombre: 'dos personas, todo prendido', ancho: 390, alto: 844, lugares: ['humano', 'humano'], opciones: ['Viento', 'Cartas tácticas', 'Comandante', 'Defensa férrea', 'Partida corta'], fotos: 'celular' },
+  { nombre: 'dos personas, todo prendido', ancho: 390, alto: 844, lugares: ['humano', 'humano'], opciones: ['Cartas tácticas', 'Comandante', 'Defensa férrea', 'Partida corta'], fotos: 'celular' },
   { nombre: 'una persona y cinco bots', ancho: 844, alto: 390, lugares: ['humano', 'picante', 'tranquilo', 'picante', 'tranquilo', 'picante'], opciones: ['Partida corta'], fotos: 'celular-acostado' },
-  { nombre: 'dos personas y un bot, todo prendido', ancho: 375, alto: 667, lugares: ['humano', 'humano', 'picante'], opciones: ['Viento', 'Cartas tácticas', 'Comandante', 'Partida corta'] },
+  { nombre: 'dos personas y un bot, todo prendido', ancho: 375, alto: 667, lugares: ['humano', 'humano', 'picante'], opciones: ['Cartas tácticas', 'Comandante', 'Partida corta'] },
 ]
 const turnoDe = (e: Estado): number => (e.fase === 'ubicacion' ? e.orden.find((id) => !e.jugadores[id]!.listo)! : e.orden[e.puesto]!)
 const navegador = await chromium.launch({ channel: 'chrome' })

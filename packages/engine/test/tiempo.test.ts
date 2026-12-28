@@ -109,7 +109,7 @@ describe('se termina el tiempo', () => {
     expect(motivo({ ...e, fase: 'fin' }, agotar())).toBe('La partida ya terminó.')
   })
   it.each([2, 3, 4, 5, 6])('una partida en la que nadie juega nunca se traba (%i jugadores)', (n) => {
-    let { estado: e } = crearPartida({ semilla: n, opciones: { partidaCorta: true, viento: true, tacticas: true, comandante: true }, jugadores: nueva(n).jugadores })
+    let { estado: e } = crearPartida({ semilla: n, opciones: { partidaCorta: true, terreno: true, tacticas: true, comandante: true }, jugadores: nueva(n).jugadores })
     for (let i = 0; e.fase !== 'fin'; i++) { if (i > 400) throw new Error('no termina'); e = aplicar(e, agotar(turnoDe(e))).estado }
     expect(e.resultado!.motivo).toBe('puntos')
     expect(IDS.filter((id) => e.territorios[id]!.dueno === NEUTRAL)).toHaveLength(CONFIG.preparacion[n]!.neutrales)

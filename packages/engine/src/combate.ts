@@ -1,18 +1,21 @@
 import { CONFIG } from './config.ts'
 import { conexion } from './tablero.ts'
-import type { Tablero } from './tipos.ts'
+import type { Freno, Tablero } from './tipos.ts'
 
 export interface Condiciones {
   ferrea: boolean
   muralla: boolean
-  popa: boolean
+  /** País frío con nieve: suma al dado más alto del defensor. */
+  nieve: boolean
+  /** Qué del terreno limita los dados del atacante. */
+  freno: Freno | null
   moralAlta: boolean
   /** El comandante defensor suma en el primer asalto. */
   comandanteDefiende: boolean
 }
 const desc = (a: number, b: number): number => b - a
 
-export const dadosDelAtaque = (tropas: number): number => Math.min(CONFIG.dadosAtaque, tropas - 1)
+export const dadosDelAtaque = (tropas: number, c: Condiciones): number => Math.min(c.freno ? CONFIG.terreno.dadosFrenado : CONFIG.dadosAtaque, tropas - 1)
 export const dadosDeLaDefensa = (tropas: number, c: Condiciones): number =>
   Math.min(tropas, c.ferrea ? CONFIG.dadosDefensaFerrea : CONFIG.dadosDefensa) + (c.muralla ? CONFIG.dadosMuralla : 0)
 
@@ -20,7 +23,7 @@ export interface Comparacion { dadosAtaque: number[]; dadosDefensa: number[]; ba
 /** Ordena, suma bonos y compara de a pares. El empate es del defensor, salvo Moral alta. */
 export function comparar(ataque: readonly number[], defensa: readonly number[], c: Condiciones): Comparacion {
   const a = [...ataque].sort(desc), d = [...defensa].sort(desc)
-  if (c.popa) a[0]! += CONFIG.bonoPopa
+  if (c.nieve) d[0]! += CONFIG.terreno.bonoNieve
   if (c.comandanteDefiende) d[0]! += CONFIG.bonoComandante
   let bajasAtaque = 0, bajasDefensa = 0
   for (let i = 0; i < Math.min(a.length, d.length); i++)
@@ -42,15 +45,24 @@ export function convieneRelanzar(ataque: readonly number[], defensa: readonly nu
   return suma > 6 * neto(comparar(ataque, defensa, c))
 }
 
+const { frios, desiertos } = CONFIG.terreno
+export function frenoDe(t: Tablero, desde: string, hacia: string): Freno | null {
+  if (t.terreno === 'arena') return desiertos.includes(hacia) ? 'arena' : null
+  if (t.terreno !== 'barro' && t.terreno !== 'mar_bravo') return null
+  const via = conexion(desde, hacia)?.via
+  if (t.terreno === 'barro') return via === 'tierra' ? 'barro' : null
+  return via === 'mar' && !t.turno.pasoSecreto ? 'mar_bravo' : null
+}
+
 /** Condiciones del próximo asalto entre dos territorios, según lo que hay en la mesa. */
 export function condicionesDe(t: Tablero, desde: string, hacia: string): Condiciones {
   const d = t.territorios[hacia]!
-  const c = conexion(t, t.territorios[desde]!.dueno, desde, hacia)
   const enCurso = t.turno.combate?.desde === desde && t.turno.combate.hacia === hacia
   return {
     ferrea: t.opciones.defensaFerrea,
     muralla: d.muralla,
-    popa: t.viento === 'popa' && c?.via === 'mar',
+    nieve: t.terreno === 'nieve' && frios.includes(hacia),
+    freno: frenoDe(t, desde, hacia),
     moralAlta: t.turno.moralAlta === 'lista' || (t.turno.moralAlta === 'en_uso' && enCurso),
     comandanteDefiende: d.dueno >= 0 && !enCurso && t.jugadores[d.dueno]!.comandante.territorio === hacia,
   }
@@ -60,7 +72,7 @@ export function condicionesDe(t: Tablero, desde: string, hacia: string): Condici
 
 interface Salida { bajasAtaque: number; bajasDefensa: number; relanzo: boolean; p: number }
 const claveCond = (c: Condiciones): number =>
-  +c.ferrea | (+c.muralla << 1) | (+c.popa << 2) | (+c.moralAlta << 3) | (+c.comandanteDefiende << 4)
+  +c.ferrea | (+c.muralla << 1) | (+c.nieve << 2) | (+c.moralAlta << 3) | (+c.comandanteDefiende << 4) | (+(c.freno !== null) << 5)
 
 /** Tiradas de n dados ordenadas, con cuántas combinaciones llevan a cada una. */
 const tiradas = [0, 1, 2, 3, 4].map((n) => {
@@ -75,7 +87,7 @@ const tiradas = [0, 1, 2, 3, 4].map((n) => {
 })
 const cacheSalidas = new Map<number, Salida[]>()
 function salidas(nA: number, nD: number, c: Condiciones, relance: boolean): Salida[] {
-  const k = claveCond(c) | (nA << 5) | (nD << 7) | (+relance << 10)
+  const k = claveCond(c) | (nA << 6) | (nD << 8) | (+relance << 11)
   const previa = cacheSalidas.get(k)
   if (previa) return previa
   const m = new Map<string, Salida>()
@@ -118,7 +130,7 @@ export function probabilidadConquista(
     if (v !== undefined) return v
     const c = primero ? cond : resto
     let p = 0
-    for (const s of salidas(dadosDelAtaque(a), dadosDeLaDefensa(d, c), c, rel))
+    for (const s of salidas(dadosDelAtaque(a, c), dadosDeLaDefensa(d, c), c, rel))
       p += s.p * f(a - s.bajasAtaque, d - s.bajasDefensa, false, rel && !s.relanzo)
     m.set(q, p)
     return p

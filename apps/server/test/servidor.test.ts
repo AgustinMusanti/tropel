@@ -148,7 +148,7 @@ describe('salas', () => {
 
 describe('partida', () => {
   it('nada secreto sale hacia quien no corresponde, en partidas enteras con todo prendido', async () => {
-    for (const opciones of [{ viento: true, tacticas: true, comandante: true, partidaCorta: true }, {}] as Record<string, boolean>[]) {
+    for (const opciones of [{ terreno: true, tacticas: true, comandante: true, partidaCorta: true }, {}] as Record<string, boolean>[]) {
       const todos = await armar(['Agus', 'Valen', 'Lola'], 1, opciones), v = vigilar(todos)
       await avanzar(todos, () => false)
       expect(todos[0]!.vista!.fase).toBe('fin')
@@ -253,8 +253,8 @@ describe('reloj', () => {
     const b = await new Aparato().abrir({ t: 'crear', nombre: 'Lola', casa: 'nudo' })
     await hasta(() => b.sala)
     expect(b.sala!.opciones.tiempo).toBe(150)
-    b.mandar({ t: 'opciones', opciones: { tiempo: 1, viento: true } })
-    await hasta(() => b.sala!.opciones.viento)
+    b.mandar({ t: 'opciones', opciones: { tiempo: 1, terreno: true } })
+    await hasta(() => b.sala!.opciones.terreno)
     expect(b.sala!.opciones.tiempo).toBe(150)
   })
   it('se pausa si se corta quien juega, y sigue con lo que quedaba', async () => {
@@ -279,7 +279,7 @@ describe('reloj', () => {
   it('si nadie toca nada, el servidor cierra cada turno, avisa y no cuenta ningún secreto', async () => {
     await servidor.cerrar()
     await prender(0, 5000, 0.2)
-    const todos = await armar(['Agus', 'Valen', 'Lola'], 0, { partidaCorta: true, tacticas: true, comandante: true, viento: true }), v = vigilar(todos)
+    const todos = await armar(['Agus', 'Valen', 'Lola'], 0, { partidaCorta: true, tacticas: true, comandante: true, terreno: true }), v = vigilar(todos)
     await hasta(() => todos.every((a) => a.vista!.fase === 'fin'), 'el final')
     expect(v.revisados()).toBeGreaterThan(60)
     for (const a of todos) expect(a.crudos.some((x) => x.includes('"tipo":"tiempo_agotado"'))).toBe(true)

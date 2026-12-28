@@ -5,7 +5,7 @@ import { mostrar } from './mostrar.ts'
 describe('lo que se muestra', () => {
   it.each([[1, false], [2, true], [3, false], [4, true]])('siguiendo solo los eventos se llega al mismo mapa que el motor (semilla %i)', (semilla, todo) => {
     let { estado } = crearPartida({
-      semilla, opciones: { viento: todo, tacticas: todo, comandante: todo },
+      semilla, opciones: { terreno: todo, tacticas: todo, comandante: todo },
       jugadores: (['brasa', 'petrel', 'junco'] as Casa[]).map((casa) => ({ nombre: casa, casa, control: 'bot' as Control })),
     })
     let k = semilla

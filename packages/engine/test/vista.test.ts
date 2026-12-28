@@ -30,7 +30,7 @@ function revisar(e: Estado): void {
 
 describe('secretos', () => {
   it('ninguna vista muestra manos, objetivos, mazo ni semilla ajenos durante partidas enteras', () => {
-    for (const n of [2, 4]) jugar(77 + n, Array<'picante'>(n).fill('picante'), { viento: true, tacticas: true, comandante: true }, (e) => { if (e.fase !== 'fin') revisar(e) })
+    for (const n of [2, 4]) jugar(77 + n, Array<'picante'>(n).fill('picante'), { terreno: true, tacticas: true, comandante: true }, (e) => { if (e.fase !== 'fin') revisar(e) })
   })
   it('al terminar se revela todo', () => {
     const { estado } = jugar(5, ['picante', 'picante'])

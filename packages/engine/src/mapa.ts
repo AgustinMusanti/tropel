@@ -1,5 +1,4 @@
 import { DATOS_MAPA } from './mapa.datos.ts'
-import type { Eje } from './tipos.ts'
 
 export interface TerritorioMapa {
   id: string; nombre: string; region: string; path: string
@@ -10,7 +9,7 @@ export interface TerritorioMapa {
 }
 export interface RegionMapa { id: string; nombre: string; bono: number; rotulo: [number, number]; contorno: string; territorios: string[] }
 export interface RutaMapa {
-  id: string; entre: [string, string]; eje: Eje; path: string; medio: [number, number]; largo: number
+  id: string; entre: [string, string]; path: string; medio: [number, number]; largo: number
   /** Sale por el borde izquierdo del mapa y entra por el derecho, a esta altura: `path` tiene dos tramos. */
   borde?: number
 }

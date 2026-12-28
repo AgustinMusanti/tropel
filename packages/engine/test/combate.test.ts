@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   comparar, condicionesDe, convieneRelanzar, dadosDelAtaque, dadosDeLaDefensa, probabilidadConquista, pronosticoAtaque,
-  relanzarMenor, type Condiciones,
+  relanzarMenor, type Condiciones, type Terreno,
 } from '../src/index.ts'
 import { siguiente } from '../src/azar.ts'
 import { conComandante, escena } from './ayuda.ts'
 
-const NADA: Condiciones = { ferrea: false, muralla: false, popa: false, moralAlta: false, comandanteDefiende: false }
+const NADA: Condiciones = { ferrea: false, muralla: false, nieve: false, freno: null, moralAlta: false, comandanteDefiende: false }
 
 describe('dados', () => {
-  it('el ataque tira tropas menos 1, hasta 3', () => expect([2, 3, 4, 9].map(dadosDelAtaque)).toEqual([1, 2, 3, 3]))
+  it('el ataque tira tropas menos 1, hasta 3', () => expect([2, 3, 4, 9].map((t) => dadosDelAtaque(t, NADA))).toEqual([1, 2, 3, 3]))
   it('la defensa tira hasta 2, 3 con Defensa férrea y 1 más con Muralla', () => {
     expect([1, 2, 5].map((t) => dadosDeLaDefensa(t, NADA))).toEqual([1, 2, 2])
     expect([1, 2, 5].map((t) => dadosDeLaDefensa(t, { ...NADA, ferrea: true }))).toEqual([1, 2, 3])
@@ -21,8 +21,10 @@ describe('dados', () => {
   it('Moral alta da los empates al atacante', () => {
     expect(comparar([4], [4], { ...NADA, moralAlta: true })).toMatchObject({ bajasAtaque: 0, bajasDefensa: 1 })
   })
-  it('Viento de popa y comandante suman 1 al dado más alto', () => {
-    expect(comparar([4, 1], [4, 3], { ...NADA, popa: true }).dadosAtaque).toEqual([5, 1])
+  it('frenado, el ataque tira 2 como máximo', () => expect([2, 3, 4, 9].map((t) => dadosDelAtaque(t, { ...NADA, freno: 'barro' }))).toEqual([1, 2, 2, 2]))
+  it('nieve y comandante suman 1 al dado más alto del defensor, y se juntan', () => {
+    expect(comparar([5, 1], [4, 3], { ...NADA, nieve: true })).toMatchObject({ dadosAtaque: [5, 1], dadosDefensa: [5, 3], bajasAtaque: 2 })
+    expect(comparar([6], [5], { ...NADA, nieve: true, comandanteDefiende: true }).dadosDefensa).toEqual([7])
     expect(comparar([6], [6, 2], { ...NADA, comandanteDefiende: true }).dadosDefensa).toEqual([7, 2])
   })
   it('el relance cambia solo el dado más bajo', () => {
@@ -47,7 +49,8 @@ describe('probabilidad exacta', () => {
   })
   it('cada ventaja mueve la cuenta para su lado', () => {
     const p = probabilidadConquista(6, 4, NADA)
-    expect(probabilidadConquista(6, 4, { ...NADA, popa: true })).toBeGreaterThan(p)
+    expect(probabilidadConquista(6, 4, { ...NADA, nieve: true })).toBeLessThan(p)
+    expect(probabilidadConquista(6, 4, { ...NADA, freno: 'arena' })).toBeLessThan(p)
     expect(probabilidadConquista(6, 4, { ...NADA, moralAlta: true })).toBeGreaterThan(p)
     expect(probabilidadConquista(6, 4, NADA, 1, true)).toBeGreaterThan(p)
     expect(probabilidadConquista(6, 4, { ...NADA, ferrea: true })).toBeLessThan(p)
@@ -57,7 +60,8 @@ describe('probabilidad exacta', () => {
   })
   it.each([
     ['sin nada', NADA, false],
-    ['con popa, muralla y relance', { ...NADA, popa: true, muralla: true }, true],
+    ['con nieve, muralla y relance', { ...NADA, nieve: true, muralla: true }, true],
+    ['frenado y con nieve', { ...NADA, freno: 'mar_bravo', nieve: true }, false],
     ['con comandante, férrea y moral', { ...NADA, comandanteDefiende: true, ferrea: true, moralAlta: true }, false],
   ] as const)('coincide con tirar los dados 40.000 veces (%s)', (_, cond, relance) => {
     const az = { azar: 99 }
@@ -67,7 +71,7 @@ describe('probabilidad exacta', () => {
     for (let i = 0; i < N; i++) {
       let a = 7, d = 5, c: Condiciones = cond, rel: boolean = relance
       while (a > 1 && d > 0) {
-        let at = Array.from({ length: dadosDelAtaque(a) }, d6)
+        let at = Array.from({ length: dadosDelAtaque(a, c) }, d6)
         const df = Array.from({ length: dadosDeLaDefensa(d, c) }, d6)
         if (rel && convieneRelanzar(at, df, c)) { at = relanzarMenor(at, d6()); rel = false }
         const r = comparar(at, df, c)
@@ -83,11 +87,31 @@ describe('probabilidad exacta', () => {
 })
 
 describe('condiciones en la mesa', () => {
-  it('Viento de popa solo cuenta por mar', () => {
-    const e = escena({ brasil: [0, 5], nigeria: [1, 3], argentina: [1, 2] })
-    e.viento = 'popa'
-    expect(condicionesDe(e, 'brasil', 'nigeria').popa).toBe(true)
-    expect(condicionesDe(e, 'brasil', 'argentina').popa).toBe(false)
+  const con = (terreno: Terreno, desde: string, hacia: string): Partial<Condiciones> => {
+    const e = escena({ [desde]: [0, 5], [hacia]: [1, 3] })
+    e.terreno = terreno
+    const { nieve, freno } = condicionesDe(e, desde, hacia)
+    return { nieve, freno }
+  }
+  it('cada terreno afecta solo lo suyo', () => {
+    const nada = { nieve: false, freno: null }
+    for (const t of ['despejado', 'cosecha'] as const) expect(con(t, 'brasil', 'nigeria'), t).toEqual(nada)
+    for (const frio of ['canada', 'groenlandia', 'suecia', 'polonia', 'rusia', 'kamchatka']) expect(con('nieve', 'brasil', frio), frio).toEqual({ nieve: true, freno: null })
+    // Defiende el frío, no se ataca mejor desde él.
+    expect(con('nieve', 'canada', 'estados_unidos')).toEqual(nada)
+    for (const seco of ['argelia', 'egipto', 'arabia_saudita', 'iran', 'australia']) expect(con('arena', 'brasil', seco), seco).toEqual({ nieve: false, freno: 'arena' })
+    expect(con('arena', 'egipto', 'grecia')).toEqual(nada)
+    expect(con('barro', 'brasil', 'argentina').freno).toBe('barro')
+    expect(con('barro', 'brasil', 'nigeria').freno).toBeNull()
+    expect(con('mar_bravo', 'brasil', 'nigeria').freno).toBe('mar_bravo')
+    expect(con('mar_bravo', 'brasil', 'argentina').freno).toBeNull()
+  })
+  it('la probabilidad que se muestra ya lo incluye', () => {
+    const e = escena({ brasil: [0, 7], nigeria: [1, 4] }), antes = pronosticoAtaque(e, 'brasil', 'nigeria')
+    e.terreno = 'mar_bravo'
+    expect(pronosticoAtaque(e, 'brasil', 'nigeria')).toBeLessThan(antes)
+    e.turno.pasoSecreto = true
+    expect(pronosticoAtaque(e, 'brasil', 'nigeria')).toBe(antes)
   })
   it('el comandante defensor cuenta solo en el primer asalto del combate', () => {
     const e = conComandante(escena({ brasil: [0, 5], argentina: [1, 3] }), 1, 'argentina')

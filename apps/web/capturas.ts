@@ -15,16 +15,16 @@ const SALIDA = new URL('../../docs/capturas/', import.meta.url)
 const CASOS: [string, number, number, string][] = [
   ['compu', 1440, 900, ''],
   ['compu-6', 1440, 900, '?jugadores=6'],
-  ['compu-6-completo', 1440, 900, '?completo&jugadores=6&viento=popa'],
+  ['compu-6-completo', 1440, 900, '?completo&jugadores=6&terreno=mar_bravo'],
   ['compu-ancha', 1920, 945, ''],
   ['notebook', 1366, 650, '?completo&jugadores=4'],
   ['compu-apaisada', 900, 1440, ''],
-  ['tablet', 768, 1024, '?completo&viento=pampero'],
-  ['tablet-acostada', 1024, 768, '?completo&jugadores=3'],
+  ['tablet', 768, 1024, '?completo&terreno=nieve'],
+  ['tablet-acostada', 1024, 768, '?completo&jugadores=3&terreno=barro'],
   ['celular', 390, 844, ''],
   ['celular-acostado', 844, 390, ''],
   ['celular-completo', 390, 844, '?completo'],
-  ['celular-acostado-completo', 844, 390, '?completo'],
+  ['celular-acostado-completo', 844, 390, '?completo&terreno=arena'],
   ['celular-chico-acostado-completo', 667, 375, '?completo&jugadores=4'],
   ['celular-chico', 375, 667, '?jugadores=6'],
   ['celular-chico-acostado', 667, 375, '?jugadores=6'],
@@ -131,7 +131,7 @@ const combates = async (width: number, height: number, foto: string | null, quie
     })
     // Lo demás no se alarga: se descuentan los dados.
     const resto = t - ps.reduce((s, p, i) => s + p.ms + (quieto ? 0 : i === ps.length - 1 ? DADOS.ruedan : DADOS.ruedanMedio + DADOS.choqueMedio), 0) / 1000
-    const tope = mas && !quieto ? (/Pampero|Sudestada|popa|Vendaval|Calma/.test(c) ? 1.95 : c === 'Victoria' ? 3.3 : c === 'Cae un comandante' ? 4.5 : 1.15) : quieto ? 1.2 : 4.4
+    const tope = mas && !quieto ? (/^Llega: /.test(c) ? 1.95 : c === 'Victoria' ? 3.3 : c === 'Cae un comandante' || c.startsWith('Ataque con') ? 4.5 : 1.15) : quieto ? 1.2 : 4.4
     if (resto > tope) fallas.push(`${c}: sin contar los dados tardó ${resto.toFixed(1)} s`)
   }
   if (!mas) {
@@ -145,7 +145,7 @@ const combates = async (width: number, height: number, foto: string | null, quie
     })
   }
   // "Saltear" sí termina todo: en la demo es tocar un botón durante la animación.
-  const otra = mas ? (quieto ? 'Vendaval' : 'Victoria') : 'A fondo'
+  const otra = mas ? (quieto ? 'Llega: arena' : 'Victoria') : 'A fondo'
   const salteado = await correr(otra, async () => { await pagina.waitForTimeout(500); await tocar(otra) })
   if (salteado > 1) fallas.push(`al saltear tardó ${salteado} s`)
   mal += fallas.length

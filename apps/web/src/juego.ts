@@ -18,8 +18,8 @@ import { borrarPartida, guardarMesa, guardarPartida, partidaGuardada, type Mesa 
 
 /** Cuando hay que tocar un país para algo que no es atacar ni mover. */
 export type Modo = { tipo: 'tactica'; carta: number; tactica: Tactica } | { tipo: 'comandante' }
-export type Clima = Pick<Estado, 'viento' | 'pronostico' | 'ronda'>
-const climaDe = ({ viento, pronostico, ronda }: Clima): Clima => ({ viento, pronostico, ronda })
+export type Clima = Pick<Estado, 'terreno' | 'pronostico' | 'ronda'>
+const climaDe = ({ terreno, pronostico, ronda }: Clima): Clima => ({ terreno, pronostico, ronda })
 export interface Reloj { clave: string; jugador: number; resta: number; desde: number | null }
 interface Juego {
   pantalla: 'inicio' | 'partida'
@@ -29,7 +29,7 @@ interface Juego {
   enviando: boolean
   estado: Estado | Vista
   mesa: Mesa
-  /** El viento que se está mostrando: cambia cuando pasa la ráfaga. */
+  /** La condición del terreno que se está mostrando: cambia a mitad de su anuncio. */
   clima: Clima
   eventos: Evento[]
   /** Por jugador: en qué evento terminó su último turno. Desde ahí cuenta su "mientras tanto". */
@@ -79,7 +79,7 @@ export const apurar = (): void => { if (performance.now() - salteoEn > 350) { sa
 export const mostrarTirada = (tirada: Tirada): void => poner({ tirada })
 /** Una carta levantada se da vuelta en pantalla solo si quien juega es la única persona del dispositivo. */
 export const seVeLaCarta = (jugador: number): boolean => { const { estado, enLinea, presente } = leer(); return enLinea ? jugador === presente : esHumano(estado, jugador) && !comparten(estado) }
-export const aplicarAMesa = (ev: Evento): void => poner((j) => ({ mesa: mostrar(j.mesa, ev), ...(ev.tipo === 'viento_cambio' && { clima: climaDe(ev) }) }))
+export const aplicarAMesa = (ev: Evento): void => poner((j) => ({ mesa: mostrar(j.mesa, ev), ...(ev.tipo === 'terreno_cambio' && { clima: climaDe(ev) }) }))
 export const bajaEnMesa = (id: string): void => poner((j) => ({ mesa: { ...j.mesa, [id]: { ...j.mesa[id]!, tropas: j.mesa[id]!.tropas - 1 } } }))
 
 // ---------- Quién juega y quién mira ----------

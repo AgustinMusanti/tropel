@@ -7,21 +7,21 @@ export const CASAS: Casa[] = ['petrel', 'anzuelo', 'nacar', 'brasa', 'junco', 'n
 export const nueva = (n = 2, semilla = 1, opciones: Partial<Opciones> = {}): Estado =>
   crearPartida({
     // Los tests cubren las reglas completas; el modo tranquilo y el reparto por elección tienen los suyos.
-    semilla, opciones: { repartoAlAzar: true, viento: true, tacticas: true, comandante: true, ...opciones },
+    semilla, opciones: { repartoAlAzar: true, terreno: true, tacticas: true, comandante: true, ...opciones },
     jugadores: CASAS.slice(0, n).map((casa, i) => ({ nombre: ['Agus', 'Nico', 'Lola', 'Fede', 'Juana', 'Tito'][i]!, casa, control: 'humano' as const })),
   }).estado
 
 export interface Puesta { [id: string]: [dueno: number, tropas: number] }
 /**
  * Partida ya empezada, en fase de ataque del jugador 0, con el tablero que se pida.
- * Lo que no se nombra es neutral con 1 tropa. Los comandantes quedan afuera y el viento en calma.
+ * Lo que no se nombra es neutral con 1 tropa. Los comandantes quedan afuera y el terreno despejado.
  */
 export function escena(puesta: Puesta, n = 2, opciones: Partial<Opciones> = {}): Estado {
   const e = nueva(n, 5, opciones)
   e.orden = e.jugadores.map((j) => j.id)
   e.fase = 'ataque'
-  e.viento = 'calma'
-  e.pronostico = 'calma'
+  e.terreno = 'despejado'
+  e.pronostico = 'despejado'
   for (const id of IDS) e.territorios[id] = { dueno: NEUTRAL, tropas: 1, niebla: false, muralla: false }
   for (const [id, [dueno, tropas]] of Object.entries(puesta)) Object.assign(e.territorios[id]!, { dueno, tropas })
   for (const j of e.jugadores) {

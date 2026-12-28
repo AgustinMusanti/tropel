@@ -67,9 +67,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .capa.moviendo { will-change: transform; }
 .lamina, .realces, .rutas { position: absolute; inset: 0; }
 .realces, .rutas { pointer-events: none; }
-/* Fuera del lienzo: cuando cambia el viento no hay que volver a dibujar el mapa. */
 .rutas path { fill: none; stroke: var(--tinta); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0.1 7.5; stroke-opacity: 0.75; }
-.rutas .cerrada { stroke-opacity: 0.18; }
 .lamina canvas { position: absolute; }
 .mar { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
 .mar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -280,22 +278,34 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @keyframes mazo-brilla { from { opacity: 0.15; } }
 .aclaracion { color: var(--tinta-2); font-size: 15px; line-height: 1.25; }
 
-/* ---------- Viento (solo si se prende) ---------- */
-.panel-viento { flex: none; display: flex; align-items: center; gap: 9px; white-space: nowrap; }
-.panel-viento + .ajustes { margin-left: 0; }
-.rosa { width: 46px; height: 46px; flex: none; }
-.rosa.chica { width: 28px; height: 28px; flex: none; }
-.panel-viento h2 { font: 700 18px/1.05 var(--atlas); }
-.viento-hoy p { font-size: 14px; line-height: 1.15; color: var(--tinta-2); }
-.viento-luego { display: flex; align-items: center; gap: 6px; padding-left: 10px; border-left: 1px solid var(--papel-3); font-size: 14px; line-height: 1.15; }
-.viento-luego span { display: block; color: var(--tinta-2); }
-.aro { fill: none; stroke: var(--tinta-2); stroke-width: 1.500; }
-.graduado { display: none; }
-.menores { fill: var(--papel-2); stroke: var(--tinta-2); stroke-width: 0.8; }
-.punta path { stroke: var(--tinta-2); stroke-width: 2; stroke-linejoin: round; fill: var(--papel); }
-.punta.abierta .cara { fill: var(--tinta); }
-.punta.abierta .contracara { fill: var(--lacre); }
-.remolino { fill: none; stroke: var(--tinta); stroke-width: 6; stroke-linecap: round; }
+/* ---------- Condiciones del terreno ---------- */
+.terreno { position: relative; flex: none; margin-left: auto; }
+.terreno + .ajustes { margin-left: 0; }
+.placa-terreno { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 13px 0 11px; border: 0; background: none; color: var(--tinta); text-align: left; white-space: nowrap; }
+.placa-terreno .hoy { width: 27px; height: 27px; flex: none; }
+.cual-terreno b { display: block; font-size: 17px; font-weight: 800; line-height: 1.05; }
+.cual-terreno small { display: block; font-size: 14px; line-height: 1.1; color: var(--tinta-2); }
+.luego { display: none; align-items: center; gap: 1px; color: var(--tinta-2); }
+.luego .icono { width: 19px; height: 19px; }
+.luego .icono:first-child { width: 13px; height: 13px; }
+/* La explicación es un papel que cuelga de la placa, sobre el mapa. */
+.explica { --tinta: #3d2a1b; --tinta-2: #6b513a; position: absolute; z-index: 9; right: 0; top: calc(100% + 9px); width: max-content; max-width: min(400px, calc(100cqw - 24px)); padding: 9px 14px 10px; color: var(--tinta); text-shadow: none; font-size: 17px; line-height: 1.22; }
+.explica .viene { margin-top: 5px; font-size: 15px; color: var(--tinta-2); }
+.chance em { display: block; font-style: normal; font-weight: 700; font-size: 15px; line-height: 1.15; color: var(--lacre); }
+
+/* Sobre el mapa, por debajo de rutas, nombres y fichas. */
+.clima { position: absolute; inset: 0; pointer-events: none; animation: clima-llega 700ms ease-out both; }
+.clima canvas { position: absolute; left: 0; top: 0; }
+.clima i { position: absolute; }
+@keyframes clima-llega { from { opacity: 0; } }
+.nieve i { width: 7px; height: 7px; margin: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgb(96 122 140 / 0.5); animation: copo var(--ritmo) linear var(--tarde) infinite; }
+@keyframes copo { from { transform: translate(-3px, -20px); opacity: 0; } 25% { opacity: 1; } 50% { transform: translate(5px, 0); } 75% { opacity: 1; } to { transform: translate(-2px, 20px); opacity: 0; } }
+.arena i { margin: -10px 0 0 -35px; }
+.arena svg { display: block; fill: none; stroke: #7d5526; stroke-width: 2.4; stroke-linecap: round; opacity: 0.6; }
+.arena i { animation: racha-arena var(--ritmo) ease-in-out var(--tarde) infinite; }
+@keyframes racha-arena { from { transform: translateX(-16px); opacity: 0; } 35%, 60% { opacity: 1; } to { transform: translateX(18px); opacity: 0; } }
+.mar_bravo canvas { will-change: transform; animation: marejada 2.6s ease-in-out infinite alternate; }
+@keyframes marejada { from { transform: translate(-3px, -2px); } to { transform: translate(3px, 3px); } }
 
 /* ---------- Opciones ---------- */
 .ventana { margin: auto; padding: 0; width: min(460px, calc(100cqw - 24px)); max-height: calc(100cqh - 24px); color: var(--tinta); overflow: auto; }
@@ -510,22 +520,21 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .fases li:not(.actual) { display: none; }
   .panel-accion { gap: 14px; }
   .jugada { gap: 14px; }
-  [data-viento='true'][data-jugadores='4'] .dato, [data-viento='true'][data-jugadores='4'] .meta { display: none; }
-  .viento-luego p, [data-jugadores='5'] .viento-hoy p, [data-jugadores='6'] .viento-hoy p { display: none; }
+  [data-terreno='true'][data-jugadores='4'] .dato, [data-terreno='true'][data-jugadores='4'] .meta { display: none; }
 }
-/* Con viento, la franja se queda sin lugar bastante antes. */
+/* Con la placa del terreno, la franja se queda sin lugar bastante antes. */
 @container marco (max-width: 1520px) {
-  [data-viento='true'][data-jugadores='4'] .dato, .duelo { display: none; }
+  [data-terreno='true'][data-jugadores='4'] .dato, .duelo { display: none; }
   .cual { display: inline; }
 }
 @container marco (min-width: 861px) and (max-width: 1180px) {
-  [data-viento='true'][data-jugadores='5'] .quien, [data-viento='true'][data-jugadores='6'] .quien, [data-viento='true'][data-jugadores='3'] .dato { display: none; }
+  [data-terreno='true'][data-jugadores='5'] .quien, [data-terreno='true'][data-jugadores='6'] .quien, [data-terreno='true'][data-jugadores='3'] .dato { display: none; }
 }
 @container marco (min-width: 861px) and (max-width: 1020px) {
-  [data-viento='true'][data-jugadores='4'] .quien, [data-jugadores='6'] .quien { display: none; }
+  [data-terreno='true'][data-jugadores='4'] .quien, [data-jugadores='6'] .quien { display: none; }
 }
 @container marco (min-width: 861px) and (max-width: 950px) {
-  [data-viento='true'][data-jugadores='6'] .meta { display: none; }
+  [data-terreno='true'][data-jugadores='6'] .meta { display: none; }
   .panel-accion, .jugada { gap: 8px; }
   .panel-accion .boton, .usar { padding-inline: 12px; }
 }
@@ -536,7 +545,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .jugadores .reloj.apura { left: 56px; padding: 0 4px; }
 }
 @container marco (max-width: 1020px) {
-  .franja .dato, [data-viento='true'][data-jugadores='5'] .quien, [data-viento='true'][data-jugadores='6'] .quien { display: none; }
+  .franja .dato, [data-terreno='true'][data-jugadores='5'] .quien, [data-terreno='true'][data-jugadores='6'] .quien { display: none; }
   .jugadores li { padding-right: 9px; }
   .espiar small, .fases { display: none; }
   .espiar span { font-size: 15px; max-width: 5em; white-space: normal; }
@@ -593,13 +602,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .mano { display: grid; grid-template-columns: repeat(3, 1fr); }
   .mano.con-tacticas { grid-template-columns: repeat(3, 1fr); }
   .naipe, .naipe.simple { width: 100%; min-width: 0; padding: 6px; }
-  /* El viento baja a un tercer renglón de la franja. */
-  .mesa[data-viento='true'] { --franja: 124px; }
-  [data-viento='true'] .registro { padding-bottom: 2px; }
-  .panel-viento { order: 4; flex: 1 0 100%; justify-content: center; padding: 0 4px 5px; gap: 8px; }
-  .rosa { width: 38px; height: 38px; }
-  .viento-luego p { display: block; }
-  .panel-viento .viento-hoy p { display: block; }
+  /* La placa del terreno comparte el renglón del registro. */
+  .mesa[data-terreno='true'] { --franja: 106px; }
+  .terreno { order: 4; margin: 0 0 4px; }
   .barra-demo { max-width: 100cqw; width: 100cqw; bottom: 0; border-radius: 12px 12px 0 0; padding: 8px 8px 10px; gap: 6px; }
   .barra-demo .botones { gap: 5px; }
   .barra-demo .boton { min-height: 44px; font-size: 15px; padding-inline: 9px; border-width: 1.500px; }
@@ -645,16 +650,17 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .sello { width: 26px; height: 26px; }
   .quien { font-size: 16px; max-width: 74px; }
   .franja .dato, .meta { display: none; }
-  .panel-viento { gap: 6px; margin-left: auto; }
-  .rosa { width: 34px; height: 34px; }
-  .rosa.chica { width: 26px; height: 26px; }
-  .panel-viento h2 { font-size: 16px; }
-  .viento-hoy p { display: none; }
-  .viento-luego { gap: 4px; padding-left: 7px; }
+  .placa-terreno { gap: 6px; padding: 0 9px 0 8px; }
+  .placa-terreno .hoy { width: 24px; height: 24px; }
+  .cual-terreno b { font-size: 15px; }
+  .cual-terreno small { font-size: 13px; }
+  .explica { top: calc(100% + 4px); font-size: 16px; padding: 6px 11px 7px; }
+  .explica .viene { font-size: 14px; margin-top: 3px; }
+  .chance em { font-size: 14px; }
   [data-jugadores='5'] .quien, [data-jugadores='6'] .quien { display: none; }
   .registro { font-size: 16px; }
   /* Donde no entra en la franja, el registro va en una tira al pie del mapa. */
-  :is([data-jugadores='4'], [data-jugadores='5'], [data-jugadores='6'], [data-viento='true']) .registro { position: absolute; left: var(--libre-izquierda); right: var(--libre-derecha); top: calc(100cqh - var(--libre-abajo) - 30px); width: fit-content; max-width: calc(100cqw - var(--libre-izquierda) - var(--libre-derecha) - 8px); margin-inline: auto; padding: 0 9px 1px; border-radius: 4px; font-size: 15px; color: #6b513a; background: rgb(243 232 205 / 0.88); pointer-events: none; }
+  :is([data-jugadores='4'], [data-jugadores='5'], [data-jugadores='6'], [data-terreno='true']) .registro { position: absolute; left: var(--libre-izquierda); right: var(--libre-derecha); top: calc(100cqh - var(--libre-abajo) - 30px); width: fit-content; max-width: calc(100cqw - var(--libre-izquierda) - var(--libre-derecha) - 8px); margin-inline: auto; padding: 0 9px 1px; border-radius: 4px; font-size: 15px; color: #6b513a; background: rgb(243 232 205 / 0.88); pointer-events: none; }
 
   .lupa { left: auto; right: calc(var(--borde) + var(--seg-derecha)); top: calc(var(--libre-arriba) + 6px); }
   .lupa button:nth-child(-n + 2) { display: none; }
@@ -714,8 +720,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .a-la-vista .condicion .que { display: flex; flex-wrap: wrap; gap: 0 8px; }
   .a-la-vista .aclaracion { display: none; }
   .mano { flex-wrap: wrap; margin: 7px 0 4px; gap: 6px; }
-  .naipe { width: min(122px, calc((100cqw - var(--seg-izquierda) - var(--seg-derecha) - 62px) / 5)); font-size: 13px; line-height: 1.05; padding: 5px; }
-  .naipe.simple { min-height: 0; width: 96px; }
+  /* Con pocas cartas, más anchas: el texto baja menos y entran junto al objetivo. */
+  .naipe { flex: 1 1 min(122px, calc((100cqw - var(--seg-izquierda) - var(--seg-derecha) - 62px) / 5)); max-width: 178px; font-size: 13px; line-height: 1.05; padding: 5px; }
+  .naipe.simple { flex: none; min-height: 0; width: 96px; }
   .silueta { height: 32px; margin: 2px 0; }
 
   .ventana, .velo { touch-action: pan-x pan-y; }
@@ -741,12 +748,16 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   .silueta { height: 24px; }
   .jugada { gap: 5px; }
 }
+/* Con cinco o seis, los nombres necesitan el lugar: la placa muestra los dos dibujos, y al tocarla lo cuenta. */
+@container marco (max-height: 520px) and (orientation: landscape) {
+  :is([data-jugadores='5'], [data-jugadores='6']) .cual-terreno { display: none; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .luego { display: flex; }
+}
 /* El más chico: 667 de ancho. */
 @container marco (max-height: 520px) and (orientation: landscape) and (max-width: 760px) {
   .mesa { --columna: 196px; }
   .franja { gap: 5px; }
-  [data-viento='true'] .quien, [data-jugadores='4'] .quien { display: none; }
-  [data-viento='true'][data-jugadores='5'] .viento-hoy, [data-viento='true'][data-jugadores='6'] .viento-hoy { display: none; }
+  [data-terreno='true'] .quien, [data-jugadores='4'] .quien { display: none; }
   .barra-demo .boton { padding-inline: 7px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {

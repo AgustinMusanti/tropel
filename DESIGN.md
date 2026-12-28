@@ -162,7 +162,7 @@ Pergamino y sepia de base, mar apagado, seis lavados de acuarela y seis colores 
 
 ## Layout
 
-El mapa va a sangre, y encima, quieto, el marco: una viga de 72px arriba y tablones de 30px en los otros lados (20px en vertical; en el celular, 7px dibujados sobre el borde, que no le sacan lugar al mapa), con un herraje por esquina y un fleje en el medio de cada lado. En la viga van las placas de los jugadores, registro en una línea y ajustes; abajo, apoyadas contra el tablón, las cartas tapadas y el panel de la jugada. Desde 15/8 de proporción, eso mismo va en una columna de 246px a la izquierda y el mapa ocupa el resto. En el celular, siempre acostado, es la misma columna en 196 a 212px, con una franja de 46px; si el teléfono está parado, se gira la interfaz entera. El viento, si se juega con él, vive en la franja. En vertical hasta 860px la jugada es una hoja inferior y el registro baja a su renglón. La cámara respeta lo que ocupan los controles a través de `--libre-arriba` y `--libre-abajo`.
+El mapa va a sangre, y encima, quieto, el marco: una viga de 72px arriba y tablones de 30px en los otros lados (20px en vertical; en el celular, 7px dibujados sobre el borde, que no le sacan lugar al mapa), con un herraje por esquina y un fleje en el medio de cada lado. En la viga van las placas de los jugadores, registro en una línea, la placa del terreno (la condición de la ronda y, en chico, la que viene) y ajustes; abajo, apoyadas contra el tablón, las cartas tapadas y el panel de la jugada. Desde 15/8 de proporción, eso mismo va en una columna de 246px a la izquierda y el mapa ocupa el resto. En el celular, siempre acostado, es la misma columna en 196 a 212px, con una franja de 46px; si el teléfono está parado, se gira la interfaz entera. El viento, si se juega con él, vive en la franja. En vertical hasta 860px la jugada es una hoja inferior y el registro baja a su renglón. La cámara respeta lo que ocupan los controles a través de `--libre-arriba` y `--libre-abajo`.
 
 ## Elevation & Depth
 
@@ -213,4 +213,5 @@ Soldado de tinta con el color del jugador: lanza si ataca, escudo si defiende. S
 - **Don't** usar degradado violeta, vidrio esmerilado, emojis como iconos ni tarjetas anidadas.
 - **Don't** sumar ornamentos al mapa: su marco fino, la rosa chica, dos barquitos y unos treinta signos de relieve en sepia tenue alcanzan. Las texturas del tablero salen de `texturas.ts` y no se animan. Nada de guardas vegetales, dorados ni filetes finos. Nada de doble hemisferio, sol con cara ni medallones.
 - **Don't** mostrar sangre ni estética militar realista en los combates.
-- **Don't** mostrar viento, tácticas o comandante si la opción está apagada.
+- **Don't** tapar con el terreno una ficha, un nombre o el filo del dueño, ni teñir con un color parecido al de una casa: nieve blanquea, arena ensucia, y cada efecto va solo donde rige.
+- **Don't** mostrar terreno, tácticas o comandante si la opción está apagada.

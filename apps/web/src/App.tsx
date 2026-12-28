@@ -50,8 +50,8 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const [contado, setContado] = useState('')
   const ultimo = useMemo(() => relatar(eventos, vista).at(-1) ?? '', [eventos, estado])
   if (!animando && contado !== ultimo) setContado(ultimo)
-  // El viento se escucha de fondo, y cambia con la ronda.
-  const sopla = vista.opciones.viento && estado.fase !== 'fin' ? clima.viento : null
+  // El terreno se escucha apenas, de fondo, y cambia con la ronda.
+  const sopla = vista.opciones.terreno && estado.fase !== 'fin' ? clima.terreno : null
   useEffect(() => { ambientar(sopla) }, [sopla])
   // La música va con lo que se está mostrando, así no se adelanta a los dados. En las páginas de prueba no hay.
   const musica = nivelDe(vista), ensayo = usarJuego((j) => j.ensayo)
@@ -64,7 +64,7 @@ function Partida({ barra }: { barra?: ReactNode }): ReactNode {
   const deQuien = turnoDe(vista)
   useEffect(() => { setVentana((v) => (v === 'cartas' ? null : v)) }, [deQuien])
   return (
-    <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-viento={vista.opciones.viento} data-plegado={plegado} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
+    <main className={`mesa ${barra ? 'es-demo' : ''} ${enLinea ? 'en-linea' : ''}`} data-jugadores={vista.jugadores.length} data-terreno={vista.opciones.terreno} data-plegado={plegado} style={{ '--casa': casa.color, '--sobre': casa.sobre } as CSSProperties}>
       <h1 className="solo-lector">Vendaval</h1>
       <Mapa vista={vista} desde={animando ? null : desde} hacia={animando ? null : hacia} objetivos={objetivos} plegado={plegado} alPlegar={() => setPlegado(!plegado)} />
       <Marco />

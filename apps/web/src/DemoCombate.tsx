@@ -1,6 +1,6 @@
 /** Página de prueba `/demo-combate`: cada botón arma una mesa, busca una tirada con ese final y la muestra. */
 import {
-  aplicar, crearMazo, crearPartida, IDS, NEUTRAL, region, type Accion, type Estado, type Evento, type Tactica, type Viento,
+  aplicar, crearMazo, crearPartida, IDS, NEUTRAL, region, type Accion, type Estado, type Evento, type Tactica, type Terreno,
 } from '@vendaval/engine'
 import type { ReactNode } from 'react'
 import { NOMBRES, ORDEN } from './nombres.ts'
@@ -13,6 +13,7 @@ function mesa(puesta: Puesta, n = 3): Estado {
   const { estado: e } = crearPartida({ semilla: 12, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano' })) })
   e.orden = e.jugadores.map((j) => j.id)
   e.fase = 'ataque'
+  e.terreno = 'despejado'
   for (const [i, id] of IDS.entries()) Object.assign(e.territorios[id]!, { dueno: (i * 5) % (n + 1) - 1, tropas: 1 + ((i * 7) % 4) })
   for (const [id, [dueno, tropas]] of Object.entries(puesta)) Object.assign(e.territorios[id]!, { dueno, tropas })
   for (const j of e.jugadores) Object.assign(j, { listo: true, porUbicar: 0 })
@@ -58,19 +59,21 @@ const tactica = (nombre: string, id: Tactica, mas: Partial<Extract<Accion, { tip
   const carta = crearMazo().find((c) => c.tactica === id)!
   return {
     nombre, accion: { tipo: 'jugar_tactica', jugador: 0, carta: carta.id, ...mas },
-    estado: () => { const e = mesa({ francia: [0, 4], espana: [1, 5], brasil: [0, 3], nigeria: [1, 3] }); e.opciones.tacticas = true; if (id === 'paso_secreto') Object.assign(e, { viento: 'sudestada', opciones: { ...e.opciones, viento: true } }); e.jugadores[0]!.mano = [carta]; e.mazo = e.mazo.filter((c) => c.id !== carta.id); return e },
+    estado: () => { const e = mesa({ francia: [0, 4], espana: [1, 5], brasil: [0, 3], nigeria: [1, 3] }); e.opciones.tacticas = true; if (id === 'paso_secreto') e.terreno = 'mar_bravo'; e.jugadores[0]!.mano = [carta]; e.mazo = e.mazo.filter((c) => c.id !== carta.id); return e },
   }
 }
-const cambio = (nombre: string, de: Viento, a: Viento): Caso => ({
+const cambio = (nombre: string, de: Terreno, a: Terreno): Caso => ({
   nombre, accion: { tipo: 'terminar_turno', jugador: 2 },
-  estado: () => { const e = mesa({}); e.puesto = 2; e.ronda = 3; e.opciones.viento = true; e.viento = de; e.pronostico = a; return e },
+  estado: () => { const e = mesa({}); e.puesto = 2; e.ronda = 3; e.terreno = de; e.pronostico = a; return e },
 })
+const con = (nombre: string, terreno: Terreno, desde: string, hacia: string): Caso => ({ nombre, estado: () => ({ ...mesa({ [desde]: [0, 7], [hacia]: [1, 4] }), terreno }), accion: atacar(desde, hacia) })
 const TACTICAS: Caso[] = [
   tactica('Niebla', 'niebla', { territorio: 'francia' }), tactica('Muralla', 'muralla', { territorio: 'francia' }), tactica('Leva', 'leva', { territorio: 'francia' }), tactica('Sabotaje', 'sabotaje', { territorio: 'espana' }),
-  tactica('Paso secreto', 'paso_secreto', { ruta: 'brasil-nigeria' }), tactica('Doble marcha', 'doble_marcha'), tactica('Moral alta', 'moral_alta'), tactica('Espía', 'espia', { rival: 1 }),
+  tactica('Paso secreto', 'paso_secreto'), tactica('Doble marcha', 'doble_marcha'), tactica('Moral alta', 'moral_alta'), tactica('Espía', 'espia', { rival: 1 }),
 ]
 const MOMENTOS: Caso[] = [
-  cambio('Llega el Pampero', 'sudestada', 'pampero'), cambio('Llega la Sudestada', 'pampero', 'sudestada'), cambio('Viento de popa', 'vendaval', 'popa'), cambio('Vendaval', 'calma', 'vendaval'), cambio('Calma', 'vendaval', 'calma'),
+  cambio('Llega: despejado', 'nieve', 'despejado'), cambio('Llega: nieve', 'despejado', 'nieve'), cambio('Llega: barro', 'nieve', 'barro'), cambio('Llega: arena', 'barro', 'arena'), cambio('Llega: mar bravo', 'arena', 'mar_bravo'), cambio('Llega: cosecha', 'mar_bravo', 'cosecha'),
+  con('Ataque con nieve', 'nieve', 'estados_unidos', 'canada'), con('Ataque con mar bravo', 'mar_bravo', 'brasil', 'nigeria'),
   {
     nombre: 'Cae un comandante', accion: atacar('francia', 'espana', 'a_fondo'), vale: (ev) => conquista(ev),
     estado: () => { const e = mesa({ francia: [0, 7], espana: [1, 1] }); e.opciones.comandante = true; e.jugadores[1]!.comandante.territorio = 'espana'; return e },
@@ -104,7 +107,7 @@ export function BarraDemo(): ReactNode {
       <p>
         <label>Velocidad <select value={velocidad} onChange={(ev) => cambiarVelocidad(ev.target.value as Velocidad)}><option value="normal">Normal</option><option value="rapida">Rápida</option><option value="instantanea">Instantánea</option></select></label>
         <span>{animando ? 'Un toque pasa los dados.' : duracion ? `Duró ${(duracion / 1000).toFixed(1).replace('.', ',')} s.` : 'Elegí una prueba.'}</span>
-        <a href={mas ? '/demo-combate' : '/demo-combate?mas'}>{mas ? 'Combates' : 'Tácticas y viento'}</a>
+        <a href={mas ? '/demo-combate' : '/demo-combate?mas'}>{mas ? 'Combates' : 'Tácticas y terreno'}</a>
         <a href="/">Ir al inicio</a>
       </p>
     </section>

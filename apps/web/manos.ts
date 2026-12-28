@@ -1,6 +1,6 @@
 /** Hacer una jugada tocando la pantalla, como una persona. La usan las partidas de prueba. */
 import type { BrowserContextOptions, Page } from '@playwright/test'
-import { MAPA, nombre, turnoDe, type Accion, type Estado, type Vista } from '@vendaval/engine'
+import { turnoDe, type Accion, type Estado, type Vista } from '@vendaval/engine'
 
 /** Los tamaños de celular se abren como un celular: con dedo. Parados, el juego se gira solo. */
 export const como = (width: number, height: number): BrowserContextOptions => ({ viewport: { width, height }, ...(Math.min(width, height) <= 520 && { hasTouch: true, isMobile: true }) })
@@ -58,9 +58,7 @@ export function manosDe(p: Page, alVer: (que: 'canje' | 'mazo') => Promise<void>
         await carta(e, [a.carta])
         const t = j.mano!.find((x) => x.id === a.carta)!.tactica
         if (t === 'espia') { await p.locator('.a-quien').getByRole('button', { name: e.jugadores[a.rival!]!.nombre, exact: true }).click(); await p.waitForSelector('.espiada'); await p.keyboard.press('Escape') }
-        else if (t === 'paso_secreto') {
-          await p.locator('.a-quien').getByRole('button', { name: MAPA.rutas.find((r) => r.id === a.ruta)!.entre.map(nombre).join(' – '), exact: true }).click()
-        } else if (a.territorio) { await boton(/^Elegir dónde va/).click(); await p.waitForSelector('.jugada >> text=Cancelar'); await pais(a.territorio) } else await boton(/^Jugar /).click()
+        else if (a.territorio) { await boton(/^Elegir dónde va/).click(); await p.waitForSelector('.jugada >> text=Cancelar'); await pais(a.territorio) } else await boton(/^Jugar /).click()
         return [a]
       }
       default: throw new Error(`La prueba no sabe hacer ${a.tipo}`)

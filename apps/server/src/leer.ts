@@ -1,5 +1,5 @@
 /** Todo lo que llega de afuera pasa por acá: se arma de nuevo campo por campo y lo que no se entiende se tira. */
-import { CONFIG, IDS, MAPA, type Accion, type Casa, type Opciones } from '@vendaval/engine'
+import { CONFIG, IDS, type Accion, type Casa, type Opciones } from '@vendaval/engine'
 import type { AlServidor } from './protocolo.ts'
 
 const CASAS: readonly string[] = ['petrel', 'anzuelo', 'nacar', 'brasa', 'junco', 'nudo'] satisfies Casa[]
@@ -7,7 +7,6 @@ const TIPOS: readonly string[] = [
   'elegir_pais', 'ubicar', 'ubicar_comandante', 'repartir_por_mi', 'confirmar_ubicacion', 'canjear', 'jugar_tactica', 'terminar_refuerzos', 'atacar',
   'relanzar', 'ocupar', 'terminar_ataque', 'reagrupar', 'terminar_turno', 'levantar_carta', 'usar_bono', 'deshacer',
 ] satisfies Accion['tipo'][]
-const RUTAS = MAPA.rutas.map((r) => r.id)
 // `tiempo_agotado` no está en la lista a propósito: el reloj lo maneja el servidor.
 type Suelto = Record<string, unknown>
 const entero = (x: unknown): boolean => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 999
@@ -16,7 +15,6 @@ const siONo = (x: unknown): boolean => typeof x === 'boolean'
 const CAMPOS: Record<string, (x: unknown) => boolean> = {
   territorio: pais, desde: pais, hacia: pais, cantidad: entero, tropas: entero, carta: entero, rival: entero, hastaQuedar: entero,
   comandante: siONo, usar: siONo, usarComandante: siONo,
-  ruta: (x) => typeof x === 'string' && RUTAS.includes(x),
   modo: (x) => x === 'asalto' || x === 'a_fondo',
   cartas: (x) => Array.isArray(x) && x.length === 3 && x.every(entero),
 }

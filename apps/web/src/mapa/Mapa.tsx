@@ -1,4 +1,4 @@
-import { MAPA, NEUTRAL, nombre, rutaAbierta, type Vista } from '@vendaval/engine'
+import { MAPA, NEUTRAL, nombre, type Vista } from '@vendaval/engine'
 import { memo, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Escenario } from '../animacion/escenario.ts'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
@@ -6,6 +6,7 @@ import { Icono } from '../iconos.tsx'
 import { aplicarAMesa, apurar, bajaEnMesa, conectarEscenario, mostrarTirada, seVeLaCarta, tocar, turnoDe, usarJuego } from '../juego.ts'
 import { puntoEn } from '../pantalla.ts'
 import { Camara } from './camara.ts'
+import { Clima } from './Clima.tsx'
 import { pintarHoja } from './hoja.ts'
 import { Lamina, paisEn } from './lamina.ts'
 
@@ -71,14 +72,12 @@ function tocarTierra(ev: MouseEvent<HTMLElement>): void {
 export function Mapa({ vista, desde, hacia, objetivos, plegado, alPlegar }: { vista: Vista; desde: string | null; hacia: string | null; objetivos: readonly string[]; plegado: boolean; alPlegar: () => void }): ReactNode {
   const marco = useRef<HTMLDivElement>(null), capa = useRef<HTMLDivElement>(null), escena = useRef<HTMLDivElement>(null), papelMapa = useRef<HTMLDivElement>(null), lamina = useRef<Lamina | null>(null)
   const animando = usarJuego((j) => j.animando)
-  const activo = turnoDe(vista)
 
   useEffect(() => {
     const c = new Camara(marco.current!, capa.current!)
     camara = c
     conectarEscenario(new Escenario({
       camara: c, capa: escena.current!, aplicar: aplicarAMesa, baja: bajaEnMesa,
-      cerradas: () => { const { estado, clima } = usarJuego.getState(); return MAPA.rutas.filter((r) => !rutaAbierta({ ...estado, ...clima }, r, -1)).map((r) => r.id) },
       deJugador: (j) => { const { mesa } = usarJuego.getState(); return MAPA.territorios.filter((t) => mesa[t.id]!.dueno === j).map((t) => t.id) },
       seVeLaCarta, mostrarTirada, nombreDe: (j) => usarJuego.getState().estado.jugadores[j]?.nombre ?? 'Los neutrales',
       casaDe: (j) => usarJuego.getState().estado.jugadores[j]?.casa ?? null,
@@ -99,7 +98,6 @@ export function Mapa({ vista, desde, hacia, objetivos, plegado, alPlegar }: { vi
   const antes = useRef(plegado)
   useEffect(() => { if (antes.current !== plegado) { antes.current = plegado; camara?.reacomodar(260) } }, [plegado])
 
-  const cerradas = MAPA.rutas.filter((r) => !rutaAbierta(vista, r, activo)).map((r) => r.id)
   useEffect(() => {
     lamina.current ??= new Lamina(papelMapa.current!)
     lamina.current.poner(Object.fromEntries(MAPA.territorios.map(({ id }) => {
@@ -117,8 +115,9 @@ export function Mapa({ vista, desde, hacia, objetivos, plegado, alPlegar }: { vi
       <div className="capa" ref={capa} style={{ width: MAPA.ancho, height: MAPA.alto }}>
         <div className="mar"><canvas ref={pintarUnaVez} /><div className="oleaje" /></div>
         <div className="lamina" ref={papelMapa} />
+        <Clima terreno={vista.terreno} />
         <svg className="rutas" width={MAPA.ancho} height={MAPA.alto} viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} aria-hidden="true">
-          {MAPA.rutas.map((r) => <path key={r.id} d={r.path} className={cerradas.includes(r.id) ? 'cerrada' : ''} />)}
+          {MAPA.rutas.map((r) => <path key={r.id} d={r.path} />)}
         </svg>
         {eligiendo && (
           <svg className="realces" width={MAPA.ancho} height={MAPA.alto} viewBox={`0 0 ${MAPA.ancho} ${MAPA.alto}`} aria-hidden="true">

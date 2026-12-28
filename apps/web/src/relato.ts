@@ -1,4 +1,4 @@
-import { INFO_TACTICA, NEUTRAL, nombre, NOMBRE_VIENTO, region, type Evento, type Vista } from '@vendaval/engine'
+import { INFO_TACTICA, NEUTRAL, INFO_TERRENO, nombre, region, type Evento, type Vista } from '@vendaval/engine'
 
 /** El registro de partida: una línea por hecho. */
 export function relatar(eventos: readonly Evento[], v: Vista): string[] {
@@ -33,11 +33,14 @@ export function relatar(eventos: readonly Evento[], v: Vista): string[] {
       case 'jugador_eliminado': lineas.push(`${quien(e.jugador)} se quedó sin países. Buen provecho, ${quien(e.por)}.`); break
       case 'partida_terminada': lineas.push(`Ganó ${quien(e.ganador)}.`); break
       case 'tiempo_agotado': lineas.push(`Se terminó el tiempo de ${quien(e.jugador)}.`); break
-      case 'viento_cambio': if (e.ronda > 1) lineas.push(`Ronda ${e.ronda}: ${NOMBRE_VIENTO[e.viento]}.`); break
+      case 'terreno_cambio': if (e.ronda > 1) lineas.push(`Ronda ${e.ronda}. ${INFO_TERRENO[e.terreno].texto}`); break
     }
   })
   return lineas
 }
+
+/** Qué le hizo el terreno a una tirada: "+1 por nieve". */
+export const climaDeTirada = (t: Pick<Extract<Evento, { tipo: 'dados_tirados' }>, 'nieve' | 'freno'>): string => (t.nieve ? INFO_TERRENO.nieve.breve : t.freno ? INFO_TERRENO[t.freno].breve : '')
 
 /** "Agus pierde 1, Valen pierde 1": el resultado de una tirada en una línea. */
 export function resumenTirada(t: Pick<Extract<Evento, { tipo: 'dados_tirados' }>, 'atacante' | 'defensor' | 'bajasAtaque' | 'bajasDefensa'>, nombreDe: (j: number) => string): string {

@@ -414,7 +414,7 @@
       "name": "Interruptor",
       "kind": "input",
       "description": "Opciones de partida.",
-      "html": "<input class=\"ds-interruptor\" type=\"checkbox\" role=\"switch\" aria-label=\"Viento\">",
+      "html": "<input class=\"ds-interruptor\" type=\"checkbox\" role=\"switch\" aria-label=\"Condiciones del terreno\">",
       "css": ".ds-interruptor{appearance:none;width:54px;height:30px;margin:0;border:2px solid #3d2a1b;border-radius:15px;background:#e3d2ab;cursor:pointer}.ds-interruptor::before{content:'';display:block;width:20px;height:20px;margin:3px;border-radius:50%;background:#3d2a1b;transition:transform 160ms}.ds-interruptor:checked{background:#f3b52f}.ds-interruptor:checked::before{transform:translateX(24px)}.ds-interruptor:focus-visible{outline:3px solid #9c2f22;outline-offset:2px}"
     }
   ],
@@ -466,7 +466,7 @@
       "**Don't** usar degradado violeta, vidrio esmerilado, emojis como iconos ni tarjetas anidadas.",
       "**Don't** sumar ornamentos: marco fino, rosa chica y dos barquitos alcanzan. Nada de doble hemisferio, sol con cara ni medallones.",
       "**Don't** mostrar sangre ni estética militar realista en los combates.",
-      "**Don't** mostrar viento, tácticas o comandante si la opción está apagada."
+      "**Don't** mostrar terreno, tácticas o comandante si la opción está apagada."
     ]
   },
   "designMdFingerprint": {

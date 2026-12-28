@@ -43,13 +43,10 @@ describe('mapa', () => {
       for (const v of t.vecinos) expect(territorio(v).vecinos).toContain(t.id)
     }
   })
-  it('las rutas son las 18 pedidas, con su eje, y no duplican una frontera', () => {
-    const eje = (e: string): string[] => MAPA.rutas.filter((r) => r.eje === e).map((r) => r.entre.map((t) => territorio(t).nombre).join(' – '))
-    expect(eje('NS')).toEqual([
+  it('las rutas son las 18 pedidas y no duplican una frontera', () => {
+    expect(MAPA.rutas.map((r) => r.entre.map((t) => territorio(t).nombre).join(' – '))).toEqual([
       'Canadá – Groenlandia', 'Groenlandia – Reino Unido', 'Estados Unidos – Cuba', 'Reino Unido – Francia', 'Suecia – Alemania',
       'España – Argelia', 'Grecia – Egipto', 'Kamchatka – Japón', 'Vietnam – Indonesia', 'Indonesia – Australia',
-    ])
-    expect(eje('EO')).toEqual([
       'Estados Unidos – Kamchatka', 'Chile – Nueva Zelanda', 'Brasil – Nigeria', 'México – Cuba', 'Reino Unido – Suecia', 'China – Japón', 'India – Indonesia', 'Australia – Nueva Zelanda',
     ])
     for (const r of MAPA.rutas) {
@@ -87,9 +84,6 @@ describe('mapa', () => {
   })
   it('cada continente tiene al menos 2 accesos', () => {
     for (const r of MAPA.regiones) expect(accesos(r.id, MAPA.rutas), r.nombre).toBeGreaterThanOrEqual(2)
-  })
-  it.each(['NS', 'EO'] as const)('con solo rutas %s ningún continente queda aislado', (eje) => {
-    for (const r of MAPA.regiones) expect(accesos(r.id, MAPA.rutas.filter((x) => x.eje === eje)), r.nombre).toBeGreaterThanOrEqual(1)
   })
   it('dos vecinos comparten exactamente los mismos puntos de borde', () => {
     for (const f of MAPA.fronteras) {

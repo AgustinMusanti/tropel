@@ -7,7 +7,7 @@ export const TACTICAS: readonly Tactica[] = [
 ]
 export const INFO_TACTICA: Record<Tactica, { nombre: string; texto: string }> = {
   niebla: { nombre: 'Niebla', texto: 'Un territorio tuyo no puede ser atacado hasta tu próximo turno.' },
-  paso_secreto: { nombre: 'Paso secreto', texto: 'Una ruta marítima cerrada queda abierta para vos este turno.' },
+  paso_secreto: { nombre: 'Paso secreto', texto: 'Este turno ignorás Mar bravo.' },
   leva: { nombre: 'Leva', texto: `Sumás ${CONFIG.tropasLeva} tropas en un territorio tuyo.` },
   doble_marcha: { nombre: 'Doble marcha', texto: 'Podés reagrupar una vez más este turno.' },
   sabotaje: { nombre: 'Sabotaje', texto: `Un territorio enemigo vecino pierde ${CONFIG.bajasSabotaje} tropas. Siempre le queda 1.` },

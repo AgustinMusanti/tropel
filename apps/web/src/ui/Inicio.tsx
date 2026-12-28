@@ -15,7 +15,7 @@ import { EnSala, MiLugar } from './Sala.tsx'
 
 const CONTROLES: [Control, string][] = [['humano', 'Persona'], ['tranquilo', 'Bot tranquilo'], ['picante', 'Bot picante']]
 type Lugar = Mesa['jugadores'][number]
-/** Se recuerda quiénes jugaron, no las opciones: una partida nueva arranca siempre con viento, tácticas y comandante apagados. */
+/** Se recuerda quiénes jugaron, no las opciones: una partida nueva arranca siempre con las de fábrica. */
 const inicial = (): Mesa => ({ jugadores: mesaGuardada()?.jugadores ?? [0, 1].map((i) => ({ nombre: NOMBRES[i]!, casa: ORDEN[i]!, control: 'humano' })), opciones: { ...CONFIG.opciones } })
 
 export function Inicio(): ReactNode {

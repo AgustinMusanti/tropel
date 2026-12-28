@@ -1,5 +1,7 @@
-export type Eje = 'NS' | 'EO'
-export type Viento = 'calma' | 'sudestada' | 'pampero' | 'popa' | 'vendaval'
+/** Condición del terreno: una por ronda, igual para todos. */
+export type Terreno = 'despejado' | 'nieve' | 'barro' | 'arena' | 'mar_bravo' | 'cosecha'
+/** Las que limitan los dados del atacante. */
+export type Freno = 'barro' | 'arena' | 'mar_bravo'
 export type Simbolo = 'faro' | 'ancla' | 'brujula'
 export type Tactica =
   | 'niebla' | 'paso_secreto' | 'leva' | 'doble_marcha' | 'sabotaje' | 'espia' | 'moral_alta' | 'muralla'
@@ -10,8 +12,8 @@ export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupa
 
 /** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
-/** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. Lo de una versión anterior no se puede seguir. */
-export const VERSION = 3
+/** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. 4: condiciones del terreno en vez de viento. Desde la 3 se actualiza (`version.ts`); antes, no se puede seguir. */
+export const VERSION = 4
 
 /** `usada`: ya dio sus tropas de país. Se borra cuando la carta vuelve al mazo. */
 export interface Carta { id: number; pais: string; simbolo: Simbolo; tactica: Tactica; usada: boolean }
@@ -67,8 +69,8 @@ export interface Turno {
   conquistas: number
   tacticaJugada: boolean
   reagrupesRestantes: number
-  /** Ruta cerrada que este turno está abierta para el jugador activo. */
-  pasoSecreto: string | null
+  /** Este turno el jugador activo ignora Mar bravo. */
+  pasoSecreto: boolean
   moralAlta: 'no' | 'lista' | 'en_uso'
   relanceUsado: boolean
   combate: Combate | null
@@ -84,8 +86,9 @@ export interface Opciones {
   repartoAlAzar: boolean
   defensaFerrea: boolean
   partidaCorta: boolean
-  /** Los tres sistemas opcionales. Apagados, el juego es el clásico y no aparecen en pantalla. */
-  viento: boolean
+  /** Condiciones del terreno. Prendidas de fábrica. */
+  terreno: boolean
+  /** Los dos sistemas opcionales. Apagados, no aparecen en pantalla. */
   tacticas: boolean
   comandante: boolean
   /** Segundos para cada turno entero; 0, sin límite. El motor no mira la hora: quien maneja el reloj manda `tiempo_agotado`. */
@@ -117,8 +120,8 @@ export interface Tablero {
   /** La última elección, que se puede deshacer hasta que elija el siguiente. */
   ultimaEleccion: { jugador: number; territorio: string } | null
   turno: Turno
-  viento: Viento
-  pronostico: Viento
+  terreno: Terreno
+  pronostico: Terreno
   canjes: number
   resultado: Resultado | null
   resumen: Resumen
@@ -146,7 +149,7 @@ export type Accion =
   | { tipo: 'repartir_por_mi'; jugador: number }
   | { tipo: 'confirmar_ubicacion'; jugador: number }
   | { tipo: 'canjear'; jugador: number; cartas: number[] }
-  | { tipo: 'jugar_tactica'; jugador: number; carta: number; territorio?: string; ruta?: string; rival?: number }
+  | { tipo: 'jugar_tactica'; jugador: number; carta: number; territorio?: string; rival?: number }
   | { tipo: 'terminar_refuerzos'; jugador: number }
   | {
       tipo: 'atacar'; jugador: number; desde: string; hacia: string; modo: 'asalto' | 'a_fondo'
@@ -177,13 +180,13 @@ export type Evento =
   | { tipo: 'tropas_ubicadas'; jugador: number; territorio: string; cantidad: number; motivo: 'refuerzo' | 'reparto' }
   | { tipo: 'comandante_ubicado'; jugador: number; territorio: string; regreso: boolean }
   | { tipo: 'ubicacion_confirmada'; jugador: number }
-  | { tipo: 'viento_cambio'; ronda: number; viento: Viento; pronostico: Viento }
-  | { tipo: 'turno_iniciado'; jugador: number; ronda: number; base: number; bonos: { region: string; tropas: number }[] }
+  | { tipo: 'terreno_cambio'; ronda: number; terreno: Terreno; pronostico: Terreno }
+  | { tipo: 'turno_iniciado'; jugador: number; ronda: number; base: number; bonos: { region: string; tropas: number }[]; cosecha: number }
   | { tipo: 'fase_cambio'; jugador: number; fase: Fase }
   | { tipo: 'canje_realizado'; jugador: number; cartas: Carta[]; tropas: number }
   | {
       tipo: 'tactica_jugada'; jugador: number; tactica: Tactica
-      territorio?: string; ruta?: string; rival?: number; tropas?: number
+      territorio?: string; rival?: number; tropas?: number
     }
   | { tipo: 'mano_revelada'; jugador: number; rival: number; mano: Carta[] }
   | { tipo: 'relance_ofrecido'; jugador: number; desde: string; hacia: string; dadosAtaque: number[]; dadosDefensa: number[] }
@@ -192,7 +195,10 @@ export type Evento =
       /** Ordenados de mayor a menor, con bonos ya sumados. */
       dadosAtaque: number[]; dadosDefensa: number[]
       bajasAtaque: number; bajasDefensa: number
-      popa: boolean; comandanteDefiende: boolean; moralAlta: boolean; relanzado: boolean
+      nieve: boolean
+      /** El terreno le sacó un dado al atacante. */
+      freno: Freno | null
+      comandanteDefiende: boolean; moralAlta: boolean; relanzado: boolean
       modo: 'asalto' | 'a_fondo'; asalto: number
     }
   | { tipo: 'territorio_conquistado'; desde: string; hacia: string; jugador: number; anterior: number; ruta: string | null }

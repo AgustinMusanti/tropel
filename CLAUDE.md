@@ -2,14 +2,14 @@
 
 Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAMBIO-MAPA.md` la reemplaza en lo que la contradiga (mapa del mundo real, atlas antiguo, modo tranquilo, combates animados), y `REPARTO-Y-CARTAS.md` manda sobre las dos en reparto, cartas y tiempos de los dados. Lo último que se pidió (Kamchatka, ruta Chile – Nueva Zelanda, objetivos más claros, reloj, música y balance) está resumido en las decisiones de acá abajo y manda sobre las tres. Interfaz, código y mensajes en español rioplatense.
 
-**Hito actual: tablero de roble y hierro elegido y terminado. Sigue, un commit por sección: condiciones del terreno (reemplazan al viento), catapultas y castillos, 2 contra 2 y pactos, bots con nombre, balance.** Celular, música, animaciones, dados, combates y reparto están aprobados: no cambiarlos. No está publicado en internet: no hacerlo sin pedido.
+**Hito actual: condiciones del terreno terminadas (reemplazaron al viento), a la espera de que las aprueben. Sigue, un commit por sección: catapultas y castillos, 2 contra 2 y pactos, bots con nombre, balance.** Marco de madera, celular, música, animaciones, dados, combates y reparto están aprobados: no cambiarlos. No está publicado en internet: no hacerlo sin pedido.
 
 ## Comandos
 - `npm run dev`: compila la web y levanta el juego con sus salas en un solo proceso y puerto (5173 o `PORT`), y muestra la dirección para el celular. No se actualiza al tocar el código. `npm run build` y `npm start` hacen lo mismo por separado, para publicarlo (variables en `apps/server/src/index.ts`).
 - `npm test` · `npm run cobertura` · `npm run tipos`
 - `npm run simular -- 2000 --doc`: balance con bots; reescribe `docs/balance.md`. Para explorar sin tocar archivos: `-- 1000 --breve --solo=2 "--cfg=dominio.2=26;refuerzoDivisor=3"`.
 - `npm run mapa`: regenera `packages/engine/src/mapa.datos.ts` y las líneas de agua de la web a partir de Natural Earth. Países, fichas y rutas se editan en `packages/engine/scripts/mundo.ts`.
-- `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, viento, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?eliminado`, `?completo&viento=pampero`).
+- `npm run dev -w @vendaval/web -- --port 5180`: para programar, con recarga; las salas las atiende el `npm run dev` de la raíz. Páginas de prueba, que no guardan nada: `/demo-combate` (un botón por combate, y las cartas; `?mas`: tácticas, terreno, comandante y victoria) y `/demo-mesa` (`?jugadores=6`, `?eliminado`, `?completo`, `?terreno=nieve`).
 - `npm run capturas -w @vendaval/web`: con el servidor levantado, captura 19 tamaños en `docs/capturas/`, corre todos los combates y falla si algo queda cortado, encimado, con menos de 44 px, o si las pausas de los dados no duran lo que dice `ritmo.ts`. Una parte sola: `-- pantallas`, `-- combates` o `-- tacticas`.
 - `npm run celular -w @vendaval/web`: con el servidor levantado, los cuatro tamaños de celular acostados y girados con gestos de dedo (arrastre, pellizco, toques, ventanas), la entrada, un iPhone simulado y el sonido entrando por la IP.
 - `npm run texturas -w @vendaval/web`: vuelve a dibujar las texturas de madera y hierro (`src/tablero/texturas/`, menos de 400 KB en total). Una sola: `-- viga`.
@@ -19,14 +19,16 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 
 ## Arquitectura
 - `packages/engine`: motor puro. Node corre los `.ts` directo, así que los imports llevan extensión y no hay sintaxis que no se pueda borrar (enums, etc.).
-  - `config.ts` todos los números · `motor.ts` `aplicar(estado, acción) → { estado, eventos }` · `tablero.ts` consultas y motivos ("La ruta está cerrada por Pampero") · `combate.ts` dados y probabilidad exacta · `vista.ts` lo único que puede salir hacia un jugador · `bots.ts` deciden con una `Vista`, no con el estado.
+  - `config.ts` todos los números · `motor.ts` `aplicar(estado, acción) → { estado, eventos }` · `tablero.ts` consultas y motivos ("Brasil no limita con India") · `combate.ts` dados y probabilidad exacta · `vista.ts` lo único que puede salir hacia un jugador · `bots.ts` deciden con una `Vista`, no con el estado.
   - Una acción inválida lanza `AccionInvalida` con un mensaje listo para mostrar.
 - `sim/`: partidas entre bots y simulador en paralelo.
 - `apps/server`: `salas.ts` quién está, turnos, bots y qué ve cada uno · `servidor.ts` HTTP (sirve la web compilada) y WebSocket en `/ws` · `leer.ts` arma de nuevo todo lo que llega de afuera · `guardado.ts` un archivo por sala en `~/.vendaval/salas` · `protocolo.ts` los mensajes · `red.ts` la IP de la casa.
 - `apps/web`: `sala.ts` conexión, reintentos y lugar propio · `juego.ts` estado de la partida (`estado` del motor y `mesa` mostrada, que va un paso atrás mientras se anima), turnos, bots y quién mira · `pantalla.ts` celular: pantalla completa, bloqueo, giro y `puntoEn` · `reloj.ts` el tiempo por turno · `guardado.ts` localStorage · `tablero/` (`tablero.css` viste marco, placas, paneles y botones con `texturas/`, que genera `apps/web/texturas.ts`; `Marco.tsx`, `Escudo.tsx`) · `mapa/` (`hoja.ts` dibuja el pergamino del mar y el relieve, cuyos lugares están en `signos.ts`; `lamina.ts` dibuja la tierra en canvas, `camara.ts` zoom) · `animacion/` (`escenario.ts` pone en escena los eventos, `ritmo.ts` cuánto se ven los dados, `figuras.ts`, `sonido.ts`, `musica.ts`, `mostrar.ts` evento → mesa) · `ui/` pantallas y paneles · `demo.ts` y `DemoCombate.tsx` páginas de prueba.
 
 ## Decisiones
-- `opciones.viento/tacticas/comandante` vienen apagadas; apagadas no aparecen en pantalla y el motor rechaza sus acciones.
+- `opciones.terreno` viene prendida; `tacticas` y `comandante`, apagadas. Lo apagado no aparece en pantalla y el motor rechaza sus acciones.
+- Terreno (`terreno.ts`, números en `config.ts`): una condición por ronda, igual para todos, con pronóstico; nunca dos seguidas iguales y despejado 1 de cada 4. Las rutas están siempre abiertas. La primera ronda nunca es buena cosecha: con esas 2 tropas de más, las victorias en la primera ronda llegaban al límite de 0,5 %. Paso secreto ignora Mar bravo ese turno.
+- `VERSION` 4. Lo guardado con viento (versión 3) se pasa al formato nuevo en `version.ts` y sigue: queda despejado, con terreno solo si jugaba con viento. Lo de antes tenía otro mapa y no se abre.
 - Balance (modo tranquilo): refuerzos territorios/4, neutrales con 6 tropas, dominio 30/24/22/20/19. Los neutrales fuertes y las pocas tropas de arranque son lo que evita que alguien gane en la primera ronda (meta: menos de 0,5 %). Detalle en `docs/balance.md`; todo sale de `config.ts`.
 - Al conquistar entra 1 tropa sola y `ocupar` mueve el resto: ningún territorio queda en 0. Si no hay nada que elegir, no pregunta.
 - "Combate" = asaltos seguidos entre el mismo origen y destino. Define Moral alta y el +1 del comandante defensor.
@@ -49,7 +51,7 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - En un dispositivo compartido nada delata qué carta salió: se levanta boca abajo y el +3 se usa desde "Usar cartas".
 - El reloj arranca al tocar "Soy…" y frena con los dados y las animaciones. El aviso de objetivo cumplido está solo dentro de "Cartas y objetivo".
 - Una partida guardada con otro mapa no se abre: se avisa y se ofrece empezar otra.
-- Una partida nueva recuerda los jugadores pero no las opciones: arranca siempre con todo apagado. La revancha las conserva.
+- Una partida nueva recuerda los jugadores pero no las opciones: arranca siempre con las de fábrica. La revancha las conserva.
 
 ### Partida por sala
 - El servidor es el único con el estado completo. Hacia afuera salen solo `vistaPara` y `eventosPara`; `servidor.test.ts` revisa cada mensaje de partidas enteras.
@@ -83,11 +85,13 @@ Juego web de conquista por turnos. La especificación está en `PROMPT.md`; `CAM
 - El relieve a pluma es poco a propósito y no puede quedar debajo de una ficha o un nombre ni pisar una frontera: lo mide `capturas.ts`. En el celular va la mitad.
 - El mapa va en canvas por baldosas: como SVG, cada zoom congelaba la pantalla medio segundo. Solo se repinta el país que cambia.
 - Las animaciones no deciden nada: muestran eventos. Pase lo que pase, al terminar `mesa` = `estado.territorios`.
-- Las rutas van en un SVG aparte del lienzo: cambian con el viento y no obligan a redibujar el mapa. `clima` es el viento mostrado, que cambia a mitad de la ráfaga.
-- El viento de fondo suena solo si la partida se juega con viento.
+- Las rutas van en un SVG aparte del lienzo: se resaltan sin redibujar el mapa. `clima` es la condición mostrada, que cambia a mitad de su anuncio.
+- El terreno se ve en `mapa/Clima.tsx`: un lienzo entre la tierra y las rutas (`mapa/terreno.ts`), dibujado una vez por cambio, y pocos copos o rachas sueltos (menos en el celular). Nunca debajo de una ficha o un nombre, ni sobre el filo del dueño. En reposo tiene que verse bien igual: con movimiento reducido queda quieto.
+- La placa del terreno (`ui/Terreno.tsx`) usa la chapa de los jugadores; con cinco o seis en el celular muestra solo los dos dibujos. El peso del terreno en un ataque se escribe con `INFO_TERRENO[..].breve` al lado de la probabilidad y arriba de los dados.
+- Nieve, barro, arena y mar bravo tienen un sonido de fondo muy bajo; despejado y cosecha, ninguno.
 - La música (`animacion/musica.ts`) está compuesta en el código y tocada con osciladores: un ciclo de 40 compases con partes que cambian. Qué intensidad suena sale de `nivel.ts`, que mira solo la fase y los países de cada uno: la tensión reacciona a Dominio, nunca a un objetivo secreto.
 - Música y efectos tienen volumen y silencio propios, guardados por dispositivo (`vendaval.audio`). El botón de la franja calla todo.
 - Un toque durante la pausa de los dados pasa al choque; "Saltear" termina el combate. La última tirada queda en el panel hasta que una persona juegue otra cosa.
-- En pantallas anchas (15/8 o más) y en el celular la jugada va en una columna a la izquierda: abajo le quitaba alto al mapa. El viento va dentro de la franja.
-- Con `prefers-reduced-motion`, tácticas y viento se avisan con un cartel quieto.
+- En pantallas anchas (15/8 o más) y en el celular la jugada va en una columna a la izquierda: abajo le quitaba alto al mapa. La placa del terreno va dentro de la franja.
+- Con `prefers-reduced-motion`, tácticas y terreno se avisan con un cartel quieto.
 - Los controles le dicen al mapa cuánto espacio ocupan con las variables CSS `--libre-*`.

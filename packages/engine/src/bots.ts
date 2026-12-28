@@ -5,10 +5,10 @@
 import { mejorCanje } from './cartas.ts'
 import { pronosticoAtaque, probabilidadConquista, condicionesDe } from './combate.ts'
 import { CONFIG } from './config.ts'
-import { otraPunta, region, rutasDesde, territorio } from './mapa.ts'
+import { region, rutasDesde, territorio } from './mapa.ts'
 import { avanceObjetivo, objetivo, progreso, type Objetivo } from './objetivos.ts'
 import {
-  alcanzables, cadenaPropia, cuantosTiene, debeCanjear, elegibles, motivoNoBono, motivoNoSabotear, objetivosDeAtaque, rutaAbierta, territoriosDe,
+  alcanzables, cadenaPropia, cuantosTiene, debeCanjear, elegibles, motivoNoBono, motivoNoPasoSecreto, motivoNoSabotear, objetivosDeAtaque, territoriosDe,
 } from './tablero.ts'
 import type { Accion, Carta, Tactica, Vista } from './tipos.ts'
 
@@ -24,10 +24,10 @@ interface Plan { desde: string; hacia: string; p: number; puntaje: number }
 
 const tropas = (v: Vista, id: string): number => v.territorios[id]!.tropas
 const enemigosDe = (v: Vista, yo: number, id: string): string[] =>
-  alcanzables(v, yo, id).filter((x) => v.territorios[x]!.dueno !== yo)
+  alcanzables(id).filter((x) => v.territorios[x]!.dueno !== yo)
 /** Tropas rivales (no neutrales) que podrían atacar este territorio. */
 const amenaza = (v: Vista, yo: number, id: string): number =>
-  alcanzables(v, yo, id).reduce((s, x) => {
+  alcanzables(id).reduce((s, x) => {
     const t = v.territorios[x]!
     return s + (t.dueno !== yo && t.dueno >= 0 ? t.tropas - 1 : 0)
   }, 0)
@@ -132,10 +132,8 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
   return reagrupar(m) ?? { tipo: 'terminar_turno', jugador: yo }
 }
 
-/** Vecinos por tierra o por mar, sople lo que sople: en el reparto se piensa la partida entera. */
-const alrededor = (id: string): string[] => [...territorio(id).vecinos, ...rutasDesde(id).map((r) => otraPunta(r, id))]
 /** Entradas de un continente: cuantas menos, más fácil de sostener. */
-const entradas = (r: string): number => new Set(region(r).territorios.filter((id) => alrededor(id).some((x) => territorio(x).region !== r))).size
+const entradas = (r: string): number => new Set(region(r).territorios.filter((id) => alcanzables(id).some((x) => territorio(x).region !== r))).size
 
 function elegir(m: Mirada): string {
   const { v, yo } = m
@@ -143,7 +141,7 @@ function elegir(m: Mirada): string {
     const r = region(territorio(id).region), tam = r.territorios.length
     const de = (j: number): number => r.territorios.filter((x) => v.territorios[x]!.dueno === j).length
     const mios = de(yo), rival = Math.max(...v.jugadores.map((j) => (j.id === yo ? 0 : de(j.id))))
-    const cerca = alrededor(id).filter((x) => v.territorios[x]!.dueno === yo).length
+    const cerca = alcanzables(id).filter((x) => v.territorios[x]!.dueno === yo).length
     // Un continente sirve si es defendible y todavía no lo tiene tomado otro.
     const continente = (r.bono / tam) * (1 + (3 * mios) / tam) * (4 / (2 + entradas(r.id))) * (1 - rival / tam)
     const bloqueo = mios === 0 && rival >= tam - 2 ? r.bono * 0.35 : 0
@@ -181,7 +179,7 @@ function tactica(m: Mirada, mano: readonly Carta[]): Accion | null {
   const { v, yo } = m
   if (!v.opciones.tacticas || v.turno.tacticaJugada || !mano.length) return null
   const tiene = (t: Tactica): Carta | undefined => mano.find((c) => c.tactica === t)
-  const jugar = (c: Carta, extra: { territorio?: string; ruta?: string; rival?: number } = {}): Accion =>
+  const jugar = (c: Carta, extra: { territorio?: string; rival?: number } = {}): Accion =>
     ({ tipo: 'jugar_tactica', jugador: yo, carta: c.id, ...extra })
 
   if (v.fase === 'refuerzos') {
@@ -204,17 +202,11 @@ function tactica(m: Mirada, mano: readonly Carta[]): Accion | null {
     const moral = tiene('moral_alta')
     if (moral && plan && plan.p > 0.35 && plan.p < 0.85 && tropas(v, plan.desde) >= 4) return jugar(moral)
     const paso = tiene('paso_secreto')
-    if (paso)
-      for (const desde of territoriosDe(v, yo)) {
-        if (tropas(v, desde) < 4) continue
-        for (const r of rutasDesde(desde)) {
-          const hacia = r.entre[0] === desde ? r.entre[1] : r.entre[0]
-          const d = v.territorios[hacia]!
-          if (rutaAbierta(v, r, yo) || d.dueno === yo || d.niebla) continue
-          if (probabilidadConquista(tropas(v, desde), d.tropas, condicionesDe(v, desde, hacia)) > 0.7 && valor(m, hacia) > 2.5)
-            return jugar(paso, { ruta: r.id })
-        }
-      }
+    // Vale la pena si con el paso el mejor ataque por mar pasa a ser el mejor de todos.
+    if (paso && motivoNoPasoSecreto(v) === null) {
+      const con = planes({ ...m, v: { ...v, turno: { ...v.turno, pasoSecreto: true } } }).find((x) => x.p > 0.6)
+      if (con && tropas(v, con.desde) > CONFIG.terreno.dadosFrenado + 1 && rutasDesde(con.desde).some((r) => r.entre.includes(con.hacia))) return jugar(paso)
+    }
     return null
   }
   const defensa = tiene('niebla') ?? tiene('muralla')

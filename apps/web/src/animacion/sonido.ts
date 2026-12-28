@@ -1,10 +1,10 @@
 /** Sonidos cortos hechos con Web Audio: no hay archivos. */
-import type { Viento } from '@vendaval/engine'
+import type { Terreno } from '@vendaval/engine'
 import { create } from 'zustand'
 import { esCelular } from '../pantalla.ts'
 import { Musica, type Nivel } from './musica.ts'
 
-type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'tactica' | 'victoria' | 'tic'
+type Ruido = 'turno' | 'carta' | 'paso' | 'dado' | 'choque' | 'defensa' | 'conquista' | 'refuerzo' | 'continente' | 'caida' | 'rafaga' | 'ola' | 'campo' | 'tactica' | 'victoria' | 'tic'
 let ctx: AudioContext | null = null
 let ruido: AudioBuffer | null = null
 /** Por acá pasa todo lo que no es música. */
@@ -145,15 +145,16 @@ export function cerrarMusica(): void {
   nivel = null
 }
 
-const AMBIENTE: Record<Viento, [volumen: number, frecuencia: number, vaiven: number]> = {
-  calma: [0.012, 260, 0.08], sudestada: [0.03, 420, 0.16], pampero: [0.034, 560, 0.2], popa: [0.026, 380, 0.12], vendaval: [0.06, 760, 0.33],
+/** Muy bajo: acompaña, no tapa la música. Lo que no está, no suena. */
+const AMBIENTE: Partial<Record<Terreno, [volumen: number, frecuencia: number, vaiven: number]>> = {
+  nieve: [0.014, 420, 0.07], barro: [0.012, 1500, 0.05], arena: [0.02, 640, 0.18], mar_bravo: [0.026, 280, 0.16],
 }
-let viento: Viento | null = null
+let clima: Terreno | null = null
 let fondo: { filtro: BiquadFilterNode; volumen: GainNode; lento: OscillatorNode; ola: GainNode } | null = null
-/** Viento de fondo; null lo apaga. */
-export function ambientar(v: Viento | null): void { viento = v; soplar() }
+/** Sonido de fondo del terreno; null lo apaga. */
+export function ambientar(t: Terreno | null): void { clima = t; soplar() }
 function soplar(): void {
-  if (!ctx || (!fondo && !viento)) return
+  if (!ctx || (!fondo && !(clima && AMBIENTE[clima]))) return
   const c = ctx
   if (!fondo) {
     const f = c.createBufferSource(), filtro = c.createBiquadFilter(), volumen = c.createGain(), lento = c.createOscillator(), ola = c.createGain()
@@ -168,7 +169,7 @@ function soplar(): void {
     lento.start()
     fondo = { filtro, volumen, lento, ola }
   }
-  const [vol, frec, vaiven] = viento ? AMBIENTE[viento] : [0, 300, 0.1]
+  const [vol, frec, vaiven] = (clima && AMBIENTE[clima]) ?? [0, 300, 0.1]
   fondo.volumen.gain.setTargetAtTime(vol, c.currentTime, 0.7)
   fondo.ola.gain.setTargetAtTime(vol * 0.55, c.currentTime, 0.7)
   fondo.filtro.frequency.setTargetAtTime(frec, c.currentTime, 0.7)
@@ -208,7 +209,7 @@ function nota(c: AudioContext, t: number, frec: number, dura: number, vol: numbe
 }
 
 /** Los que tienen que oírse por encima de la música. */
-const COMBATE: ReadonlySet<Ruido> = new Set(['paso', 'dado', 'choque', 'defensa', 'conquista', 'caida', 'rafaga', 'continente'])
+const COMBATE: ReadonlySet<Ruido> = new Set(['paso', 'dado', 'choque', 'defensa', 'conquista', 'caida', 'rafaga', 'ola', 'campo', 'continente'])
 export function sonar(r: Ruido): void {
   if (ctx?.state !== 'running') return
   if (r === 'victoria' && nivel && cuanto(audio.musica) > 0) return cerrarMusica()
@@ -225,6 +226,8 @@ export function sonar(r: Ruido): void {
     case 'turno': nota(c, t, 587, 0.16, 0.16, 'triangle'); nota(c, t + 0.14, 784, 0.32, 0.16, 'triangle'); break
     case 'carta': soplo(c, t, 0.12, 2100, 0.2, 1.6); soplo(c, t + 0.07, 0.05, 1300, 0.16, 4); break
     case 'refuerzo': nota(c, t, 330, 0.1, 0.13, 'sine', 210); break
+    case 'ola': soplo(c, t, 0.9, 260, 0.4, 0.8); soplo(c, t + 0.5, 0.9, 420, 0.3, 0.8); break
+    case 'campo': for (const [i, f] of [392, 494, 587].entries()) nota(c, t + i * 0.12, f, 0.5, 0.16, 'triangle'); break
     case 'rafaga': soplo(c, t, 1.3, 620, 0.32, 0.9); soplo(c, t + 0.25, 1, 940, 0.18, 1.4); break
     case 'tactica': nota(c, t, 440, 0.12, 0.12, 'triangle', 660); nota(c, t + 0.1, 660, 0.24, 0.12); break
     case 'victoria': [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => nota(c, t + i * 0.13, f, i === 6 ? 1.1 : 0.32, 0.17)); break

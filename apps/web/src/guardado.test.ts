@@ -31,11 +31,21 @@ test('una partida del formato viejo no se abre, pero se avisa', () => {
     expect(partidaGuardada()).toBeNull()
     expect(hayPartidaVieja()).toBe(true)
   }
-  expect(VERSION).toBe(3)
+  expect(VERSION).toBe(4)
   guardar(nueva())
   expect(hayPartidaVieja()).toBe(false)
   caja.set('vendaval.partida', '{')
   expect(hayPartidaVieja()).toBe(false)
+})
+test('una de cuando había viento se sigue jugando', () => {
+  const { terreno: _, ...e } = nueva()
+  const { terreno: __, ...o } = e.opciones
+  caja.set('vendaval.partida', JSON.stringify({ v: 1, marcas: [], eventos: [{ tipo: 'viento_cambio', ronda: 1, viento: 'popa', pronostico: 'calma' }], estado: { ...e, version: 3, viento: 'popa', pronostico: 'calma', opciones: { ...o, viento: true } } }))
+  expect(hayPartidaVieja()).toBe(false)
+  const g = partidaGuardada()!
+  expect(g.estado).toMatchObject({ version: VERSION, terreno: 'despejado', opciones: { terreno: true } })
+  expect(g.eventos[0]!.tipo).toBe('terreno_cambio')
+  expect(() => aplicar(g.estado, { tipo: 'elegir_pais', jugador: e.orden[0]!, territorio: 'brasil' })).not.toThrow()
 })
 test('borrar no deja nada y quedarse sin espacio no rompe', () => {
   guardar(nueva())

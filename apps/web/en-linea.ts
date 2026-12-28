@@ -20,7 +20,7 @@ const foto = (n: string): string => join(RAIZ, 'docs', 'capturas', `${n}.png`)
 interface Caso { nombre: string; puerto: number; gente: { nombre: string; ancho: number; alto: number }[]; bots: number; opciones: string[]; fotos: boolean }
 const CASOS: Caso[] = [
   { nombre: 'compu y celular', puerto: 5183, gente: [{ nombre: 'Agus', ancho: 1440, alto: 900 }, { nombre: 'Valen', ancho: 390, alto: 844 }], bots: 0, opciones: [], fotos: true },
-  { nombre: 'tres personas y un bot, todo prendido', puerto: 5193, gente: [{ nombre: 'Agus', ancho: 1920, alto: 945 }, { nombre: 'Valen', ancho: 844, alto: 390 }, { nombre: 'Lola', ancho: 375, alto: 667 }], bots: 1, opciones: ['Viento', 'Cartas tácticas', 'Comandante', 'Partida corta'], fotos: false },
+  { nombre: 'tres personas y un bot, todo prendido', puerto: 5193, gente: [{ nombre: 'Agus', ancho: 1920, alto: 945 }, { nombre: 'Valen', ancho: 844, alto: 390 }, { nombre: 'Lola', ancho: 375, alto: 667 }], bots: 1, opciones: ['Cartas tácticas', 'Comandante', 'Partida corta'], fotos: false },
 ]
 const TAMANOS = [[1920, 945], [1366, 650], [1440, 900], [1024, 768], [768, 1024], [844, 390], [667, 375], [390, 844], [375, 667]] as const
 const navegador = await chromium.launch({ channel: 'chrome' })

@@ -4,7 +4,6 @@
  * Los nombres en inglés son los de Natural Earth (paquete world-atlas). Las coordenadas son [longitud, latitud].
  */
 import { readFileSync } from 'node:fs'
-import type { Eje } from '../src/tipos.ts'
 
 export type LonLat = [number, number]
 export interface DefTerritorio {
@@ -150,25 +149,25 @@ export const CORTES: { pais: string; linea: LonLat[]; en: LonLat; a: string }[] 
 ]
 
 /** `cruza`: del primero se sale por el borde izquierdo del mapa, a esa latitud, y se entra al segundo por el derecho. */
-export interface DefRuta { entre: [string, string]; eje: Eje; puntos: LonLat[]; cruza?: number }
+export interface DefRuta { entre: [string, string]; puntos: LonLat[]; cruza?: number }
 /** Rutas marítimas: de costa a costa. Si hay un punto en el medio, la línea pasa por ahí. */
 export const RUTAS: DefRuta[] = [
-  { entre: ['canada', 'groenlandia'], eje: 'NS', puntos: [[-63, 67], [-53.5, 68]] },
-  { entre: ['groenlandia', 'reino_unido'], eje: 'NS', puntos: [[-41, 62.5], [-25, 58.5], [-6, 58.2]] },
-  { entre: ['estados_unidos', 'cuba'], eje: 'NS', puntos: [[-80.8, 26], [-80.3, 23]] },
-  { entre: ['reino_unido', 'francia'], eje: 'NS', puntos: [[-1.3, 50.8], [-1, 49.4]] },
-  { entre: ['suecia', 'alemania'], eje: 'NS', puntos: [[13.8, 55.5], [13.3, 54.5]] },
-  { entre: ['espana', 'argelia'], eje: 'NS', puntos: [[-2.3, 36.9], [-2.2, 35.2]] },
-  { entre: ['grecia', 'egipto'], eje: 'NS', puntos: [[22.5, 36.7], [23.5, 32.7]] },
-  { entre: ['kamchatka', 'japon'], eje: 'NS', puntos: [[156.6, 51.2], [145.2, 43.6]] },
-  { entre: ['vietnam', 'indonesia'], eje: 'NS', puntos: [[106.5, 9.8], [109.3, 1.8]] },
-  { entre: ['indonesia', 'australia'], eje: 'NS', puntos: [[124.5, -9.8], [128, -14.6]] },
-  { entre: ['estados_unidos', 'kamchatka'], eje: 'EO', cruza: 67, puntos: [[-166.5, 64.5], [-171, 64.6]] },
-  { entre: ['chile', 'nueva_zelanda'], eje: 'EO', cruza: -29.2, puntos: [[-71.9, -29.2], [175.9, -37.2]] },
-  { entre: ['brasil', 'nigeria'], eje: 'EO', puntos: [[-35.5, -5.5], [-21, 1], [-8, 4.4]] },
-  { entre: ['mexico', 'cuba'], eje: 'EO', puntos: [[-87, 21], [-84.6, 21.9]] },
-  { entre: ['reino_unido', 'suecia'], eje: 'EO', puntos: [[-2, 57.5], [6, 58.5]] },
-  { entre: ['china', 'japon'], eje: 'EO', puntos: [[129.4, 36], [132.5, 35.3]] },
-  { entre: ['india', 'indonesia'], eje: 'EO', puntos: [[81.5, 7.5], [89, 4.5], [95.5, 5]] },
-  { entre: ['australia', 'nueva_zelanda'], eje: 'EO', puntos: [[150.2, -36.5], [161, -39], [172.6, -41]] },
+  { entre: ['canada', 'groenlandia'], puntos: [[-63, 67], [-53.5, 68]] },
+  { entre: ['groenlandia', 'reino_unido'], puntos: [[-41, 62.5], [-25, 58.5], [-6, 58.2]] },
+  { entre: ['estados_unidos', 'cuba'], puntos: [[-80.8, 26], [-80.3, 23]] },
+  { entre: ['reino_unido', 'francia'], puntos: [[-1.3, 50.8], [-1, 49.4]] },
+  { entre: ['suecia', 'alemania'], puntos: [[13.8, 55.5], [13.3, 54.5]] },
+  { entre: ['espana', 'argelia'], puntos: [[-2.3, 36.9], [-2.2, 35.2]] },
+  { entre: ['grecia', 'egipto'], puntos: [[22.5, 36.7], [23.5, 32.7]] },
+  { entre: ['kamchatka', 'japon'], puntos: [[156.6, 51.2], [145.2, 43.6]] },
+  { entre: ['vietnam', 'indonesia'], puntos: [[106.5, 9.8], [109.3, 1.8]] },
+  { entre: ['indonesia', 'australia'], puntos: [[124.5, -9.8], [128, -14.6]] },
+  { entre: ['estados_unidos', 'kamchatka'], cruza: 67, puntos: [[-166.5, 64.5], [-171, 64.6]] },
+  { entre: ['chile', 'nueva_zelanda'], cruza: -29.2, puntos: [[-71.9, -29.2], [175.9, -37.2]] },
+  { entre: ['brasil', 'nigeria'], puntos: [[-35.5, -5.5], [-21, 1], [-8, 4.4]] },
+  { entre: ['mexico', 'cuba'], puntos: [[-87, 21], [-84.6, 21.9]] },
+  { entre: ['reino_unido', 'suecia'], puntos: [[-2, 57.5], [6, 58.5]] },
+  { entre: ['china', 'japon'], puntos: [[129.4, 36], [132.5, 35.3]] },
+  { entre: ['india', 'indonesia'], puntos: [[81.5, 7.5], [89, 4.5], [95.5, 5]] },
+  { entre: ['australia', 'nueva_zelanda'], puntos: [[150.2, -36.5], [161, -39], [172.6, -41]] },
 ]

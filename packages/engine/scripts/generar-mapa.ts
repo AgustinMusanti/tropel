@@ -239,7 +239,7 @@ function ancho(id: string): { punto: P; radio: number } {
 
 // ---------- Rutas ----------
 
-const rutas = RUTAS.map(({ entre, eje, puntos, cruza }) => {
+const rutas = RUTAS.map(({ entre, puntos, cruza }) => {
   for (const id of entre) if (!defs.some((t) => t.id === id)) throw new Error(`Ruta a "${id}", que no existe`)
   let path: string, medio: P, largo: number
   const p = puntos.map(enMapa)
@@ -258,7 +258,7 @@ const rutas = RUTAS.map(({ entre, eje, puntos, cruza }) => {
     medio = [r1((a[0] + 2 * m[0] + b[0]) / 4), r1((a[1] + 2 * m[1] + b[1]) / 4)]
     largo = Math.hypot(a[0] - b[0], a[1] - b[1])
   }
-  return { id: entre.join('-'), entre, eje, path, medio, largo: Math.round(largo), ...(borde === undefined ? {} : { borde }) }
+  return { id: entre.join('-'), entre, path, medio, largo: Math.round(largo), ...(borde === undefined ? {} : { borde }) }
 })
 
 // ---------- Salida ----------
@@ -313,6 +313,6 @@ if (vista) {
   writeFileSync(vista, `<svg xmlns="http://www.w3.org/2000/svg" width="${ANCHO}" height="${ALTO}" viewBox="0 0 ${ANCHO} ${ALTO}"><rect width="100%" height="100%" fill="#c4d0c8"/><path d="${datos.fondo}" fill="#ddd"/>` +
     datos.territorios.map((t) => `<path d="${t.path}" fill="${col[t.region]}" stroke="#432" stroke-width="1.5"/>`).join('') + `<path d="${datos.internas}" fill="none" stroke="#432" stroke-opacity=".3"/>` +
     datos.territorios.map((t) => `<circle cx="${t.ficha[0]}" cy="${t.ficha[1]}" r="21" fill="#fff"/>${t.guia ? `<path d="M${t.ficha.join(' ')}L${t.guia.join(' ')}" stroke="#000"/>` : ''}<text x="${t.ficha[0]}" y="${t.ficha[1] + 36}" font-size="15" text-anchor="middle">${t.nombre}</text>`).join('') +
-    rutas.map((r) => `<path d="${r.path}" fill="none" stroke="${r.eje === 'NS' ? 'red' : 'blue'}" stroke-width="3"/>`).join('') +
+    rutas.map((r) => `<path d="${r.path}" fill="none" stroke="red" stroke-width="3"/>`).join('') +
     datos.regiones.map((r) => `<text x="${r.rotulo[0]}" y="${r.rotulo[1]}" font-size="26" text-anchor="middle">${r.nombre}</text>`).join('') + '</svg>')
 }

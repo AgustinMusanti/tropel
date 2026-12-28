@@ -1,4 +1,4 @@
-import { CONFIG, debeCanjear, INFO_TACTICA, MAPA, motivoNoBono, motivoNoPasoSecreto, nombre, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
+import { CONFIG, debeCanjear, INFO_TACTICA, motivoNoBono, motivoNoPasoSecreto, nombre, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
 import { elegirModo, jugar, turnoDe } from '../juego.ts'
@@ -69,11 +69,8 @@ function Tactica({ v, carta, hacer, alCerrar }: { v: Vista; carta: Carta; hacer:
     return <div className="a-quien"><p>¿A quién espiás?</p>{v.jugadores.filter((j) => j.id !== yo && j.vivo).map((j) => <button key={j.id} type="button" className="boton" onClick={() => hacer({ ...base, rival: j.id }, true)}>{j.nombre}</button>)}</div>
   }
   if (t === 'paso_secreto') {
-    const rutas = MAPA.rutas.filter((r) => motivoNoPasoSecreto(v, yo, r.id) === null)
-    if (!rutas.length) return <p className="aclaracion">Todas las rutas están abiertas: guardala para otro momento.</p>
-    // Primero las que salen de un país propio.
-    const mia = (ids: readonly string[]): number => Number(ids.some((id) => v.territorios[id]!.dueno === yo))
-    return <div className="a-quien"><p>¿Qué ruta abrís?</p>{rutas.sort((a, b) => mia(b.entre) - mia(a.entre)).map((r) => <button key={r.id} type="button" className="boton" onClick={() => hacer({ ...base, ruta: r.id })}>{r.entre.map(nombre).join(' – ')}</button>)}</div>
+    const no = motivoNoPasoSecreto(v)
+    if (no) return <p className="aclaracion">{no}</p>
   }
   const enMapa = t === 'niebla' || t === 'muralla' || t === 'leva' || t === 'sabotaje'
   return <button type="button" className="boton principal" onClick={() => { if (enMapa) { alCerrar(); elegirModo({ tipo: 'tactica', carta: carta.id, tactica: t }) } else hacer(base) }}>{enMapa ? `Elegir dónde va ${INFO_TACTICA[t].nombre}` : `Jugar ${INFO_TACTICA[t].nombre}`}</button>

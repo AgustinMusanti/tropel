@@ -49,9 +49,6 @@ ${PUNTOS[Math.min(6, Math.max(1, n))]!.map(([x, y]) => `<circle cx="${x}" cy="${
 export const polvo = `
 <svg viewBox="-30 -24 60 48" width="60" height="48" aria-hidden="true"><path d="M-22 8c-7-2-6-12 2-12 0-9 12-12 16-5 4-8 17-6 17 3 9-1 11 11 3 13 1 7-10 10-14 4-5 7-17 6-18-1-3 1-5 0-6-2z"/><path class="rulo" d="M-14 4c1-5 8-5 8 0M4 2c1-6 9-5 9 1"/></svg>`
 
-/** Una racha de viento, dibujada de izquierda a derecha. */
-export const racha = `
-<svg viewBox="0 0 260 44" width="260" height="44" aria-hidden="true"><path d="M2 27C62 9 118 36 188 20c26-6 43 3 34 12-7 7-19 1-14-7"/><path d="M52 40c40-8 62 3 98-3"/></svg>`
 export const almena = `
 <svg viewBox="0 0 96 48" width="96" height="48" aria-hidden="true"><path d="M3 46V7h15v11h12V7h15v11h12V7h15v11h6V7h15v39z"/><path class="junta" d="M3 31h90M26 18v13M62 18v13M44 31v15M78 31v15M14 31v15"/></svg>`
 export const barril = `

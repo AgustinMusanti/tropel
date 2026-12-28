@@ -6,7 +6,7 @@ import { callarTodo, hayAudio, turnoDe, usarJuego } from '../juego.ts'
 import { alternarCompleta, usarPantalla } from '../pantalla.ts'
 import { Escudo } from '../tablero/Escudo.tsx'
 import { Reloj } from './Reloj.tsx'
-import { PanelViento } from './Viento.tsx'
+import { PlacaTerreno } from './Terreno.tsx'
 
 /** Jugadores, registro y ajustes: todo en una sola franja. */
 export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; registro: string; alAbrirOpciones: () => void }): ReactNode {
@@ -32,7 +32,7 @@ export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; reg
         })}
       </ol>
       <p className="registro" aria-live="polite">{registro}</p>
-      {vista.opciones.viento && <PanelViento viento={vista.viento} pronostico={vista.pronostico} ronda={vista.ronda} />}
+      {vista.opciones.terreno && <PlacaTerreno terreno={vista.terreno} pronostico={vista.pronostico} ronda={vista.ronda} />}
       <div className="ajustes">
         {celular && puede && <button type="button" aria-label={completa ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={alternarCompleta}><Icono de={completa ? 'achicar' : 'completa'} /></button>}
         <button type="button" aria-label={sonido ? 'Silenciar' : 'Activar el sonido'} aria-pressed={!sonido} onClick={callarTodo}><Icono de={sonido ? 'sonido' : 'silencio'} /></button>

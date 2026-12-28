@@ -83,7 +83,7 @@ describe('reparto por elección', () => {
     for (const n of [2, 3, 4, 5, 6]) for (let s = 0; s < 20; s++) {
       const { estado: e, eventos } = crearPartida({ semilla: s, opciones: { repartoAlAzar: true }, jugadores: CASAS.slice(0, n).map((casa) => ({ nombre: casa, casa, control: 'humano' })) })
       expect(e.fase).toBe('ubicacion')
-      expect(eventos.map((x) => x.tipo)).toEqual(['partida_iniciada', 'neutrales_ubicados'])
+      expect(eventos.map((x) => x.tipo)).toEqual(['partida_iniciada', 'terreno_cambio', 'neutrales_ubicados'])
       for (const j of e.jugadores) expect(cuantosTiene(e, j.id)).toBe(CONFIG.preparacion[n]!.territorios)
       expect(MAPA.regiones.some((r) => new Set(r.territorios.map((t) => e.territorios[t]!.dueno)).size === 1)).toBe(false)
     }
