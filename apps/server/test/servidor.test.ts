@@ -1,4 +1,4 @@
-import { decidir, IDS_OBJETIVOS, turnoDe, type Carta, type Estado, type Evento, type Vista } from '@vendaval/engine'
+import { decidir, IDS_OBJETIVOS, PERSONAJES, turnoDe, type Carta, type Estado, type Evento, type Vista } from '@vendaval/engine'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -360,4 +360,12 @@ it('a quien manda mensajes sin parar se le corta', async () => {
   await new Promise((ok) => ws.once('open', ok))
   for (let i = 0; i < 200; i++) ws.send('{"t":"latido"}')
   await hasta(() => cerro, 'el corte')
+})
+it('los bots llegan con nombre y estilo, sin repetir, y los ven todos', async () => {
+  const [a, b] = await armar(['Agus', 'Valen'], 4) as [Aparato, Aparato]
+  const bots = a.sala!.lugares.slice(2)
+  expect(new Set(a.sala!.lugares.map((l) => l.nombre)).size).toBe(6)
+  for (const l of bots) expect(PERSONAJES.find((p) => p.nombre === l.nombre)?.estilo).toBe(l.estilo)
+  expect(a.sala!.lugares.slice(0, 2).map((l) => l.estilo)).toEqual([null, null])
+  expect(b.vista!.jugadores.map((j) => j.estilo)).toEqual(a.sala!.lugares.map((l) => l.estilo))
 })

@@ -1,4 +1,4 @@
-import { aplicar, crearPartida, decidir, jugadorActivo, vistaPara, type Casa, type Estado, type Evento, type Opciones } from '../src/index.ts'
+import { aplicar, crearPartida, decidir, jugadorActivo, vistaPara, type Casa, type Estado, type Estilo, type Evento, type Opciones } from '../src/index.ts'
 import { siguiente } from '../src/azar.ts'
 import type { Nivel } from '../src/bots.ts'
 
@@ -8,9 +8,10 @@ export interface Final { estado: Estado; acciones: number; trabada: boolean }
 /** Juega una partida completa entre bots. Cada bot recibe solo su vista. */
 export function jugar(
   semilla: number, niveles: Nivel[], opciones: Partial<Opciones> = {}, alPaso?: (e: Estado, ev: Evento[]) => void, maxRondas = 80, sinObras: (jugador: number) => boolean = () => false,
+  estilos: (Estilo | null)[] = [],
 ): Final {
   let { estado } = crearPartida({
-    semilla, opciones, jugadores: niveles.map((control, i) => ({ nombre: `Bot ${i + 1}`, casa: CASAS[i]!, control, ...(opciones.equipos && { equipo: i % 2 }) })),
+    semilla, opciones, jugadores: niveles.map((control, i) => ({ nombre: `Bot ${i + 1}`, casa: CASAS[i]!, control, estilo: estilos[i] ?? null, ...(opciones.equipos && { equipo: i % 2 }) })),
   })
   const az = { azar: semilla ^ 0x5bd1e995 }
   const rnd = (): number => siguiente(az)

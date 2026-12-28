@@ -16,7 +16,7 @@ import {
   motivoNoSabotear, puntosDe, refuerzosDe, regionCompleta, territoriosDe,
 } from './tablero.ts'
 import {
-  NEUTRAL, VERSION, type Accion, type Carta, type Casa, type Control, type Estado, type Evento, type Jugador,
+  NEUTRAL, VERSION, type Accion, type Carta, type Casa, type Control, type Estado, type Estilo, type Evento, type Jugador,
   type MotivoVictoria, type Opciones, type Pacto, type Turno,
 } from './tipos.ts'
 
@@ -33,7 +33,7 @@ const esCantidad = (n: unknown, max: number, min = 1): n is number =>
 
 export interface ConfigPartida {
   semilla: number
-  jugadores: { nombre: string; casa: Casa; control: Control; /** 0 o 1: hace falta en 2 contra 2. */ equipo?: number | null }[]
+  jugadores: { nombre: string; casa: Casa; control: Control; estilo?: Estilo | null; /** 0 o 1: hace falta en 2 contra 2. */ equipo?: number | null }[]
   opciones?: Partial<Opciones>
 }
 export interface Paso { estado: Estado; eventos: Evento[] }
@@ -62,7 +62,7 @@ export function crearPartida(cfg: ConfigPartida): Paso {
   const objetivos = mezclar(az, IDS_OBJETIVOS)
   const jugadores = cfg.jugadores.map((j, id): Jugador => {
     return {
-      id, nombre: j.nombre, casa: j.casa, control: j.control, equipo: opciones.equipos ? j.equipo! : null, vivo: true,
+      id, nombre: j.nombre, casa: j.casa, control: j.control, estilo: j.control === 'humano' ? null : j.estilo ?? null, equipo: opciones.equipos ? j.equipo! : null, vivo: true,
       comandante: { territorio: null, vuelveEn: 0, reubicable: false }, porUbicar: 0, reserva: 0,
       listo: false, deshacer: [], mano: [], objetivo: opciones.equipos ? '' : objetivos[id]!,
     }

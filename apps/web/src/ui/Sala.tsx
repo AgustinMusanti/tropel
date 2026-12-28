@@ -6,7 +6,7 @@ import { CASAS, Emblema } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
 import { despertarSonido } from '../animacion/sonido.ts'
 import { acostar } from '../pantalla.ts'
-import { ORDEN } from '../nombres.ts'
+import { decirBot, ORDEN } from '../nombres.ts'
 import { dejarSala, enSala, entrarASala, linkDe, usarSala } from '../sala.ts'
 import { METALES, Modo, TituloEquipo } from './Equipos.tsx'
 import { prendidas, Reglas, tiempoDe } from './Reglas.tsx'
@@ -93,7 +93,7 @@ function Espera({ sala, yo, conectado, error }: { sala: SalaVista; yo: number; c
           {grupo.map(({ l, i }) => (
             <li key={l.casa} style={colores(l.casa)}>
               <span className="sello"><Emblema casa={l.casa} /></span>
-              <span><strong>{l.nombre}</strong>{i === yo ? ' (vos)' : ''}<small>{l.control === 'tranquilo' ? 'Bot tranquilo' : l.control === 'picante' ? 'Bot picante' : !l.conectado ? 'Se desconectó, esperando…' : i === 0 ? 'Armó la sala' : 'Listo'}</small></span>
+              <span><strong>{l.nombre}</strong>{i === yo ? ' (vos)' : ''}<small>{l.control !== 'humano' ? decirBot(l) : !l.conectado ? 'Se desconectó, esperando…' : i === 0 ? 'Armó la sala' : 'Listo'}</small></span>
               {creador && enEquipos && <button type="button" className="quitar cambia" aria-label={`Pasar a ${l.nombre} al equipo ${METALES[1 - l.equipo]}`} onClick={() => enSala({ t: 'cambiar_equipo', lugar: i })}><Icono de="cambiar" /></button>}
               {creador && i > 0 && <button type="button" className="quitar" aria-label={`Sacar a ${l.nombre}`} onClick={() => enSala({ t: 'sacar', lugar: i })}><Icono de="cerrar" /></button>}
             </li>

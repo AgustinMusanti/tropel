@@ -3,8 +3,8 @@
  * El servidor es el único que tiene el estado completo; hacia afuera salen solo `vistaPara` y `eventosPara`.
  */
 import {
-  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, equipoDe, estadoAlDia, eventosAlDia, eventosPara, opcionesAlDia, segundosDe, turnoDe, vistaPara,
-  type Accion, type Casa, type Estado, type Evento, type Opciones,
+  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, equipoDe, estadoAlDia, eventosAlDia, eventosPara, opcionesAlDia, segundosDe, sortearPersonaje, turnoDe, vistaPara,
+  type Accion, type Casa, type Estado, type Estilo, type Evento, type Opciones,
 } from '@vendaval/engine'
 import { randomInt, randomUUID } from 'node:crypto'
 import type { Deposito, LugarGuardado, SalaGuardada } from './guardado.ts'
@@ -26,7 +26,6 @@ export interface Ajustes {
 /** Sin letras que se confundan ni vocales, así no se arman palabras. */
 const LETRAS = 'BCDFGHJKLMNPQRSTVWXZ'
 const MEMORIA = 400, SALAS_MAX = 300
-const NOMBRES_BOT = ['Nico', 'Lola', 'Fede', 'Juana', 'Tito', 'Agus']
 const ORDEN: Casa[] = ['brasa', 'petrel', 'anzuelo', 'junco', 'nacar', 'nudo']
 /** El azar se renueva en cada jugada con el del sistema: ni mirando todos los dados se puede adivinar el próximo. */
 const azarNuevo = (): number => randomInt(-(2 ** 31), 2 ** 31)
@@ -69,21 +68,21 @@ class Sala {
     this.deposito.guardar({
       v: 1, codigo: this.codigo, tocada: this.tocada, opciones: this.opciones, n: this.n, estado: this.estado, eventos: this.eventos,
       reloj: this.reloj && { clave: this.reloj.clave, resta: this.loQueResta() },
-      lugares: this.lugares.map(({ nombre, casa, control, llave, suplente, equipo }) => ({ nombre, casa, control, llave, suplente, equipo })),
+      lugares: this.lugares.map(({ nombre, casa, control, llave, suplente, equipo, estilo }) => ({ nombre, casa, control, llave, suplente, equipo, estilo })),
     })
   }
   cerrar(): void { clearTimeout(this.bot); clearTimeout(this.aviso); for (const l of this.lugares) clearTimeout(l.reloj) }
 
   // ---------- Quién está ----------
 
-  sentar(nombre: string, casa: Casa, control: LugarGuardado['control']): Lugar {
+  sentar(nombre: string, casa: Casa, control: LugarGuardado['control'], estilo: Estilo | null = null): Lugar {
     exigir(!this.estado, 'Esa partida ya empezó.')
     exigir(this.lugares.length < (this.opciones.equipos ? CONFIG.equipos.jugadores : CONFIG.jugadoresMax), 'La sala está llena.')
     exigir(nombre, 'Falta tu nombre.')
     exigir(!this.lugares.some((l) => l.nombre.toLowerCase() === nombre.toLowerCase()), 'Ya hay alguien con ese nombre.')
     const otro = this.lugares.find((l) => l.casa === casa)
     exigir(!otro, `Ese color ya lo tiene ${otro?.nombre}.`)
-    const l: Lugar = { nombre, casa, control, llave: control === 'humano' ? randomUUID() : null, suplente: false, equipo: this.equipoLibre(), aparatos: new Set(), conectado: true, reloj: undefined }
+    const l: Lugar = { nombre, casa, control, estilo, llave: control === 'humano' ? randomUUID() : null, suplente: false, equipo: this.equipoLibre(), aparatos: new Set(), conectado: true, reloj: undefined }
     this.lugares.push(l)
     return l
   }
@@ -152,9 +151,9 @@ class Sala {
     for (const d of l!.aparatos) this.mandarA(d, { t: 'error', texto: 'Ya no estás en la sala.', afuera: true })
   }
   sumarBot(nivel: 'tranquilo' | 'picante'): void {
-    const casa = ORDEN.find((c) => !this.lugares.some((l) => l.casa === c)), usados = this.lugares.map((l) => l.nombre.toLowerCase())
+    const casa = ORDEN.find((c) => !this.lugares.some((l) => l.casa === c)), quien = sortearPersonaje(this.lugares.map((l) => l.nombre), Math.random)
     exigir(casa, 'La sala está llena.')
-    this.sentar(NOMBRES_BOT.find((n) => !usados.includes(n.toLowerCase())) ?? `Bot ${this.lugares.length}`, casa, nivel)
+    this.sentar(quien.nombre, casa, nivel, quien.estilo)
   }
 
   // ---------- Jugar ----------
@@ -166,7 +165,7 @@ class Sala {
       exigir(this.lugares.filter((l) => l.equipo === 0).length === 2, 'Tienen que quedar dos por equipo.')
     }
     exigir(this.lugares.length >= CONFIG.jugadoresMin, 'Hacen falta al menos dos jugadores.')
-    const { estado, eventos } = crearPartida({ semilla: azarNuevo(), opciones: this.opciones, jugadores: this.lugares.map(({ nombre, casa, control, equipo }) => ({ nombre, casa, control, equipo })) })
+    const { estado, eventos } = crearPartida({ semilla: azarNuevo(), opciones: this.opciones, jugadores: this.lugares.map(({ nombre, casa, control, equipo, estilo }) => ({ nombre, casa, control, equipo, estilo: estilo ?? null })) })
     // El mazo se mezcla aparte: que nadie pueda deducirlo de lo que se ve al empezar.
     for (let i = estado.mazo.length - 1; i > 0; i--) { const k = randomInt(i + 1); [estado.mazo[i], estado.mazo[k]] = [estado.mazo[k]!, estado.mazo[i]!] }
     this.estado = estado
@@ -251,7 +250,7 @@ class Sala {
   }
   async contarSala(solo?: Dispositivo): Promise<void> {
     const direccion = await this.ajustes.direccion()
-    const lugares = this.lugares.map(({ nombre, casa, control, conectado, suplente, llave, equipo }) => ({ nombre, casa, control, conectado: llave === null || conectado, suplente, equipo }))
+    const lugares = this.lugares.map(({ nombre, casa, control, conectado, suplente, llave, equipo, estilo }) => ({ nombre, casa, control, conectado: llave === null || conectado, suplente, equipo, estilo: estilo ?? null }))
     const contar = (d: Dispositivo, yo: number | null): void => {
       if (!solo || solo === d) this.mandarA(d, { t: 'sala', sala: { codigo: this.codigo, yo, lugares, opciones: this.opciones, empezada: this.estado !== null, direccion } })
     }

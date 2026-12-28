@@ -1,4 +1,4 @@
-import { avanceObjetivo, cuantosTiene, dominioDe, equipoDe, objetivo, puntosDe, type Vista } from '@vendaval/engine'
+import { nombreCorto, avanceObjetivo, cuantosTiene, dominioDe, equipoDe, objetivo, puntosDe, type Vista } from '@vendaval/engine'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { CASAS, Emblema } from '../casas.tsx'
 import { juntos, METALES } from './Equipos.tsx'
@@ -33,7 +33,7 @@ export function Final({ vista: v }: { vista: Vista }): ReactNode {
     <div className="velo" style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>
       <section className="papel cartel final" role="dialog" aria-modal="true" aria-labelledby="titulo-final">
         {equipos ? <span className="pareja">{ganan.map((id) => { const q = CASAS[v.jugadores[id]!.casa]; return <span key={id} style={{ '--casa': q.color, '--sobre': q.sobre } as CSSProperties}><Escudo casa={v.jugadores[id]!.casa} equipo={v.jugadores[id]!.equipo} className="grande" /></span> })}</span> : <Escudo casa={g.casa} className="grande" />}
-        <h2 id="titulo-final">{equipos ? `Ganaron ${juntos(ganan.map((id) => v.jugadores[id]!.nombre))}` : `Ganó ${g.nombre}`}</h2>
+        <h2 id="titulo-final">{equipos ? `Ganaron ${juntos(ganan.map((id) => nombreCorto(v.jugadores[id]!.nombre)))}` : `Ganó ${g.nombre}`}</h2>
         <p>{motivo} Fueron {v.ronda} {v.ronda === 1 ? 'ronda' : 'rondas'}.</p>
         <table>
           <thead><tr><th scope="col">Jugador</th><th scope="col">{falta ? (paso ? `Países, ronda ${paso}` : 'Al empezar') : 'Países al final'}</th><th scope="col">{equipos ? 'Equipo' : 'Objetivo secreto'}</th></tr></thead>

@@ -1,8 +1,8 @@
-/** Las partidas guardadas con el viento (versión 3), sin catapultas ni castillos (4) o sin equipos ni pactos (5) se siguen jugando, con las reglas con que empezaron: se las pasa al formato de hoy. Las de antes tenían otro mapa y no se puede. */
+/** Las partidas guardadas con el viento (versión 3), sin catapultas ni castillos (4), sin equipos ni pactos (5) o sin estilos (6) se siguen jugando, con las reglas con que empezaron: se las pasa al formato de hoy. Las de antes tenían otro mapa y no se puede. */
 import { sortearTerreno } from './terreno.ts'
 import { VERSION, type Estado, type Evento, type Opciones } from './tipos.ts'
 
-export const seActualiza = (version: unknown): boolean => version === VERSION || version === 3 || version === 4 || version === 5
+export const seActualiza = (version: unknown): boolean => version === VERSION || version === 3 || version === 4 || version === 5 || version === 6
 
 export function opcionesAlDia(o: Opciones): Opciones {
   if ('equipos' in o) return o
@@ -14,6 +14,8 @@ export function estadoAlDia(viejo: Estado): Estado {
   if (de === VERSION) return viejo
   const { viento: _, ...e } = structuredClone(viejo) as Estado & { viento?: unknown }
   Object.assign(e, { version: VERSION, opciones: opcionesAlDia(e.opciones) })
+  for (const j of e.jugadores) j.estilo = null
+  if (de > 5) return e
   e.pactos = []
   e.turno.cartaDada = false
   for (const j of e.jugadores) j.equipo = null

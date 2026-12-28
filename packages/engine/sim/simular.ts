@@ -13,16 +13,20 @@
  *   npm run simular -- 1000 --duelo        la mitad de la mesa no construye: cuánto gana la otra mitad
  *   npm run simular -- 1000 --equipos     solo 2 contra 2 (sin esto, --doc lo suma al final)
  *   npm run simular -- 1000 --sin-pactos
+ *   npm run simular -- 1000 --sin-estilos  todos los bots parejos
  *   npm run simular -- 1000 --azar        con el reparto rápido al azar
  */
 import { writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import type { Nivel } from '../src/bots.ts'
-import { CONFIG, IDS_OBJETIVOS, objetivo, textoObjetivo, type MotivoVictoria } from '../src/index.ts'
+import { entero, mezclar } from '../src/azar.ts'
+import { CONFIG, ESTILOS, IDS_OBJETIVOS, INFO_ESTILO, NEUTRAL, objetivo, textoObjetivo, type Estado, type Estilo, type MotivoVictoria } from '../src/index.ts'
 import { jugar } from './partida.ts'
 
-interface Tanda { n: number; desde: number; hasta: number; nivel: Nivel; cfg: string; completo: boolean; azar: boolean; llano: boolean; obras: boolean; duelo: boolean; equipos: boolean; pactos: boolean }
+interface Tanda { n: number; desde: number; hasta: number; nivel: Nivel; cfg: string; completo: boolean; azar: boolean; llano: boolean; obras: boolean; duelo: boolean; equipos: boolean; pactos: boolean; conEstilos: boolean }
+/** Lo que hizo un jugador en toda la partida. */
+interface Hecho { estilo: Estilo | null; gano: number; turnos: number; asaltos: number; ataques: number; defendian: number; conquistas: number; aRivales: number; catapultas: number; castillos: number; propone: number; acepta: number; rechaza: number; rompe: number; regalos: number }
 /** Pisa valores de CONFIG solo en este proceso, para explorar. */
 function probar(cfg: string): void {
   for (const par of cfg.split(';').filter(Boolean)) {
@@ -34,19 +38,38 @@ function probar(cfg: string): void {
     obj[fin] = JSON.parse(valor)
   }
 }
-interface Fila { puesto: number; motivo: MotivoVictoria; rondas: number; ganador: string; objetivos: string[]; uso: Uso }
+interface Fila { puesto: number; motivo: MotivoVictoria; rondas: number; ganador: string; objetivos: string[]; uso: Uso; hechos: Hecho[] }
 interface Uso { catapulta: number; castillo: number; disparos: number; alCastillo: number; tomadas: number; perdidos: number; ganador: number; pactos: number; rotos: number; tropasDadas: number; cartasDadas: number }
 interface Salida { n: number; filas: Fila[]; trabadas: number }
 
 if (!isMainThread) {
-  const { n, desde, hasta, nivel, cfg, completo, azar, llano, obras, duelo, equipos, pactos } = workerData as Tanda
+  const { n, desde, hasta, nivel, cfg, completo, azar, llano, obras, duelo, equipos, pactos, conEstilos } = workerData as Tanda
   probar(cfg)
   const filas: Fila[] = []
   let trabadas = 0
   for (let s = desde; s < hasta; s++) {
     const uso: Uso = { catapulta: 0, castillo: 0, disparos: 0, alCastillo: 0, tomadas: 0, perdidos: 0, ganador: 0, pactos: 0, rotos: 0, tropasDadas: 0, cartasDadas: 0 }, hizo = new Set<number>()
-    const { estado: e, trabada } = jugar(s * 7919 + n, Array<Nivel>(n).fill(nivel), { repartoAlAzar: azar, terreno: !llano, obras, equipos, pactos, tacticas: completo, comandante: completo }, (_, ev) => {
+    // Independientes entre sí, como cuando se sortean los personajes.
+    const az = { azar: s * 104_729 + n * 31 }, estilos = Array.from({ length: n }, () => (conEstilos ? mezclar(az, ESTILOS)[entero(az, 4)]! : null))
+    const hechos = estilos.map((estilo): Hecho => ({ estilo, gano: 0, turnos: 0, asaltos: 0, ataques: 0, defendian: 0, conquistas: 0, aRivales: 0, catapultas: 0, castillos: 0, propone: 0, acepta: 0, rechaza: 0, rompe: 0, regalos: 0 }))
+    let previo: Estado | null = null
+    const { estado: e, trabada } = jugar(s * 7919 + n, Array<Nivel>(n).fill(nivel), { repartoAlAzar: azar, terreno: !llano, obras, equipos, pactos, tacticas: completo, comandante: completo }, (ahora, ev) => {
+      const antes = previo ?? ahora
+      previo = ahora
       for (const x of ev) {
+        if (x.tipo === 'turno_iniciado') hechos[x.jugador]!.turnos++
+        if (x.tipo === 'dados_tirados') {
+          const h = hechos[x.atacante]!
+          h.asaltos++
+          if (x.asalto === 1) { h.ataques++; h.defendian += antes.territorios[x.hacia]!.tropas }
+        }
+        if (x.tipo === 'pacto_propuesto') hechos[x.jugador]!.propone++
+        if (x.tipo === 'pacto_firmado') hechos[x.jugador]!.acepta++
+        if (x.tipo === 'pacto_rechazado') hechos[x.jugador]!.rechaza++
+        if (x.tipo === 'pacto_roto') hechos[x.jugador]!.rompe++
+        if (x.tipo === 'carta_dada' || (x.tipo === 'tropas_movidas' && x.para !== undefined)) hechos[x.jugador]!.regalos++
+        if (x.tipo === 'obra_construida') hechos[x.jugador]![x.obra === 'catapulta' ? 'catapultas' : 'castillos']++
+        if (x.tipo === 'territorio_conquistado') { hechos[x.jugador]!.conquistas++; if (x.anterior !== NEUTRAL) hechos[x.jugador]!.aRivales++ }
         if (x.tipo === 'obra_construida') { uso[x.obra]++; hizo.add(x.jugador) }
         if (x.tipo === 'pacto_firmado') uso.pactos++
         if (x.tipo === 'pacto_roto') uso.rotos++
@@ -55,11 +78,13 @@ if (!isMainThread) {
         if (x.tipo === 'catapulta_disparada') { uso.disparos++; if (x.blanco === 'castillo') uso.alCastillo++ }
         if (x.tipo === 'territorio_conquistado') { if (x.catapulta === 'tomada') uso.tomadas++; if (x.castillo) uso.perdidos++ }
       }
-    }, 80, (j) => duelo && j % 2 === s % 2)
+    }, 80, (j) => duelo && j % 2 === s % 2, estilos)
     if (trabada || !e.resultado) { trabadas++; continue }
     const g = e.resultado.ganador
     if (duelo) { uso.ganador = +(g % 2 !== s % 2) }
+    for (const [i, h] of hechos.entries()) h.gano = +(i === g || (equipos && e.jugadores[i]!.equipo === e.jugadores[g]!.equipo))
     filas.push({
+      hechos,
       puesto: e.orden.indexOf(g), motivo: e.resultado.motivo, rondas: e.ronda,
       ganador: e.jugadores[g]!.objetivo, objetivos: e.jugadores.map((j) => j.objetivo), uso: { ...uso, ganador: duelo ? uso.ganador : +hizo.has(g) },
     })
@@ -77,7 +102,7 @@ if (!isMainThread) {
   const obras = !process.argv.includes('--sin-obras')
   const duelo = process.argv.includes('--duelo')
   const breve = process.argv.includes('--breve')
-  const equipos = process.argv.includes('--equipos'), pactos = !process.argv.includes('--sin-pactos')
+  const equipos = process.argv.includes('--equipos'), pactos = !process.argv.includes('--sin-pactos'), conEstilos = !process.argv.includes('--sin-estilos') && !duelo
   /** Cantidad de jugadores; 22 es 2 contra 2. */
   const DOS = 22
   const cantidades = equipos ? [DOS] : arg('solo') ? [Number(arg('solo'))] : [2, 3, 4, 5, 6, ...(process.argv.includes('--doc') ? [DOS] : [])]
@@ -86,7 +111,7 @@ if (!isMainThread) {
 
   const paso = Math.ceil(partidas / hilos)
   const cola: Tanda[] = cantidades.flatMap((n) =>
-    Array.from({ length: Math.ceil(partidas / paso) }, (_, i) => ({ n: n === DOS ? 4 : n, equipos: n === DOS, pactos, desde: i * paso, hasta: Math.min(partidas, (i + 1) * paso), nivel, cfg, completo, azar, llano, obras, duelo })))
+    Array.from({ length: Math.ceil(partidas / paso) }, (_, i) => ({ n: n === DOS ? 4 : n, equipos: n === DOS, pactos, desde: i * paso, hasta: Math.min(partidas, (i + 1) * paso), nivel, cfg, completo, azar, llano, obras, duelo, conEstilos })))
   const salidas: Salida[] = []
   const trabajar = async (): Promise<void> => {
     for (let t = cola.shift(); t; t = cola.shift())
@@ -132,6 +157,21 @@ if (!isMainThread) {
     const media1 = (k: keyof Uso): string => (filas.reduce((s, f) => s + f.uso[k], 0) / total).toFixed(1), hubo = (k: keyof Uso): number => filas.filter((f) => f.uso[k] > 0).length / total
     if (dupla) decir(`- Entre compañeros, por partida: ${media1('tropasDadas')} pases de tropas y ${media1('cartasDadas')} cartas. Hay pases en ${pct(hubo('tropasDadas'), 0)} de las partidas y cartas en ${pct(hubo('cartasDadas'), 0)} (meta > 50 %): ${meta(hubo('tropasDadas') > 0.5 && hubo('cartasDadas') > 0.5)}.`)
     else if (n >= CONFIG.pactos.jugadoresMin && pactos) decir(`- Pactos por partida: ${media1('pactos')} firmados y ${media1('rotos')} rotos. Hay alguno en ${pct(hubo('pactos'), 0)} de las partidas (meta > 50 %): ${meta(hubo('pactos') > 0.5)}.`)
+    if (conEstilos) {
+      const hechos = filas.flatMap((f) => f.hechos), par = dupla ? 0.5 : 1 / n
+      const suma = (h: Hecho[], k: Exclude<keyof Hecho, 'estilo'>): number => h.reduce((s, x) => s + x[k], 0)
+      const de = ESTILOS.map((e) => { const h = hechos.filter((x) => x.estilo === e); return { e, h, vs: suma(h, 'gano') / h.length / par } })
+      const lejos = Math.max(...de.map((x) => Math.abs(x.vs - 1)))
+      decir(`- Estilos: ninguno gana más de un ${pct(lejos, 0)} por encima o por debajo de lo parejo (meta < 30 %): ${meta(lejos < 0.3)}.`)
+      decir()
+      const conPactos = !dupla && pactos && n >= CONFIG.pactos.jugadoresMin
+      decir(`| Estilo | Gana, contra lo parejo | Asaltos por turno | Tropas del país atacado | Conquistas a neutrales | Catapultas | Castillos |${conPactos ? ' Propone pactos | Acepta | Rompe |' : dupla ? ' Regalos al compañero |' : ''}`)
+      decir(`|---|---|---|---|---|---|---|${conPactos ? '---|---|---|' : dupla ? '---|' : ''}`)
+      for (const { e, h, vs } of de) {
+        const cada = (k: Exclude<keyof Hecho, 'estilo'>): string => (suma(h, k) / h.length).toFixed(2)
+        decir(`| ${INFO_ESTILO[e].nombre} | ${vs.toFixed(2)} | ${(suma(h, 'asaltos') / suma(h, 'turnos')).toFixed(1)} | ${(suma(h, 'defendian') / suma(h, 'ataques')).toFixed(1)} | ${pct(1 - suma(h, 'aRivales') / suma(h, 'conquistas'), 0)} | ${cada('catapultas')} | ${cada('castillos')} |${conPactos ? ` ${cada('propone')} | ${pct(suma(h, 'acepta') / (suma(h, 'acepta') + suma(h, 'rechaza')), 0)} | ${cada('rompe')} |` : dupla ? ` ${cada('regalos')} |` : ''}`)
+      }
+    }
     decir()
     if (dupla) continue
     const tasas = IDS_OBJETIVOS.map((id) => {
@@ -160,7 +200,7 @@ if (!isMainThread) {
     const intro = [
       '# Balance', '',
       `Generado con \`npm run simular -- ${partidas} --doc\`. No editar a mano.`, '',
-      `${partidas} partidas por cantidad de jugadores, todas entre bots de nivel "${nivel}" que solo ven lo que vería una persona en su lugar. ${completo ? 'Con tácticas y comandante' : 'Opciones de fábrica: sin tácticas ni comandante'}, ${llano ? 'sin' : 'con'} condiciones del terreno, ${obras ? 'con' : 'sin'} catapultas y castillos, ${pactos ? 'con' : 'sin'} pactos desde cuatro jugadores. Semillas fijas: el resultado se puede repetir.`, '',
+      `${partidas} partidas por cantidad de jugadores, todas entre bots de nivel "${nivel}" ${conEstilos ? 'con un estilo al azar cada uno, ' : ''}que solo ven lo que vería una persona en su lugar. ${completo ? 'Con tácticas y comandante' : 'Opciones de fábrica: sin tácticas ni comandante'}, ${llano ? 'sin' : 'con'} condiciones del terreno, ${obras ? 'con' : 'sin'} catapultas y castillos, ${pactos ? 'con' : 'sin'} pactos desde cuatro jugadores. Semillas fijas: el resultado se puede repetir.`, '',
       `Compensación por jugar después: ${Object.entries(CONFIG.compensacionPorPuesto).map(([n, c]) => `${c} (${n} jug.)`).join(', ')} tropas por puesto. "Gana cuando toca" es la proporción de partidas ganadas *por cumplir ese objetivo* entre las partidas en las que alguien lo tuvo.`, '',
     ]
     writeFileSync(new URL('../../../docs/balance.md', import.meta.url), [...intro, ...doc].join('\n'))

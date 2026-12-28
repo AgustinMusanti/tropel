@@ -1,5 +1,5 @@
 /** Lo que viaja entre cada dispositivo y el servidor. */
-import type { Accion, Casa, Control, Evento, Opciones, Vista } from '@vendaval/engine'
+import type { Accion, Casa, Control, Estilo, Evento, Opciones, Vista } from '@vendaval/engine'
 
 export type AlServidor =
   /** Para ver qué colores quedan antes de entrar. */
@@ -26,6 +26,8 @@ export interface Lugar {
   nombre: string
   casa: Casa
   control: Control
+  /** Cómo juega, si es un bot. */
+  estilo: Estilo | null
   conectado: boolean
   /** Un bot juega por esta persona hasta que vuelva. */
   suplente: boolean

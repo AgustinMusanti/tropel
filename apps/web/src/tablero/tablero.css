@@ -133,7 +133,9 @@
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores li { display: grid; grid-template: 17px 18px / auto auto auto; align-content: center; justify-content: start; gap: 0 5px; padding-block: 0; }
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .escudo { grid-row: 1 / 3; }
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores li:has(.reloj) .escudo { margin-block: 0; }
-  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .quien { display: block; grid-area: 1 / 2 / 2 / 4; max-width: none; font-size: clamp(11px, calc(var(--entra) * 1.85 / var(--letras)), 16px); line-height: 17px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .quien { display: contents; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .caracter { grid-area: 2 / 3; font-size: 13px; line-height: 18px; }
+  :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .como { grid-area: 1 / 2 / 2 / 4; font-weight: 800; font-size: clamp(11px, calc(var(--entra) * 1.85 / var(--letras)), 16px); line-height: 17px; }
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .dominio { grid-area: 2 / 2; line-height: 18px; }
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .dominio b { font-size: 17px; }
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .reloj { position: static; grid-area: 2 / 3; font-size: 13px; line-height: 14px; padding: 0 4px; align-self: center; }
@@ -143,5 +145,17 @@
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores li { gap: 0 4px; padding-inline: 5px 8px; }
   :is([data-jugadores='5'], [data-jugadores='6']) .jugadores .escudo { width: 29px; height: 34px; }
 }
-@container marco (min-width: 861px) and (max-width: 1180px) { [data-terreno='true']:is([data-jugadores='5'], [data-jugadores='6']) .jugadores .quien { display: none; } }
+@container marco (min-width: 861px) and (max-width: 1180px) and (min-height: 521px) { [data-terreno='true']:is([data-jugadores='5'], [data-jugadores='6']) .jugadores .quien { display: none; } }
 @media (prefers-reduced-motion: reduce) { .jugadores .activo::after { opacity: 0.6; } .lazos g { animation: none !important; } }
+/* Con cuatro en el celular, el nombre largo se achica antes que cortarse. */
+@container marco (max-height: 520px) and (orientation: landscape) {
+  .jugadores .quien:has(.caracter) { max-width: 78px; }
+  .quien .caracter i { display: none; }
+  .quien:has(.caracter) .como { font-size: clamp(11px, calc(140px / var(--letras)), 16px); line-height: 17px; }
+  .quien .caracter { font-size: 13px; line-height: 13px; }
+}
+/* Seis nombres con su etiqueta: se achican un poco, y la meta queda solo en la placa de quien juega para que el registro se lea. */
+@container marco (max-height: 520px) and (orientation: landscape) and (min-width: 730px) and (max-width: 900px) { [data-jugadores='6'] .jugadores:has(.caracter) { --entra: 62px; } [data-jugadores='6'] .jugadores:has(.caracter) li { padding-inline: 4px 6px; } }
+/* Más angosto no entran: quedan el escudo y el número, y el nombre se ve al tocar. */
+@container marco (max-height: 520px) and (orientation: landscape) and (max-width: 843px) { [data-jugadores='6'] .jugadores:has(.caracter) .quien { display: none; } }
+@container marco (min-width: 1401px) and (max-width: 1640px) { [data-jugadores='6'] .jugadores:has(.caracter) li:not(.activo) .meta { display: none; } }

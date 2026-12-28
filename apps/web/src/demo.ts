@@ -1,12 +1,15 @@
 /**
  * Mesa de muestra para revisar el diseño en `/demo-mesa`: la juegan los bots hasta un momento interesante.
- * `?jugadores=6` y `?completo` (tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último; `?terreno=nieve` elige la condición (despejado, nieve, barro, arena, mar_bravo, cosecha); `?obras` pone una catapulta y un castillo donde se ataca; `?refuerzos` vuelve al momento de construir; `?equipos` juega 2 contra 2; con cuatro o más, `?pacto` muestra uno firme y otro roto, y `?propuesta`, algo para contestar.
+ * `?jugadores=6` y `?completo` (tácticas y comandante) cambian la escena; `?eliminado` deja afuera a quien juega último; `?terreno=nieve` elige la condición (despejado, nieve, barro, arena, mar_bravo, cosecha); `?bots` sienta bots con los nombres más largos; `?obras` pone una catapulta y un castillo donde se ataca; `?refuerzos` vuelve al momento de construir; `?equipos` juega 2 contra 2; con cuatro o más, `?pacto` muestra uno firme y otro roto, y `?propuesta`, algo para contestar.
  */
 import {
-  aplicar, conexion, crearPartida, decidir, jugadorActivo, objetivosDeAtaque, pronosticoAtaque, territoriosDe, vistaPara,
+  aplicar, conexion, crearPartida, decidir, jugadorActivo, objetivosDeAtaque, PERSONAJES, pronosticoAtaque, territoriosDe, vistaPara,
   type Estado, type Evento, type Terreno, TERRENOS,
 } from '@vendaval/engine'
 import { NOMBRES, ORDEN } from './nombres.ts'
+
+/** Los nombres más largos, para ver que entren. */
+const LARGOS = ['Ricardo Corazón de León', 'Julio César', 'Juana de Arco', 'Gengis Kan', 'Juana Azurduy']
 
 export interface Escena { estado: Estado; eventos: Evento[]; desde: string; hacia: string }
 
@@ -18,7 +21,7 @@ export function escenaDeMuestra(): Escena {
   const terreno = TERRENOS.find((t) => t === (q.get('terreno') as Terreno | null)) ?? 'despejado'
   for (let semilla = 1; semilla < 400; semilla++) {
     let { estado } = crearPartida({
-      semilla, opciones: op, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ nombre: NOMBRES[i]!, casa, control: 'humano', ...(equipos && { equipo: i % 2 }) })),
+      semilla, opciones: op, jugadores: ORDEN.slice(0, n).map((casa, i) => ({ ...(q.has('bots') && i ? { nombre: LARGOS[i - 1]!, control: 'picante' as const, estilo: PERSONAJES.find((p) => p.nombre === LARGOS[i - 1])!.estilo } : { nombre: NOMBRES[i]!, control: 'humano' as const }), casa, ...(equipos && { equipo: i % 2 }) })),
     })
     const eventos: Evento[] = []
     let k = semilla

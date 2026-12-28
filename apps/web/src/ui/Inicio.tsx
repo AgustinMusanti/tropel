@@ -1,4 +1,4 @@
-import { CONFIG, type Casa, type Control } from '@vendaval/engine'
+import { CONFIG, INFO_ESTILO, sortearPersonaje, type Casa, type Control } from '@vendaval/engine'
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { despertarSonido } from '../animacion/sonido.ts'
 import { CASAS, Emblema } from '../casas.tsx'
@@ -16,8 +16,12 @@ import { EnSala, MiLugar } from './Sala.tsx'
 
 const CONTROLES: [Control, string][] = [['humano', 'Persona'], ['tranquilo', 'Bot tranquilo'], ['picante', 'Bot picante']]
 type Lugar = Mesa['jugadores'][number]
+const otroBot = (js: readonly Lugar[]): Pick<Lugar, 'nombre' | 'estilo'> => { const { nombre, estilo } = sortearPersonaje(js.map((j) => j.nombre), Math.random); return { nombre, estilo } }
+const otraPersona = (js: readonly Lugar[]): string => NOMBRES.find((n) => !js.some((j) => j.nombre.trim().toLowerCase() === n.toLowerCase())) ?? `Jugador ${js.length + 1}`
+/** Los bots se sortean de nuevo en cada partida. */
+const sortearBots = (js: readonly Lugar[]): Lugar[] => js.reduce<Lugar[]>((r, j) => [...r, j.control === 'humano' ? j : { ...j, ...otroBot([...r, ...js.filter((x) => x.control === 'humano')]) }], [])
 /** Se recuerda quiénes jugaron, no las opciones: una partida nueva arranca siempre con las de fábrica. */
-const inicial = (): Mesa => ({ jugadores: mesaGuardada()?.jugadores ?? [0, 1].map((i) => ({ nombre: NOMBRES[i]!, casa: ORDEN[i]!, control: 'humano' })), opciones: { ...CONFIG.opciones } })
+const inicial = (): Mesa => ({ jugadores: sortearBots(mesaGuardada()?.jugadores ?? [0, 1].map((i) => ({ nombre: NOMBRES[i]!, casa: ORDEN[i]!, control: 'humano' }))), opciones: { ...CONFIG.opciones } })
 
 export function Inicio(): ReactNode {
   const codigo = usarSala((s) => s.codigo)
@@ -91,13 +95,18 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
   const [mesa, setMesa] = useState(inicial)
   const { jugadores, opciones } = mesa
   const cambiar = (i: number, c: Partial<Lugar>): void => setMesa({ ...mesa, jugadores: jugadores.map((j, k) => (k === i ? { ...j, ...c } : j)) })
+  /** Al pasar de persona a bot, o al revés, cambia también quién es. */
+  const manejar = (i: number, control: Control): void => {
+    const eraBot = jugadores[i]!.control !== 'humano', otros = jugadores.filter((_, k) => k !== i)
+    cambiar(i, control === 'humano' ? { control, estilo: null, ...(eraBot && { nombre: otraPersona(otros) }) } : { control, ...(!eraBot && otroBot(otros)) })
+  }
   const libres = ORDEN.filter((c) => !jugadores.some((j) => j.casa === c))
   const nombres = jugadores.map((j) => j.nombre.trim().toLowerCase())
   const falta = nombres.some((n) => !n) ? 'Falta un nombre.'
     : new Set(nombres).size < nombres.length ? 'Hay dos nombres iguales.'
       : !jugadores.some((j) => j.control === 'humano') ? 'Tiene que jugar al menos una persona.' : null
   const otroMas = (js: Lugar[]): Lugar[] => [...js, {
-    nombre: NOMBRES.find((n) => !js.some((j) => j.nombre.trim().toLowerCase() === n.toLowerCase())) ?? `Jugador ${js.length + 1}`,
+    ...otroBot(js),
     casa: ORDEN.find((c) => !js.some((j) => j.casa === c))!, control: 'tranquilo',
   }]
   const enEquipos = opciones.equipos, cuatro = CONFIG.equipos.jugadores
@@ -111,7 +120,7 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
   const cruzar = (i: number): void => { const k = (i + 2) % cuatro; setMesa({ ...mesa, jugadores: jugadores.map((j, n) => (n === i ? jugadores[k]! : n === k ? jugadores[i]! : j)) }) }
   const filas = jugadores.map((j, i) => ({ j, i }))
   return (
-    <form onSubmit={(ev) => { ev.preventDefault(); if (falta) return; void acostar(); empezar({ ...mesa, jugadores: jugadores.map(({ nombre, casa, control }, i) => ({ nombre: nombre.trim(), casa, control, ...(enEquipos && { equipo: i < 2 ? 0 : 1 }) })) }) }}>
+    <form onSubmit={(ev) => { ev.preventDefault(); if (falta) return; void acostar(); empezar({ ...mesa, jugadores: jugadores.map(({ nombre, casa, control, estilo }, i) => ({ nombre: nombre.trim(), casa, control, estilo: control === 'humano' ? null : estilo ?? null, ...(enEquipos && { equipo: i < 2 ? 0 : 1 }) })) }) }}>
       <h2>Nueva partida</h2>
       <Modo equipos={enEquipos} sobran={jugadores.length > cuatro} alCambiar={cambiarModo} />
       {(enEquipos ? [filas.slice(0, 2), filas.slice(2)] : [filas]).map((grupo, g) => <Fragment key={g}>{enEquipos && <TituloEquipo cual={g} />}<ul className={`lugares ${!enEquipos && jugadores.length <= CONFIG.jugadoresMin ? 'justos' : ''}`}>
@@ -120,8 +129,8 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
           return (
             <li key={j.casa} style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>
               <button type="button" className="sello" aria-label={`Emblema ${c.nombre}. Cambiar`} disabled={!libres.length} onClick={() => cambiar(i, { casa: siguiente(j.casa, libres) })}><Emblema casa={j.casa} /></button>
-              <input value={j.nombre} maxLength={12} aria-label={`Nombre del jugador ${i + 1}`} autoComplete="off" spellCheck={false} onChange={(ev) => cambiar(i, { nombre: ev.target.value })} />
-              <select value={j.control} aria-label={`Quién maneja a ${j.nombre || `jugador ${i + 1}`}`} onChange={(ev) => cambiar(i, { control: ev.target.value as Control })}>
+              {j.control !== 'humano' && j.estilo ? <button type="button" className="personaje" aria-label={`${j.nombre}, bot ${INFO_ESTILO[j.estilo].nombre.toLowerCase()}. Cambiar por otro`} onClick={() => cambiar(i, otroBot(jugadores))}><strong>{j.nombre}</strong><small>{INFO_ESTILO[j.estilo].nombre}</small></button> : <input value={j.nombre} maxLength={12} aria-label={`Nombre del jugador ${i + 1}`} autoComplete="off" spellCheck={false} onChange={(ev) => cambiar(i, { nombre: ev.target.value })} />}
+              <select value={j.control} aria-label={`Quién maneja a ${j.nombre || `jugador ${i + 1}`}`} onChange={(ev) => manejar(i, ev.target.value as Control)}>
                 {CONTROLES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
               </select>
               {enEquipos ? <button type="button" className="quitar" aria-label={`Pasar a ${j.nombre || `jugador ${i + 1}`} al otro equipo`} onClick={() => cruzar(i)}><Icono de="cambiar" /></button> : <button type="button" className="quitar" aria-label={`Sacar a ${j.nombre || `jugador ${i + 1}`}`} disabled={jugadores.length <= CONFIG.jugadoresMin} onClick={() => setMesa({ ...mesa, jugadores: jugadores.filter((_, k) => k !== i) })}><Icono de="cerrar" /></button>}
@@ -130,6 +139,7 @@ function EsteDispositivo({ alVolver }: { alVolver: () => void }): ReactNode {
         })}
       </ul></Fragment>)}
       {!enEquipos && jugadores.length < CONFIG.jugadoresMax && <button type="button" className="boton callado sumar" onClick={() => setMesa({ ...mesa, jugadores: otroMas(jugadores) })}><Icono de="mas" />Sumar jugador</button>}
+      {jugadores.some((j) => j.control !== 'humano') && <p className="aclaracion">Tocá el nombre de un bot para que venga otro.</p>}
       <Reglas opciones={opciones} alCambiar={(c) => setMesa({ ...mesa, opciones: { ...opciones, ...c } })} />
       <div className="arrancar">
           <button type="button" className="boton callado" onClick={alVolver}>Volver</button>

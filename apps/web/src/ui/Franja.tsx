@@ -1,4 +1,4 @@
-import { cuantosTiene, dominioDe, hayPactos, metaDominio, territoriosDe, type Vista } from '@vendaval/engine'
+import { INFO_ESTILO, nombreCorto, cuantosTiene, dominioDe, hayPactos, metaDominio, territoriosDe, type Vista } from '@vendaval/engine'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { CASAS } from '../casas.tsx'
 import { Icono } from '../iconos.tsx'
@@ -22,17 +22,17 @@ export function Franja({ vista, registro, alAbrirOpciones }: { vista: Vista; reg
     <header className="franja">
       <ol className="jugadores" ref={lista} aria-label="Jugadores">
         {vista.orden.map((id) => {
-          const j = vista.jugadores[id]!, n = cuantosTiene(vista, id), c = CASAS[j.casa]
+          const j = vista.jugadores[id]!, n = cuantosTiene(vista, id), c = CASAS[j.casa], corto = nombreCorto(j.nombre)
           const tropas = territoriosDe(vista, id).reduce((s, t) => s + vista.territorios[t]!.tropas, 0)
           return (
             <li key={id} className={`${id === activo ? 'activo' : ''} ${j.vivo ? '' : 'afuera'}`} style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties} aria-current={id === activo ? 'step' : undefined}>
               <Escudo casa={j.casa} partido={!j.vivo} equipo={j.equipo} />
-              <span className="quien" style={{ '--letras': j.nombre.length } as CSSProperties}>{j.nombre}{j.equipo !== null && <span className="solo-lector">, equipo {METALES[j.equipo]}</span>}{!j.vivo && <span className="solo-lector">, quedó afuera</span>}</span>
+              <span className="quien" style={{ '--letras': corto.length } as CSSProperties}><span className="como">{corto}</span>{j.equipo !== null && <span className="solo-lector">, equipo {METALES[j.equipo]}</span>}{!j.vivo && <span className="solo-lector">, quedó afuera</span>}{j.estilo && j.vivo && <small className="caracter">Bot<i> {INFO_ESTILO[j.estilo].nombre.toLowerCase()}</i></small>}</span>
               {id === activo && <Reloj vista={vista} jugador={id} />}
               <span className="dominio" title={equipos ? `${n} países. Con su equipo, ${dominioDe(vista, id)} de ${meta} para ganar` : `${n} de ${meta} países para ganar por dominio`}><b>{n}</b>{!equipos && <span className="meta">/{meta}</span>}</span>
               <span className="dato" title="Tropas"><Icono de="tropas" />{tropas}</span>
               <span className="dato" title="Cartas"><Icono de="cartas" />{j.cantidadCartas}</span>
-              {tratan && j.vivo && <button type="button" className="tocar-escudo" aria-label={`Pactos: ${j.nombre}`} aria-expanded={trato?.con === id} onClick={(ev) => setTrato(trato?.con === id ? null : { con: id, x: ev.currentTarget.parentElement!.offsetLeft })} />}
+              {(tratan || j.estilo) && j.vivo && <button type="button" className="tocar-escudo" aria-label={tratan ? `Pactos: ${corto}` : `${corto}: cómo juega`} aria-expanded={trato?.con === id} onClick={(ev) => setTrato(trato?.con === id ? null : { con: id, x: ev.currentTarget.parentElement!.offsetLeft })} />}
             </li>
           )
         })}

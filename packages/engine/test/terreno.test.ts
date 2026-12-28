@@ -49,7 +49,7 @@ describe('partidas guardadas con viento', () => {
     expect(estadoAlDia(e)).toBe(e)
     expect(opcionesAlDia(e.opciones)).toBe(e.opciones)
     expect(opcionesAlDia({ viento: true } as unknown as Opciones)).toEqual({ terreno: true, obras: false, equipos: false, pactos: false })
-    expect([1, 2, 3, 4, 5, VERSION, 99, null].map(seActualiza)).toEqual([false, false, true, true, true, true, false, false])
+    expect([1, 2, 3, 4, 5, 6, VERSION, 99, null].map(seActualiza)).toEqual([false, false, true, true, true, true, true, false, false])
   })
   it('el registro conserva la cantidad de eventos', () => {
     const viejos = [{ tipo: 'viento_cambio', ronda: 2, viento: 'popa', pronostico: 'calma' }, { tipo: 'turno_iniciado', jugador: 0 }, { tipo: 'dados_tirados', popa: true }, { tipo: 'ubicacion_confirmada', jugador: 1 }] as unknown as Evento[]

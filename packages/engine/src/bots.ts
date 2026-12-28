@@ -17,14 +17,11 @@ import {
 import type { Accion, Carta, Obra, Tactica, Vista } from './tipos.ts'
 
 export type Nivel = 'tranquilo' | 'picante'
-interface Caracter { umbral: number; pesoObjetivo: number; maxConquistas: number; ruido: number; reserva: number }
-const CARACTER: Record<Nivel, Caracter> = {
-  tranquilo: { umbral: 0.76, pesoObjetivo: 14, maxConquistas: 3, ruido: 1.6, reserva: 0.5 },
-  picante: { umbral: 0.6, pesoObjetivo: 34, maxConquistas: 99, ruido: 0.25, reserva: 0 },
-}
+type Caracter = (typeof CONFIG.bots.niveles)[Nivel]
+type Manera = typeof CONFIG.bots.parejo
 
 /** `obj`: null en equipos, donde solo cuenta el Dominio conjunto. */
-interface Mirada { v: Vista; yo: number; c: Caracter; obj: Objetivo | null; base: number; rnd: () => number }
+interface Mirada { v: Vista; yo: number; c: Caracter; est: Manera; obj: Objetivo | null; base: number; rnd: () => number }
 interface Plan { desde: string; hacia: string; p: number; puntaje: number }
 
 /** Propio, del compañero o de alguien con quien hay un pacto: no se ataca ni preocupa. */
@@ -52,8 +49,11 @@ function valor(m: Mirada, id: string): number {
   const cerrado = r.territorios.some((x) => sonCompaneros(v, yo, v.territorios[x]!.dueno))
   let s = 1 + (cerrado ? 0 : mios + 1 === tam ? r.bono * 1.5 : (mios / tam) * r.bono * 0.5)
   s += m.c.pesoObjetivo * (avanzado(v, yo, m.obj, id) - m.base)
+  s += m.est.flojos * Math.max(0, 3 - v.territorios[id]!.tropas) / 2
   if (dueno >= 0) {
-    s += 0.5
+    s += 0.5 + m.est.rivales
+    // A quien le quedan uno o dos países, un oportunista lo termina.
+    if (cuantosTiene(v, dueno) <= 2) s += m.est.flojos
     if (r.territorios.every((x) => v.territorios[x]!.dueno === dueno)) s += r.bono * 1.2
     // Frenar a quien está por ganar por dominio, que es público.
     s += Math.max(0, dominioDe(v, dueno) - (metaDominio(v) - 5)) * 0.8
@@ -86,7 +86,7 @@ function planes(m: Mirada, extra = 0): Plan[] {
 export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): Accion {
   const j = v.jugadores[yo]!
   const obj = j.objetivo ? objetivo(j.objetivo, v.jugadores.length) : null
-  const m: Mirada = { v, yo, c: CARACTER[nivel], obj, base: avanzado(v, yo, obj), rnd }
+  const m: Mirada = { v, yo, c: CONFIG.bots.niveles[nivel], est: j.estilo ? CONFIG.bots.estilos[j.estilo] : CONFIG.bots.parejo, obj, base: avanzado(v, yo, obj), rnd }
   const mano = j.mano!
 
   if (v.fase === 'eleccion') return { tipo: 'elegir_pais', jugador: yo, territorio: elegir(m) }
@@ -102,7 +102,7 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
     const atras = amenaza(v, yo, p.desde), adelante = amenaza(v, yo, p.hacia)
     const queda = enemigosDe(v, yo, p.desde).length === 0
     const parte = queda ? 1 : nivel === 'picante' ? Math.max(0.6, adelante / (atras + adelante + 1)) : 0.5
-    const n = Math.max(1, Math.min(p.maximo, Math.round(p.maximo * parte)))
+    const n = Math.max(1, Math.min(p.maximo, Math.round(p.maximo * (queda ? 1 : Math.min(1, parte * m.est.avance)))))
     return { tipo: 'ocupar', jugador: yo, tropas: n, comandante: n > p.maximo / 2 }
   }
 
@@ -137,7 +137,7 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
     const tiro = disparar(m)
     if (tiro) return tiro
     if (v.turno.conquistas < m.c.maxConquistas) {
-      const umbral = m.c.umbral - (v.turno.conquistas === 0 ? 0.12 : 0)
+      const umbral = m.c.umbral + m.est.umbral - (v.turno.conquistas === 0 ? 0.12 : 0)
       const plan = planes(m).find((x) => x.p >= umbral && x.puntaje > 0)
       if (plan) {
         return {
@@ -151,7 +151,7 @@ export function decidir(v: Vista, yo: number, nivel: Nivel, rnd: () => number): 
 
   const t = tactica(m, mano)
   if (t) return t
-  return apoyar(m, 3) ?? reagrupar(m) ?? apoyar(m, -99) ?? { tipo: 'terminar_turno', jugador: yo }
+  return apoyar(m, m.est.apoyo) ?? reagrupar(m) ?? apoyar(m, -99) ?? { tipo: 'terminar_turno', jugador: yo }
 }
 
 /** Entradas de un continente: cuantas menos, más fácil de sostener. */
@@ -182,7 +182,7 @@ function reforzar(m: Mirada, n: number): Accion {
       const flojos = territoriosDe(v, yo).filter((id) => tropas(v, id) < c.tropas).sort((a, b) => tropas(v, b) - tropas(v, a))
       if (flojos.length) return poner(flojos[0]!, Math.min(n, c.tropas - tropas(v, flojos[0]!)))
     }
-  if (m.rnd() >= m.c.reserva) {
+  if (m.rnd() >= m.c.reserva + m.est.reserva) {
     const plan = planes(m, n)[0]
     if (plan) {
       // Lo justo para atacar con ventaja; lo que sobre se vuelve a evaluar.
@@ -226,14 +226,14 @@ function construir(m: Mirada, n: number): Accion | null {
   // Catapulta: donde tenga a varios vecinos a quienes tirarles y no sea fácil de quitar.
   const catapulta = hacer('catapulta', (id) => {
     const blancos = aTiro(id).filter((x) => rival(x) && tropas(v, x) > 2 && alcanzables(x).some((y) => !rival(y))).length
-    return blancos >= 3 ? blancos - Math.max(0, amenaza(v, yo, id) - 3) : 0
+    return blancos >= m.est.catapulta ? blancos - Math.max(0, amenaza(v, yo, id) - 3) : 0
   }, 2)
   if (catapulta) return catapulta
   // Castillo: en la puerta de un continente propio, o en el país más buscado si la amenaza es grande.
   return hacer('castillo', (id) => {
     const r = region(territorio(id).region), a = amenaza(v, yo, id)
     const cerrado = r.territorios.every((x) => v.territorios[x]!.dueno === yo)
-    return a < 3 ? 0 : a >= 7 || cerrado ? a + (cerrado ? r.bono * 3 : 0) : 0
+    return a < 3 ? 0 : a >= m.est.castillo || cerrado ? a + (cerrado ? r.bono * 3 : 0) : 0
   }, 2)
 }
 
@@ -356,6 +356,11 @@ function roce(v: Vista, yo: number, rival: number): number {
   const suyos = new Set(territoriosDe(v, yo).flatMap((id) => alcanzables(id).filter((x) => v.territorios[x]!.dueno === rival)))
   return [...suyos].reduce((s, id) => s + tropas(v, id), 0)
 }
+/** Países de ese rival que hoy caerían casi seguro. */
+const servidos = (v: Vista, yo: number, rival: number): number => {
+  const caen = territoriosDe(v, yo).filter((id) => tropas(v, id) > 3).flatMap((id) => alcanzables(id).filter((x) => v.territorios[x]!.dueno === rival && tropas(v, id) >= tropas(v, x) * 2 + 2))
+  return new Set(caen).size
+}
 const porGanar = (v: Vista, j: number): boolean => cuantosTiene(v, j) >= metaDominio(v) - 4
 
 /** Lo primero del turno: contestar lo que le propusieron, y romper si el pacto le deja la partida servida al otro. */
@@ -364,17 +369,20 @@ function pactar(m: Mirada): Accion | null {
   const [p] = propuestasPara(v, yo)
   if (p) {
     // Conviene con quien molesta y no está por ganar.
-    const acepta = !porGanar(v, p.de) && !porGanar(v, yo) && roce(v, yo, p.de) > 0 && m.rnd() < 0.75
+    const acepta = !porGanar(v, p.de) && !porGanar(v, yo) && roce(v, yo, p.de) > 0 && m.rnd() < m.est.acepta
     return { tipo: 'responder_pacto', jugador: yo, rival: p.de, acepta }
   }
   const mio = pactoDe(v, yo)
-  if (mio && motivoNoRomper(v, yo) === null && porGanar(v, otraParte(mio, yo))) return { tipo: 'romper_pacto', jugador: yo }
-  return null
+  if (!mio || motivoNoRomper(v, yo) !== null) return null
+  const otro = otraParte(mio, yo)
+  // Solo se piensa al empezar: después de reforzar parecería siempre un buen momento.
+  const conviene = m.est.rompe > 0 && v.fase === 'refuerzos' && v.jugadores[yo]!.porUbicar > 0 && servidos(v, yo, otro) >= 2 && m.rnd() < m.est.rompe
+  return porGanar(v, otro) || conviene ? { tipo: 'romper_pacto', jugador: yo } : null
 }
 /** Al vecino que más aprieta. Se piensa una sola vez, con las tropas ya puestas. */
 function proponer(m: Mirada): Accion | null {
   const { v, yo } = m
-  if (porGanar(v, yo) || m.rnd() > 0.35) return null
+  if (porGanar(v, yo) || m.rnd() > m.est.propone) return null
   const rivales = v.jugadores.filter((j) => !porGanar(v, j.id) && motivoNoProponer(v, yo, j.id) === null).map((j) => ({ id: j.id, r: roce(v, yo, j.id) })).filter((x) => x.r >= 4)
   return rivales.length ? { tipo: 'proponer_pacto', jugador: yo, rival: rivales.reduce((a, b) => (b.r > a.r ? b : a)).id } : null
 }

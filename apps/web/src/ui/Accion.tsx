@@ -1,4 +1,4 @@
-import {
+import { nombreCorto,
   catapultasListas, companeroDe, CONFIG, condicionesDe, debeCanjear, IDS, INFO_OBRA, motivoNoBono, motivoNoConstruir, motivoNoDisparar, OBRAS, obrasDe, cuantosTiene, cupoDe, INFO_TACTICA, nombre, nombreDueno, NEUTRAL, pronosticoAtaque, sonCompaneros, valorCanje, type Blanco, type Fase, type Obra, type Vista,
 } from '@vendaval/engine'
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
@@ -60,9 +60,9 @@ function Tirada({ t, vista }: { t: TTirada; vista: Vista }): ReactNode {
     return <span className="fila-dados" style={{ '--casa': c.color, '--sobre': c.sobre } as CSSProperties}>{xs.map((n, i) => <span key={i} className={`dado ${pierde(i) ? 'pierde' : ''}`} dangerouslySetInnerHTML={{ __html: caraDado(n) }} />)}</span>
   }
   return (
-    <p className="tirada" aria-label={`Última tirada: ${t.dadosAtaque.join(', ')} contra ${t.dadosDefensa.join(', ')}. ${resumenTirada(t, (j) => vista.jugadores[j]!.nombre)}.`}>
+    <p className="tirada" aria-label={`Última tirada: ${t.dadosAtaque.join(', ')} contra ${t.dadosDefensa.join(', ')}. ${resumenTirada(t, (j) => nombreCorto(vista.jugadores[j]!.nombre))}.`}>
       {fila(t.dadosAtaque, t.atacante, t.dadosDefensa, false)}<span aria-hidden="true">contra</span>{fila(t.dadosDefensa, t.defensor, t.dadosAtaque, true)}
-      <strong>{resumenTirada(t, (j) => vista.jugadores[j]!.nombre)}</strong>
+      <strong>{resumenTirada(t, (j) => nombreCorto(vista.jugadores[j]!.nombre))}</strong>
     </p>
   )
 }
@@ -74,7 +74,7 @@ function Eleccion({ vista: v }: { vista: Vista }): ReactNode {
     <div className="jugada eleccion">
       <p className="indicacion" key={j.id}>
         <span className="sello"><Emblema casa={j.casa} /></span>
-        <span><strong>{yo ? 'Elegí un país.' : j.nombre}</strong>{yo ? ' ' : humano && !enLinea ? ', elegí un país. ' : ' está eligiendo. '}<b>{Math.min(cuantosTiene(v, j.id) + 1, cupoDe(v))} de {cupoDe(v)}</b></span>
+        <span><strong>{yo ? 'Elegí un país.' : nombreCorto(j.nombre)}</strong>{yo ? ' ' : humano && !enLinea ? ', elegí un país. ' : ' está eligiendo. '}<b>{Math.min(cuantosTiene(v, j.id) + 1, cupoDe(v))} de {cupoDe(v)}</b></span>
       </p>
       {u && (enLinea ? u.jugador === v.yo : v.jugadores[u.jugador]!.control === 'humano') && <div className="botones"><button type="button" className="boton" onClick={() => void jugar({ tipo: 'deshacer', jugador: u.jugador })}>Deshacer {nombre(u.territorio)}</button></div>}
     </div>
@@ -194,7 +194,7 @@ function Contenido({ vista: v, desde, hacia, modo, alCanjear }: { vista: Vista; 
     )
   }
   if (v.fase === 'reagrupar') {
-    const socio = companeroDe(v, yo), ayuda = socio !== null && v.jugadores[socio]!.vivo ? v.jugadores[socio]!.nombre : null, regalo = hacia !== null && sonCompaneros(v, yo, v.territorios[hacia]!.dueno)
+    const socio = companeroDe(v, yo), ayuda = socio !== null && v.jugadores[socio]!.vivo ? nombreCorto(v.jugadores[socio]!.nombre) : null, regalo = hacia !== null && sonCompaneros(v, yo, v.territorios[hacia]!.dueno)
     return (
       <div className="jugada">
         {desde && hacia

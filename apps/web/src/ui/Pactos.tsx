@@ -1,11 +1,18 @@
-import { CONFIG, hayPactos, motivoNoProponer, motivoNoResponder, motivoNoRomper, otraParte, pactoDe, pactoEntre, propuestaDe, propuestasPara, rondasDePacto, type Vista } from '@vendaval/engine'
+import { comoJuega, nombreCorto, CONFIG, hayPactos, motivoNoProponer, motivoNoResponder, motivoNoRomper, otraParte, pactoDe, pactoEntre, propuestaDe, propuestasPara, rondasDePacto, type Vista } from '@vendaval/engine'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { CASAS } from '../casas.tsx'
 import { jugar, turnoDe, usarJuego } from '../juego.ts'
+import { decirBot } from '../nombres.ts'
 
 const rondas = (n: number): string => (n === 1 ? '1 ronda' : `${n} rondas`)
 
-/** Lo que se puede tratar con un jugador. Se abre tocando su escudo y cuelga de su placa. */
+/** Quién es un bot y cómo juega. */
+function Caracter({ vista: v, de }: { vista: Vista; de: number }): ReactNode {
+  const j = v.jugadores[de]!
+  return j.estilo && <div className="caracter-bot"><p><strong>{j.nombre}</strong> <span>{decirBot(j)}</span></p><p>{comoJuega(j.estilo, { ...v.opciones, pactos: hayPactos(v) })}</p></div>
+}
+
+/** Lo que se puede tratar con un jugador, y cómo juega si es un bot. Se abre tocando su escudo y cuelga de su placa. */
 export function Trato({ vista: v, con, x, alCerrar }: { vista: Vista; con: number; x: number; alCerrar: () => void }): ReactNode {
   const caja = useRef<HTMLElement>(null), animando = usarJuego((j) => j.animando || j.enviando)
   const [seguro, setSeguro] = useState(false)
@@ -17,7 +24,7 @@ export function Trato({ vista: v, con, x, alCerrar }: { vista: Vista; con: numbe
     document.addEventListener('keydown', tecla)
     return () => { document.removeEventListener('pointerdown', afuera, true); document.removeEventListener('keydown', tecla) }
   }, [alCerrar])
-  const yo = v.yo, puedo = yo !== null && turnoDe(v) === yo, n = (id: number): string => v.jugadores[id]!.nombre
+  const yo = v.yo, puedo = yo !== null && turnoDe(v) === yo, n = (id: number): string => nombreCorto(v.jugadores[id]!.nombre)
   const suyo = pactoDe(v, con), nuestro = yo === null || yo === con ? null : pactoEntre(v, yo, con)
   const mio = yo === con ? suyo : nuestro
   const hacer = (a: Parameters<typeof jugar>[0]): void => { alCerrar(); void jugar(a) }
@@ -49,7 +56,7 @@ export function Trato({ vista: v, con, x, alCerrar }: { vista: Vista; con: numbe
       </>
     )
   }
-  return <section ref={caja} className="papel explica trato" style={{ '--x': `${x}px` } as CSSProperties} aria-label={`Pactos: ${n(con)}`}>{contenido()}</section>
+  return <section ref={caja} className="papel explica trato" style={{ '--x': `${x}px` } as CSSProperties} aria-label={hayPactos(v) ? `Pactos: ${n(con)}` : n(con)}><Caracter vista={v} de={con} />{hayPactos(v) && contenido()}</section>
 }
 
 function Respuesta({ v, de, alCerrar }: { v: Vista; de: number; alCerrar?: () => void }): ReactNode {
@@ -57,7 +64,7 @@ function Respuesta({ v, de, alCerrar }: { v: Vista; de: number; alCerrar?: () =>
   const responder = (acepta: boolean): void => { alCerrar?.(); void jugar({ tipo: 'responder_pacto', jugador: yo, rival: de, acepta }) }
   return (
     <>
-      <p><strong>{v.jugadores[de]!.nombre} te propone un pacto:</strong> {rondas(CONFIG.pactos.rondas)} sin atacarse.</p>
+      <p><strong>{nombreCorto(v.jugadores[de]!.nombre)} te propone un pacto:</strong> {rondas(CONFIG.pactos.rondas)} sin atacarse.</p>
       <div className="botones"><button type="button" className="boton principal" disabled={ocupado} onClick={() => responder(true)}>Aceptar</button><button type="button" className="boton" disabled={ocupado} onClick={() => responder(false)}>Rechazar</button></div>
     </>
   )

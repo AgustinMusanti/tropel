@@ -3,7 +3,7 @@
  * que durante una animación va un paso atrás.
  * En línea, `estado` es la vista que mandó el servidor: no tiene nada ajeno, y las jugadas las resuelve él.
  */
-import {
+import { nombreCorto,
   aplicar, blancosDe, catapultasListas, crearPartida, decidir, destinosDe, elegibles, IDS, mejorCanje, motivoNoAtacar, motivoNoCargar, motivoNoConstruir, motivoNoDisparar, motivoNoReagrupar, motivoNoSabotear,
   nombre, objetivosDeAtaque, sonCompaneros, territoriosDe, turnoDe, vistaPara, AccionInvalida,
   type Accion, type Estado, type Evento, type Obra, type Tablero, type Tactica, type Vista,
@@ -130,7 +130,7 @@ export function continuar(): void {
 export function revancha(): void {
   if (leer().enLinea) return remoto?.revancha()
   const { jugadores, opciones } = leer().estado
-  empezar({ jugadores: jugadores.map(({ nombre: n, casa, control, equipo }) => ({ nombre: n, casa, control, ...(equipo !== null && { equipo }) })), opciones })
+  empezar({ jugadores: jugadores.map(({ nombre: n, casa, control, equipo, estilo }) => ({ nombre: n, casa, control, estilo, ...(equipo !== null && { equipo }) })), opciones })
 }
 export function irAlInicio(): void {
   vuelta++
@@ -182,7 +182,7 @@ function avisarTiempo(t: Tablero, eventos: readonly Evento[]): void {
   const ev = eventos.find((x) => x.tipo === 'tiempo_agotado')
   if (!ev) return
   clearTimeout(borraCartel)
-  poner({ seAcabo: { nombre: t.jugadores[ev.jugador]!.nombre, n: performance.now() } })
+  poner({ seAcabo: { nombre: nombreCorto(t.jugadores[ev.jugador]!.nombre), n: performance.now() } })
   borraCartel = window.setTimeout(() => poner({ seAcabo: null }), 3600)
 }
 

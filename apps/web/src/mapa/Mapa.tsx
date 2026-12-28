@@ -1,4 +1,4 @@
-import { equipoDe, MAPA, NEUTRAL, nombre, quienesGanaron, type Vista } from '@vendaval/engine'
+import { nombreCorto, equipoDe, MAPA, NEUTRAL, nombre, quienesGanaron, type Vista } from '@vendaval/engine'
 import { memo, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Escenario } from '../animacion/escenario.ts'
 import { CASAS, PAPEL, TINTA } from '../casas.tsx'
@@ -81,7 +81,7 @@ export function Mapa({ vista, desde, hacia, objetivos, plegado, alPlegar }: { vi
     conectarEscenario(new Escenario({
       camara: c, capa: escena.current!, aplicar: aplicarAMesa, baja: bajaEnMesa,
       deJugador: (j) => { const { mesa } = usarJuego.getState(); return MAPA.territorios.filter((t) => mesa[t.id]!.dueno === j).map((t) => t.id) },
-      equipoDe: (j) => equipoDe(usarJuego.getState().estado, j), seVeLaCarta, mostrarTirada, nombreDe: (j) => usarJuego.getState().estado.jugadores[j]?.nombre ?? 'Los neutrales',
+      equipoDe: (j) => equipoDe(usarJuego.getState().estado, j), seVeLaCarta, mostrarTirada, nombreDe: (j) => nombreCorto(usarJuego.getState().estado.jugadores[j]?.nombre ?? 'Los neutrales'),
       casaDe: (j) => usarJuego.getState().estado.jugadores[j]?.casa ?? null,
     }))
     const acomodar = (): void => {

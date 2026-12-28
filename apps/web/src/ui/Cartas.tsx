@@ -1,4 +1,4 @@
-import { companeroDe, CONFIG, debeCanjear, INFO_TACTICA, motivoNoBono, motivoNoDarCarta, motivoNoPasoSecreto, nombre, sonCompaneros, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
+import { nombreCorto, companeroDe, CONFIG, debeCanjear, INFO_TACTICA, motivoNoBono, motivoNoDarCarta, motivoNoPasoSecreto, nombre, sonCompaneros, valorCanje, type Accion, type Carta, type Vista } from '@vendaval/engine'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
 import { elegirModo, jugar, turnoDe } from '../juego.ts'
@@ -46,7 +46,7 @@ export function Cartas({ vista: v, propuesta = [], alCerrar }: { vista: Vista; p
           ? <button type="button" className="boton principal" onClick={() => hacer({ tipo: 'usar_bono', jugador: yo, carta: una.id })}>+{CONFIG.bonoPais} en {nombre(una.pais)}</button>
           : <p className="aclaracion">{porque}</p>)}
         {una && socio && !obligado && (noDar === null
-          ? <button type="button" className="boton" onClick={() => hacer({ tipo: 'dar_carta', jugador: yo, carta: una.id })}>Dársela a {socio.nombre}</button>
+          ? <button type="button" className="boton" onClick={() => hacer({ tipo: 'dar_carta', jugador: yo, carta: una.id })}>Dársela a {nombreCorto(socio.nombre)}</button>
           : <p className="aclaracion">{noDar}</p>)}
         {una && v.opciones.tacticas && !obligado && v.fase !== 'carta' && (v.turno.tacticaJugada
           ? <p className="aclaracion">Ya jugaste una táctica este turno.</p>
@@ -58,13 +58,13 @@ export function Cartas({ vista: v, propuesta = [], alCerrar }: { vista: Vista; p
         {!cartas.length && mano.length > 0 && !puedeCanjear && <p className="aclaracion">Tocá una carta para ver qué podés hacer con ella.</p>}
         {socio?.mano && socio.mano.length > 0 && (
           <section className="espiada">
-            <h3>Las cartas de {socio.nombre}</h3>
+            <h3>Las cartas de {nombreCorto(socio.nombre)}</h3>
             <span className="mis-cartas">{socio.mano.map((c) => <span key={c.id}><Icono de={c.simbolo} />{nombre(c.pais)}</span>)}</span>
           </section>
         )}
         {espia && (
           <section className="espiada">
-            <h3>La mano de {v.jugadores[espia.rival]!.nombre}</h3>
+            <h3>La mano de {nombreCorto(v.jugadores[espia.rival]!.nombre)}</h3>
             {espia.mano.length ? <ul className="mano con-tacticas">{espia.mano.map((c) => <li key={c.id} className="naipe"><CaraNaipe carta={c} vista={{ ...v, yo: null }} /></li>)}</ul> : <p>No tiene cartas.</p>}
           </section>
         )}

@@ -21,7 +21,7 @@ export function vistaPara(e: Estado, yo: number | null, juntos = true): Vista {
       espia: yo !== null && yo === activo ? e.turno.espia : null, levantadas: yo !== null && yo === activo ? e.turno.levantadas : [],
     },
     jugadores: e.jugadores.map((j) => ({
-      id: j.id, nombre: j.nombre, casa: j.casa, control: j.control, equipo: j.equipo, vivo: j.vivo, comandante: j.comandante,
+      id: j.id, nombre: j.nombre, casa: j.casa, control: j.control, estilo: j.estilo, equipo: j.equipo, vivo: j.vivo, comandante: j.comandante,
       porUbicar: j.porUbicar, reserva: j.reserva, listo: j.listo, deshacer: j.deshacer, cantidadCartas: j.mano.length,
       mano: fin || ve(j.id) ? j.mano : null,
       objetivo: fin || j.id === yo ? j.objetivo || null : null,

@@ -1,6 +1,7 @@
 export * from './tipos.ts'
 export * from './config.ts'
 export * from './mapa.ts'
+export * from './personajes.ts'
 export * from './terreno.ts'
 export * from './version.ts'
 export * from './cartas.ts'

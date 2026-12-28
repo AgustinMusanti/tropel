@@ -1,4 +1,31 @@
-import type { Opciones } from './tipos.ts'
+import type { Estilo, Opciones } from './tipos.ts'
+
+/** Cómo decide un bot según su dificultad. `umbral`: con qué probabilidad se anima a atacar; `reserva`: cada cuánto refuerza la frontera más floja en vez de preparar un ataque. */
+const NIVELES = {
+  tranquilo: { umbral: 0.76, pesoObjetivo: 14, maxConquistas: 3, ruido: 1.6, reserva: 0.5 },
+  picante: { umbral: 0.6, pesoObjetivo: 34, maxConquistas: 99, ruido: 0.25, reserva: 0 },
+}
+/** Lo que el estilo le agrega. Con estos valores, nada: así juega quien reemplaza a una persona. */
+const PAREJO = {
+  /** Se suman a los de la dificultad. */
+  umbral: 0, reserva: 0,
+  /** Cuánto más le interesa un país de otro jugador que uno neutral, y cuánto uno con pocas tropas. */
+  rivales: 0, flojos: 0,
+  /** Qué parte de las tropas avanza al conquistar, sobre lo habitual. */
+  avance: 1,
+  /** Tropas en contra que justifican un castillo, y vecinos a tiro que justifican una catapulta. */
+  castillo: 7, catapulta: 3,
+  /** Probabilidad de aceptar y de proponer un pacto, y de romperlo si quien firmó quedó flojo. */
+  acepta: 0.75, propone: 0.35, rompe: 0,
+  /** Tropas en contra del compañero que lo hacen ir en su ayuda antes que reagrupar lo propio. */
+  apoyo: 3,
+}
+const ESTILO: Record<Estilo, typeof PAREJO> = {
+  agresivo: { ...PAREJO, umbral: -0.12, rivales: 1, avance: 1.4, castillo: 14, catapulta: 2, acepta: 0.15, propone: 0.05 },
+  defensivo: { ...PAREJO, umbral: 0.08, reserva: 0.25, avance: 0.7, castillo: 4, catapulta: 4, propone: 0.3 },
+  oportunista: { ...PAREJO, flojos: 2, acepta: 0.7, propone: 0.3, rompe: 0.5 },
+  diplomatico: { ...PAREJO, rivales: -2, acepta: 0.95, propone: 0.9, apoyo: -99 },
+}
 
 /** Todos los números del juego. Se balancean con `npm run simular` (ver docs/balance.md). */
 export const CONFIG = {
@@ -67,6 +94,8 @@ export const CONFIG = {
   equipos: { jugadores: 4, dominio: 30 },
   /** `rondas`: cuánto dura firmado. Una propuesta sin respuesta vence cuando le vuelve a tocar a quien la hizo. */
   pactos: { jugadoresMin: 4, rondas: 2 },
+
+  bots: { niveles: NIVELES, estilos: ESTILO, parejo: PAREJO },
 
   /** Metas de los objetivos secretos para [2, 3, 4, 5, 6] jugadores. Qué pide cada uno está en objetivos.ts.
    * Las cantidades de países quedan siempre 4 o más por debajo de Dominio: si no, el objetivo no serviría para nada. */

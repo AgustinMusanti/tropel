@@ -1,9 +1,9 @@
 /** Cada sala es un archivo. Se escribe antes de avisarle a nadie: si el servidor se corta, nadie vio algo que no quedó guardado. */
-import { seActualiza, type Casa, type Control, type Estado, type Evento, type Opciones } from '@vendaval/engine'
+import { seActualiza, type Casa, type Control, type Estado, type Estilo, type Evento, type Opciones } from '@vendaval/engine'
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export interface LugarGuardado { nombre: string; casa: Casa; control: Control; llave: string | null; suplente: boolean; /** En las salas de antes no estaba. */ equipo?: number }
+export interface LugarGuardado { nombre: string; casa: Casa; control: Control; llave: string | null; suplente: boolean; /** En las salas de antes no estaba. */ equipo?: number; estilo?: Estilo | null }
 export interface SalaGuardada {
   v: 1
   codigo: string

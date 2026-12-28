@@ -1,4 +1,4 @@
-import { CONFIG, dominioDe, equipoDe, type Tablero, type Vista } from '@vendaval/engine'
+import { nombreCorto, CONFIG, dominioDe, equipoDe, type Tablero, type Vista } from '@vendaval/engine'
 import type { ReactNode } from 'react'
 
 /** Los dos equipos se nombran por el metal que comparten sus escudos. */
@@ -23,7 +23,7 @@ export const TituloEquipo = ({ cual }: { cual: number }): ReactNode => <h3 class
 /** Quiénes son y cuántos países juntan. En equipos es lo único que cuenta para ganar, y lo ve todo el mundo. */
 export const equiposDe = (t: Tablero): { equipo: number; ids: number[]; nombres: string[]; paises: number }[] => [0, 1].map((equipo) => {
   const ids = equipoDe(t, t.jugadores.find((j) => j.equipo === equipo)!.id)
-  return { equipo, ids, nombres: ids.map((id) => t.jugadores[id]!.nombre), paises: dominioDe(t, ids[0]!) }
+  return { equipo, ids, nombres: ids.map((id) => nombreCorto(t.jugadores[id]!.nombre)), paises: dominioDe(t, ids[0]!) }
 })
 
 /** El marcador de los dos equipos, primero el propio. */
@@ -32,7 +32,7 @@ export function Marcador({ vista: v }: { vista: Vista }): ReactNode {
   return equiposDe(v).sort((a, b) => Number(b.equipo === mio) - Number(a.equipo === mio)).map((e) => (
     <span key={e.equipo} className="condicion equipo" data-equipo={e.equipo}>
       <span className="casilla" />
-      <span className="que">{juntos(e.ids.map((id) => (id === v.yo ? 'vos' : v.jugadores[id]!.nombre)).sort((a, b) => Number(b === 'vos') - Number(a === 'vos'))).replace(/^vos/, 'Vos')}</span>
+      <span className="que">{juntos(e.ids.map((id) => (id === v.yo ? 'vos' : nombreCorto(v.jugadores[id]!.nombre))).sort((a, b) => Number(b === 'vos') - Number(a === 'vos'))).replace(/^vos/, 'Vos')}</span>
       <span className="cuenta">{e.paises}/{meta}</span>
     </span>
   ))

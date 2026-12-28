@@ -1,4 +1,4 @@
-import { companeroDe, CONFIG, dominioDe, metaDominio, motivoNoBono, nombre, type Vista } from '@vendaval/engine'
+import { nombreCorto, companeroDe, CONFIG, dominioDe, metaDominio, motivoNoBono, nombre, type Vista } from '@vendaval/engine'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icono } from '../iconos.tsx'
 import { comparten, turnoDe, usarJuego } from '../juego.ts'
@@ -30,7 +30,7 @@ export function Secretos({ vista, alUsarCartas }: { vista: Vista; alUsarCartas: 
         <div className="papel a-la-vista" onClick={() => setVer(false)}>
           <div className="objetivo"><Metas vista={vista} /></div>
           {j.mano.length > 0 && <ul className={`mano ${tacticas ? 'con-tacticas' : ''}`}>{j.mano.map((c) => <li key={c.id} className={claseNaipe(c, vista)}><CaraNaipe carta={c} vista={vista} /></li>)}</ul>}
-          {suyas && suyas.length > 0 && <div className="de-companero"><strong>Las cartas de {vista.jugadores[otro!]!.nombre}</strong><span className="mis-cartas">{suyas.map((c) => <span key={c.id}><Icono de={c.simbolo} />{nombre(c.pais)}</span>)}</span></div>}
+          {suyas && suyas.length > 0 && <div className="de-companero"><strong>Las cartas de {nombreCorto(vista.jugadores[otro!]!.nombre)}</strong><span className="mis-cartas">{suyas.map((c) => <span key={c.id}><Icono de={c.simbolo} />{nombre(c.pais)}</span>)}</span></div>}
           {!reparto && <p className="aclaracion">{j.mano.length === 0 ? 'Todavía no tenés cartas: levantás una al terminar un turno en el que conquistes.' : 'Tres iguales o tres distintas se canjean por tropas. Si el país es tuyo, la carta le suma 3 una vez.'}{!sostener && ' Tocá acá para tapar.'}</p>}
         </div>
       )}

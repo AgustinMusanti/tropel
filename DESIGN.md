@@ -190,6 +190,8 @@ Cada jugador es una placa de acero cepillado, atornillada a la viga, con su escu
 
 Un pacto es una soga trenzada con los colores de los dos, que cuelga de escudo a escudo por debajo de las placas; roto, quedan las dos puntas.
 
+Un bot lleva debajo del nombre la etiqueta "Bot" y su estilo, en letra liviana. Con cinco o seis jugadores, y en el celular, queda solo la etiqueta (13px, la otra excepción al mínimo). Sin retratos ni frases.
+
 ### Ficha
 Píldora con emblema y tropas, y el nombre del país debajo con reborde de papel. Neutral: más chica, color papel, sin emblema. Elegida: aro claro. Objetivo: aro lacre. No elegible: ficha a 0.7, nombre intacto.
 

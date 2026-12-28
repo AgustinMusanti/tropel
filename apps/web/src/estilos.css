@@ -180,6 +180,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .sello { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--casa); color: var(--sobre); border: 2px solid var(--tinta); }
 .sello svg { width: 19px; height: 19px; }
 .quien { font-weight: 800; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.como { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* Debajo del nombre de un bot. Donde no entra el estilo queda la etiqueta, y al tocar la placa se cuenta. */
+.caracter { display: block; font-size: 14px; font-weight: 500; line-height: 14px; color: var(--tinta-2); }
+.caracter i { font-style: normal; }
+.quien:has(.caracter) .como { line-height: 19px; }
+[data-jugadores='5'] .caracter i, [data-jugadores='6'] .caracter i { display: none; }
 .reloj { flex: none; padding: 1px 6px 2px; border-radius: 4px; border: 1px solid var(--tinta-2); font-size: 15px; font-weight: 700; line-height: 1.15; color: var(--tinta-2); }
 .reloj.apura { background: var(--lacre); border-color: var(--lacre); color: #fff7df; }
 .dominio { white-space: nowrap; }
@@ -390,6 +396,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .lugares .sello { width: 44px; height: 44px; padding: 0; }
 .lugares .sello svg { width: 27px; height: 27px; }
 .lugares input, .lugares select { font: 700 18px/1 var(--texto); height: 46px; min-width: 0; padding: 0 12px; color: var(--tinta); background: #fbf4e0; border: 1.5px solid var(--tinta-2); border-radius: 4px; }
+.lugares .personaje { min-width: 0; min-height: 46px; padding: 3px 11px; border: 1.5px solid var(--tinta-2); border-radius: 4px; background: none; color: var(--tinta); text-align: left; font: 800 17px/1.1 var(--texto); cursor: pointer; }
+.lugares .personaje:hover { background: var(--papel-2); }
+.lugares .personaje small { display: block; font-size: 14px; font-weight: 500; line-height: 1.15; color: var(--tinta-2); }
 .lugares select { font-weight: 500; font-size: 17px; padding-right: 6px; }
 .quitar { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; border-radius: 4px; }
 .quitar:hover:enabled { background: var(--papel-2); }
@@ -498,6 +507,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .modo + h2 { margin-top: 14px; }
 .trato { right: auto; left: clamp(8px, var(--x), calc(100cqw - 338px)); width: 330px; max-width: calc(100cqw - 16px); display: grid; gap: 8px; }
 .trato .botones { flex-wrap: wrap; }
+.caracter-bot span { display: block; color: var(--tinta-2); }
+.lugares + .aclaracion { margin-top: 8px; }
+.caracter-bot + * { padding-top: 8px; border-top: 1px solid var(--papel-3); }
 .trata { z-index: 6; }
 .ausentes:has(.papel) ~ .trata { margin-top: 66px; }
 .trata .botones { flex-wrap: wrap; }

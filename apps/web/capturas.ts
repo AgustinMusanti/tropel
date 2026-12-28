@@ -34,6 +34,15 @@ const CASOS: [string, number, number, string][] = [
   ['celular-acostado-pactos', 844, 390, '?pacto&jugadores=5'],
   ['celular-chico-acostado-propuesta', 667, 375, '?propuesta&jugadores=4'],
   ['celular-propuesta', 390, 844, '?propuesta&jugadores=6'],
+  ['compu-bots', 1440, 900, '?bots&jugadores=4'],
+  ['compu-bots-6', 1440, 900, '?bots&jugadores=6&pacto'],
+  ['notebook-bots-6', 1366, 650, '?bots&jugadores=6'],
+  ['celular-acostado-bots', 844, 390, '?bots&jugadores=4'],
+  ['celular-acostado-bots-6', 844, 390, '?bots&jugadores=6'],
+  ['celular-bajo-acostado-bots-6', 740, 360, '?bots&jugadores=6'],
+  ['celular-grande-acostado-bots-6', 932, 430, '?bots&jugadores=6'],
+  ['celular-chico-acostado-bots', 667, 375, '?bots&jugadores=3&terreno=nieve'],
+  ['tablet-bots', 768, 1024, '?bots&jugadores=2'],
   ['celular-completo', 390, 844, '?completo'],
   ['celular-acostado-completo', 844, 390, '?completo&terreno=arena'],
   ['celular-chico-acostado-completo', 667, 375, '?completo&jugadores=4'],
@@ -67,6 +76,9 @@ const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Pro
   const ojo = (await pagina.locator('.espiar').boundingBox())!
   await pagina.mouse.move(ojo.x + 30, ojo.y + 20)
   await pagina.mouse.down()
+  // Con una sola persona alcanza con tocar, y se cierra tocando de nuevo.
+  const sola = query.includes('bots')
+  if (sola) await pagina.mouse.up()
   await pagina.waitForSelector('.objetivo')
   if (nombre === 'compu' || nombre === 'celular') await sacar(pagina, `${nombre}-secretos.png`)
   fallas.push(...(await pagina.evaluate(() => [...document.querySelectorAll<HTMLElement>('.naipe,.objetivo')].flatMap((e) => {
@@ -76,7 +88,8 @@ const caso = async ([nombre, width, height, query]: (typeof CASOS)[number]): Pro
       ...(r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [`fuera de pantalla: ${e.textContent}`] : []),
     ]
   }))))
-  await pagina.mouse.up()
+  if (sola) await pagina.locator('.espiar').first().evaluate((x) => (x as HTMLElement).click())
+  else await pagina.mouse.up()
   if (await pagina.locator('.objetivo').count()) fallas.push('los secretos quedaron a la vista al soltar')
   fallas.push(...errores)
   mal += fallas.length

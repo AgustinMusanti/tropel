@@ -1,8 +1,8 @@
-import { CONFIG, equipoDe, INFO_OBRA, INFO_TACTICA, NEUTRAL, INFO_TERRENO, nombre, region, type Evento, type Vista } from '@vendaval/engine'
+import { nombreCorto, CONFIG, equipoDe, INFO_OBRA, INFO_TACTICA, NEUTRAL, INFO_TERRENO, nombre, region, type Evento, type Vista } from '@vendaval/engine'
 
 /** El registro de partida: una línea por hecho. */
 export function relatar(eventos: readonly Evento[], v: Vista): string[] {
-  const quien = (j: number): string => (j === NEUTRAL ? 'los neutrales' : v.jugadores[j]!.nombre)
+  const quien = (j: number): string => (j === NEUTRAL ? 'los neutrales' : nombreCorto(v.jugadores[j]!.nombre))
   const lineas: string[] = []
   let a = 0, d = 0
   const caidas = (n: number): string => (n === 1 ? '1 tropa' : `${n} tropas`)

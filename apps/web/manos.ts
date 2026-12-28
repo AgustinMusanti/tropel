@@ -1,6 +1,6 @@
 /** Hacer una jugada tocando la pantalla, como una persona. La usan las partidas de prueba. */
 import type { BrowserContextOptions, Page } from '@playwright/test'
-import { turnoDe, type Accion, type Estado, type Vista } from '@vendaval/engine'
+import { nombreCorto, turnoDe, type Accion, type Estado, type Vista } from '@vendaval/engine'
 
 /** Los tamaños de celular se abren como un celular: con dedo. Parados, el juego se gira solo. */
 export const como = (width: number, height: number): BrowserContextOptions => ({ viewport: { width, height }, ...(Math.min(width, height) <= 520 && { hasTouch: true, isMobile: true }) })
@@ -61,9 +61,9 @@ export function manosDe(p: Page, alVer: (que: 'canje' | 'mazo') => Promise<void>
         await cantidad(a.tropas); await comandante(a.comandante === true); await boton('Mover').click(); return [a]
       }
       case 'dar_carta': await carta(e, [a.carta]); await p.locator('.cartas').getByRole('button', { name: /^Dársela a/ }).click(); return [a]
-      case 'proponer_pacto': await boton(`Pactos: ${e.jugadores[a.rival]!.nombre}`).click(); await boton('Proponer').click(); return [a]
-      case 'romper_pacto': await boton(`Pactos: ${j.nombre}`).click(); await boton('Romper el pacto').click(); await boton('Romperlo').click(); return [a]
-      case 'responder_pacto': await boton(`Pactos: ${e.jugadores[a.rival]!.nombre}`).click(); await p.locator('.trato').getByRole('button', { name: a.acepta ? 'Aceptar' : 'Rechazar' }).click(); return [a]
+      case 'proponer_pacto': await boton(`Pactos: ${nombreCorto(e.jugadores[a.rival]!.nombre)}`).click(); await boton('Proponer').click(); return [a]
+      case 'romper_pacto': await boton(`Pactos: ${nombreCorto(j.nombre)}`).click(); await boton('Romper el pacto').click(); await boton('Romperlo').click(); return [a]
+      case 'responder_pacto': await boton(`Pactos: ${nombreCorto(e.jugadores[a.rival]!.nombre)}`).click(); await p.locator('.trato').getByRole('button', { name: a.acepta ? 'Aceptar' : 'Rechazar' }).click(); return [a]
       case 'reagrupar': await elegir(a.desde, a.hacia); await cantidad(a.tropas); await comandante(a.comandante === true); await boton('Mover').click(); return [a]
       case 'terminar_ataque': await boton('Terminar ataque').click(); return [a]
       case 'terminar_turno':

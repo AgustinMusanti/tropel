@@ -31,7 +31,7 @@ test('una partida del formato viejo no se abre, pero se avisa', () => {
     expect(partidaGuardada()).toBeNull()
     expect(hayPartidaVieja()).toBe(true)
   }
-  expect(VERSION).toBe(6)
+  expect(VERSION).toBe(7)
   guardar(nueva())
   expect(hayPartidaVieja()).toBe(false)
   caja.set('vendaval.partida', '{')

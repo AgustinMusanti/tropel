@@ -10,13 +10,15 @@ export type Tactica =
   | 'niebla' | 'paso_secreto' | 'leva' | 'doble_marcha' | 'sabotaje' | 'espia' | 'moral_alta' | 'muralla'
 export type Casa = 'petrel' | 'anzuelo' | 'nacar' | 'brasa' | 'junco' | 'nudo'
 export type Control = 'humano' | 'tranquilo' | 'picante'
+/** La manera de jugar de un bot; se suma a su dificultad. */
+export type Estilo = 'agresivo' | 'defensivo' | 'oportunista' | 'diplomatico'
 /** `eleccion`: se reparten los países de a uno. `ubicacion`: las tropas extra, en dos vueltas. `carta`: después de conquistar, se levanta una antes de pasar el turno. */
 export type Fase = 'eleccion' | 'ubicacion' | 'refuerzos' | 'ataque' | 'reagrupar' | 'carta' | 'fin'
 
 /** Dueño de un territorio: índice de jugador o `NEUTRAL` (neutral). */
 export const NEUTRAL = -1
 /** Formato de lo guardado. 2: reparto por elección y cartas de países. 3: 37 países, con Kamchatka. 4: condiciones del terreno en vez de viento. 5: catapultas y castillos. 6: equipos y pactos. Desde la 3 se actualiza (`version.ts`); antes, no se puede seguir. */
-export const VERSION = 6
+export const VERSION = 7
 
 /** `usada`: ya dio sus tropas de país. Se borra cuando la carta vuelve al mazo. */
 export interface Carta { id: number; pais: string; simbolo: Simbolo; tactica: Tactica; usada: boolean }
@@ -44,6 +46,8 @@ export interface JugadorBase {
   nombre: string
   casa: Casa
   control: Control
+  /** Público. Null en las personas, en quien las reemplaza y en los bots de partidas viejas. */
+  estilo: Estilo | null
   /** 0 o 1 en 2 contra 2; null si juega por su cuenta. */
   equipo: number | null
   vivo: boolean
