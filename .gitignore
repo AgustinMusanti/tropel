@@ -8,3 +8,6 @@ playwright-report/
 .claude/settings.local.json
 
 .impeccable/review/
+
+# Las capturas se regeneran con `npm run capturas`
+docs/capturas/
