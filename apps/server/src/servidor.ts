@@ -1,12 +1,14 @@
-/** HTTP y WebSocket. Sirve también la web ya compilada, así que para publicarlo alcanza con este proceso. */
+/** Colyseus y la web ya compilada en un mismo puerto, así que para publicarlo alcanza con este proceso. */
+import { matchMaker, Server } from '@colyseus/core'
+import { WebSocketTransport } from '@colyseus/ws-transport'
 import { createReadStream, statSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo, Socket } from 'node:net'
 import { extname, join, normalize, resolve, sep } from 'node:path'
-import { WebSocketServer, type WebSocket } from 'ws'
+import { Registro, salaDe, SalaVieja } from './colyseus.ts'
 import { Deposito } from './guardado.ts'
+import { SALA } from './protocolo.ts'
 import { ipDeLaRed } from './red.ts'
-import { Salas } from './salas.ts'
 
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.json': 'application/json',
@@ -16,7 +18,7 @@ export interface Configuracion {
   host: string
   /** Dónde se guardan las salas. */
   datos: string
-  /** Carpeta de la web compilada; null si la sirve otro proceso. */
+  /** Carpeta de la web compilada; null si la sirve otro (Vercel, por ejemplo). */
   web: string | null
   /** La dirección pública, si está publicado. Si no, se arma con la IP de la red. */
   direccion?: string | undefined
@@ -29,17 +31,16 @@ export interface Configuracion {
   /** Mensajes por segundo que se le aceptan a cada dispositivo antes de cortarle. Una persona no pasa de unos pocos. */
   tope?: number
 }
-export interface Servidor { puerto: number; salas: Salas; cerrar: () => Promise<void> }
-const LATIDO = 5000, TOPE = 40
+export interface Servidor { puerto: number; salas: Registro; cerrar: () => Promise<void> }
+const LATIDO = 5000, TOPE = 40, VIEJA = 'sala_vieja'
+// Se entra solo con el código: nadie cae en una sala ajena pidiendo "cualquiera".
+matchMaker.controller.exposedMethods = ['create', 'joinById']
+// Una sala que no existe es un 404: el 522 de fábrica lo pisan los intermediarios como Cloudflare.
+matchMaker.controller.standardHttpStatus = true
 
-export async function levantar(c: Configuracion): Promise<Servidor> {
-  let puerto = c.puerto
-  const salas = new Salas(new Deposito(c.datos), {
-    direccion: async () => c.direccion ?? `http://${await ipDeLaRed()}:${c.puertoWeb ?? puerto}`,
-    ritmo: c.ritmo ?? 1, ...(c.gracia !== undefined && { gracia: c.gracia }), ...(c.segundo !== undefined && { segundo: c.segundo }),
-  })
-  const http = createServer((pedido, respuesta) => {
-    const raiz = c.web && resolve(c.web)
+function servirWeb(web: string | null) {
+  const raiz = web && resolve(web)
+  return (pedido: IncomingMessage, respuesta: ServerResponse): void => {
     if (!raiz || (pedido.method !== 'GET' && pedido.method !== 'HEAD')) { respuesta.writeHead(404).end(); return }
     let ruta: string
     try { ruta = normalize(decodeURIComponent(new URL(pedido.url ?? '/', 'http://x').pathname)) } catch { respuesta.writeHead(400).end(); return }
@@ -53,42 +54,43 @@ export async function levantar(c: Configuracion): Promise<Servidor> {
     })
     if (pedido.method === 'HEAD') respuesta.end()
     else createReadStream(archivo).on('error', () => respuesta.destroy()).pipe(respuesta)
+  }
+}
+
+/** Uno solo por proceso: las salas de Colyseus son globales. */
+export async function levantar(c: Configuracion): Promise<Servidor> {
+  let puerto = c.puerto
+  const deposito = new Deposito(c.datos)
+  const salas = new Registro(deposito, {
+    direccion: async () => c.direccion ?? `http://${await ipDeLaRed()}:${c.puertoWeb ?? puerto}`,
+    ritmo: c.ritmo ?? 1, ...(c.gracia !== undefined && { gracia: c.gracia }), ...(c.segundo !== undefined && { segundo: c.segundo }),
+  }, c.tope ?? TOPE)
+  const http = createServer(), enchufes = new Set<Socket>()
+  http.on('connection', (s) => { enchufes.add(s); s.on('close', () => enchufes.delete(s)) })
+  const colyseus = new Server({
+    greet: false, gracefullyShutdown: false,
+    // Un rechazo ("Ese color ya lo tiene…") es cosa de todos los días: se le muestra a la persona, no a la consola. El puerto ocupado lo cuenta quien llama.
+    logger: { debug: () => undefined, info: () => undefined, warn: (x: unknown) => { if (!String(x).startsWith('ServerError')) console.warn(x) }, error: (x: unknown) => { if (!String(x).includes('EADDRINUSE')) console.error(x) } },
+    // Un celular bloqueado o sin wifi no avisa que se va: si no contesta un latido, se lo da por desconectado.
+    transport: new WebSocketTransport({ server: http, maxPayload: 4096, pingInterval: LATIDO, pingMaxRetries: 1 }),
+    express: (app) => { app.disable('x-powered-by'); app.use(servirWeb(c.web)) },
   })
-  const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 })
-  const vivos = new WeakSet<WebSocket>()
-  wss.on('connection', (ws) => {
-    const d = { mandar: (texto: string): void => { if (ws.readyState === ws.OPEN) ws.send(texto) } }
-    let cuantos = 0, segundo = 0
-    vivos.add(ws)
-    ws.on('pong', () => vivos.add(ws))
-    ws.on('message', (datos) => {
-      vivos.add(ws)
-      const ahora = Math.floor(Date.now() / 1000)
-      if (ahora !== segundo) { segundo = ahora; cuantos = 0 }
-      if (++cuantos > (c.tope ?? TOPE)) return ws.terminate()
-      salas.recibir(d, String(datos))
-    })
-    ws.on('error', () => ws.terminate())
-    ws.on('close', () => salas.seFue(d))
-  })
-  // Un celular bloqueado o sin wifi no avisa que se va: si no contesta, se lo da por desconectado.
-  const latido = setInterval(() => {
-    for (const ws of wss.clients) {
-      if (!vivos.has(ws)) { ws.terminate(); continue }
-      vivos.delete(ws)
-      ws.ping()
-    }
-  }, LATIDO)
-  await new Promise<void>((ok, mal) => { http.once('error', mal); http.listen(c.puerto, c.host, ok) })
+  colyseus.define(SALA, salaDe(salas))
+  colyseus.define(VIEJA, SalaVieja)
+  // Las guardadas se abren antes de atender a nadie: al reconectar, cada uno encuentra la suya.
+  await matchMaker.onReady
+  for (const codigo of [...salas.porAbrir.keys()]) await matchMaker.createRoom(SALA, { codigo })
+  for (const codigo of deposito.viejas) await matchMaker.createRoom(VIEJA, { codigo })
+  // Colyseus no avisa si el puerto está ocupado: se escucha el error acá.
+  await new Promise<void>((ok, mal) => { http.once('error', mal); colyseus.listen(c.puerto, c.host).then(ok, mal) })
   puerto = (http.address() as AddressInfo).port
   return {
     puerto, salas,
     cerrar: async () => {
-      clearInterval(latido)
-      salas.cerrar()
-      for (const ws of wss.clients) ws.terminate()
-      wss.close()
-      await new Promise((ok) => http.close(ok))
+      const cerro = new Promise((ok) => http.once('close', ok))
+      await colyseus.gracefullyShutdown(false)
+      for (const s of enchufes) s.destroy()
+      await cerro
     },
   }
 }

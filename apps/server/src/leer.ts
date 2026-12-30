@@ -1,6 +1,5 @@
 /** Todo lo que llega de afuera pasa por acá: se arma de nuevo campo por campo y lo que no se entiende se tira. */
 import { CONFIG, IDS, type Accion, type Casa, type Opciones } from '@vendaval/engine'
-import type { AlServidor } from './protocolo.ts'
 
 const CASAS: readonly string[] = ['petrel', 'anzuelo', 'nacar', 'brasa', 'junco', 'nudo'] satisfies Casa[]
 const TIPOS: readonly string[] = [
@@ -8,7 +7,7 @@ const TIPOS: readonly string[] = [
   'relanzar', 'ocupar', 'terminar_ataque', 'reagrupar', 'terminar_turno', 'levantar_carta', 'usar_bono', 'deshacer', 'construir', 'disparar', 'dar_carta', 'proponer_pacto', 'responder_pacto', 'romper_pacto',
 ] satisfies Accion['tipo'][]
 // `tiempo_agotado` no está en la lista a propósito: el reloj lo maneja el servidor.
-type Suelto = Record<string, unknown>
+export type Suelto = Record<string, unknown>
 const entero = (x: unknown): boolean => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 999
 const pais = (x: unknown): boolean => typeof x === 'string' && IDS.includes(x)
 const siONo = (x: unknown): boolean => typeof x === 'boolean'
@@ -31,17 +30,10 @@ export function leerAccion(x: unknown, jugador: number): Accion | null {
   }
   return a as Accion
 }
+export const leerSuelto = (x: unknown): Suelto => (x && typeof x === 'object' ? x : {}) as Suelto
 export function leerOpciones(x: unknown): Partial<Opciones> {
-  const o = (x && typeof x === 'object' ? x : {}) as Suelto
+  const o = leerSuelto(x)
   return Object.fromEntries(Object.keys(CONFIG.opciones).filter((k) => (k === 'tiempo' ? CONFIG.tiempos.includes(o[k] as number) : siONo(o[k]))).map((k) => [k, o[k]]))
 }
 export const leerNombre = (x: unknown): string => (typeof x === 'string' ? x.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 12).trim() : '')
 export const leerCasa = (x: unknown): Casa | null => (CASAS.includes(x as string) ? (x as Casa) : null)
-export const leerCodigo = (x: unknown): string => (typeof x === 'string' ? x.toUpperCase().slice(0, 4) : '')
-
-export function leerMensaje(crudo: string): (Suelto & { t: AlServidor['t'] }) | null {
-  try {
-    const m = JSON.parse(crudo) as unknown
-    return m && typeof m === 'object' && typeof (m as Suelto).t === 'string' ? (m as Suelto & { t: AlServidor['t'] }) : null
-  } catch { return null }
-}

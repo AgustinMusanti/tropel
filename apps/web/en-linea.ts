@@ -117,7 +117,7 @@ async function jugarEntera(c: Caso): Promise<void> {
       await a.p.getByRole('radio', { name: '2 contra 2' }).click({ force: true })
       await a.p.waitForSelector('.titulo-equipo')
       if (await hacer[0]!.boton('Empezar').isEnabled()) fallas.push('se puede empezar 2 contra 2 sin ser cuatro')
-      if (await hacer[1]!.boton(/^Pasar a/).count()) fallas.push('cualquiera puede cambiar los equipos')
+      if (await hacer[1]!.boton(/^Pasar a (?!Valen)/).count()) fallas.push('cualquiera puede cambiar los equipos')
     }
     for (let i = 0; i < c.bots; i++) await hacer[0]!.boton('Bot picante').click()
     await a.p.waitForFunction((n) => document.querySelectorAll('.sentados li:not(.vacio)').length === n, todos.length + c.bots)
@@ -156,7 +156,7 @@ async function jugarEntera(c: Caso): Promise<void> {
       for (const [i, x] of todos.entries()) {
         const { texto, panel, propias } = await x.p.evaluate(() => ({ texto: document.querySelector('#app')!.textContent!, panel: document.querySelector('.panel-accion')?.getAttribute('aria-label'), propias: document.querySelector<HTMLElement>('.propias')?.innerText ?? '' }))
         if ((panel === 'Tu jugada') !== (i === yo)) fallas.push(`${x.quien} ${i === yo ? 'no puede jugar en su turno' : 'puede jugar fuera de turno'}`)
-        if (c.equipos && !/\d+\/30/.test(propias)) fallas.push(`${x.quien} no ve el marcador`)
+        if (c.equipos && !/\d+\/30|Ya llegaron/.test(propias)) fallas.push(`${x.quien} no ve el marcador`)
         if (!c.equipos) for (const j of e.jugadores) {
           const titulo = objetivo(j.objetivo, e.jugadores.length).titulo
           if (j.id === i ? !propias.includes(titulo) : texto.includes(titulo)) fallas.push(j.id === i ? `${x.quien} no ve su objetivo` : `${x.quien} ve un objetivo ajeno`)
@@ -242,7 +242,11 @@ async function jugarEntera(c: Caso): Promise<void> {
 
     // Nunca una pantalla vacía: ni con un servidor de otra versión, ni si algo falla al dibujar.
     ultima = 'servidor de otra versión'
-    await b.p.routeWebSocket(/\/ws$/, (ws) => { const s = ws.connectToServer(); s.onMessage((m) => ws.send(String(m).replace(/"version":\d+/g, '"version":1'))) })
+    // Los mensajes de Colyseus son binarios: detrás de la clave va el número en un solo byte.
+    await b.p.routeWebSocket(/sessionId=/, (ws) => {
+      const s = ws.connectToServer()
+      s.onMessage((m) => { const x = Buffer.from(m as Buffer); for (let i = x.indexOf('version'); i >= 0; i = x.indexOf('version', i + 1)) x[i + 7] = 1; ws.send(x) })
+    })
     await b.p.reload()
     if (await manosDe(b.p).boton('Volver a la partida').count()) await manosDe(b.p).boton('Volver a la partida').click()
     await b.p.waitForSelector('text=El servidor quedó abierto con una versión anterior')

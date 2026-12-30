@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { WebSocket } from 'ws'
-import type { AlDispositivo, AlServidor, RelojVisto, SalaVista } from '../src/protocolo.ts'
+import { Client, type Room } from '@colyseus/sdk'
+import { CODIGO, SALA, type AlDispositivo, type AlServidor, type RelojVisto, type SalaVista, type Saludo } from '../src/protocolo.ts'
 import { direcciones, ipDeLaRed } from '../src/red.ts'
 import { levantar, type Servidor } from '../src/servidor.ts'
 
@@ -24,11 +24,22 @@ class Aparato {
   reloj: RelojVisto | null = null
   errores: { texto: string; afuera: boolean }[] = []
   alRecibir: ((m: AlDispositivo, crudo: string) => void) | null = null
-  private ws: WebSocket | null = null
-  async abrir(primero: AlServidor): Promise<this> {
-    this.ws = new WebSocket(`ws://127.0.0.1:${servidor.puerto}/ws`)
-    this.ws.on('message', (x) => {
-      const crudo = String(x), m = JSON.parse(crudo) as AlDispositivo
+  cerro = false
+  private sala_: Room | null = null
+  async abrir(primero: Saludo): Promise<this> {
+    const { t: como, ...opciones } = primero, cliente = new Client(`http://127.0.0.1:${servidor.puerto}`)
+    try {
+      this.sala_ = 'codigo' in opciones ? await cliente.joinById(opciones.codigo.toUpperCase(), opciones) : await cliente.create(SALA, opciones)
+    } catch (err) {
+      const { code, message } = err as { code: number; message: string }
+      this.errores.push({ texto: message, afuera: code === CODIGO.afuera || code === 522 })
+      return this
+    }
+    expect(como).toBeTruthy()
+    this.sala_.reconnection.enabled = false
+    this.sala_.onLeave(() => { this.cerro = true })
+    this.sala_.onMessage('*', (_tipo, m: AlDispositivo) => {
+      const crudo = JSON.stringify(m)
       this.crudos.push(crudo)
       if (m.t === 'sala') this.sala = m.sala
       if (m.t === 'reloj') this.reloj = m.reloj
@@ -37,13 +48,10 @@ class Aparato {
       if (m.t === 'error') this.errores.push(m)
       this.alRecibir?.(m, crudo)
     })
-    this.ws.on('error', () => undefined)
-    await new Promise((ok) => this.ws!.once('open', ok))
-    this.mandar(primero)
     return this
   }
-  mandar(m: AlServidor | Record<string, unknown>): void { this.ws!.send(JSON.stringify(m)) }
-  cortar(): void { this.ws!.terminate() }
+  mandar(m: AlServidor | (Record<string, unknown> & { t: string })): void { this.sala_!.send(m.t, m) }
+  cortar(): void { void this.sala_!.leave(false) }
 }
 const hasta = async (f: () => unknown, que = 'algo que no llegó'): Promise<void> => {
   for (let i = 0; i < 1000; i++) { if (f()) return; await new Promise((ok) => setTimeout(ok, 5)) }
@@ -308,9 +316,9 @@ describe('partida', () => {
     const b = await new Aparato().abrir({ t: 'volver', codigo: codigo(a!), llave: a!.llave })
     await hasta(() => b.errores.length)
     expect(b.errores[0]).toMatchObject({ afuera: true, texto: 'La partida de esa sala es de antes: el mapa cambió y ya no se puede continuar. Armá una sala nueva.' })
-    b.mandar({ t: 'crear', nombre: 'Agus', casa: 'brasa' })
-    await hasta(() => b.sala)
-    expect(codigo(b)).not.toBe(codigo(a!))
+    const c = await new Aparato().abrir({ t: 'crear', nombre: 'Agus', casa: 'brasa' })
+    await hasta(() => c.sala)
+    expect(codigo(c)).not.toBe(codigo(a!))
   })
 })
 
@@ -367,23 +375,43 @@ it('sirve la web compilada y nada de afuera de su carpeta', async () => {
   mkdirSync(join(datos, 'web'))
   writeFileSync(join(datos, 'web', 'index.html'), 'la web')
   writeFileSync(join(datos, 'secreto.txt'), 'no')
-  const s = await levantar({ puerto: 0, host: '127.0.0.1', datos, web: `${datos}/web`.replaceAll('\\', '/') })
-  try {
-    for (const ruta of ['/', '/?sala=ABCD', '/demo-mesa', '/..%2fsecreto.txt', '/..%5csecreto.txt']) expect(await (await fetch(`http://127.0.0.1:${s.puerto}${ruta}`)).text(), ruta).toBe('la web')
-  } finally { await s.cerrar() }
+  await servidor.cerrar()
+  const s = servidor = await levantar({ puerto: 0, host: '127.0.0.1', datos, web: `${datos}/web`.replaceAll('\\', '/') })
+  for (const ruta of ['/', '/?sala=ABCD', '/demo-mesa', '/..%2fsecreto.txt', '/..%5csecreto.txt']) expect(await (await fetch(`http://127.0.0.1:${s.puerto}${ruta}`)).text(), ruta).toBe('la web')
 })
 
 it('a quien manda mensajes sin parar se le corta', async () => {
   await servidor.cerrar()
   await prender(0, 40)
-  const ws = new WebSocket(`ws://127.0.0.1:${servidor.puerto}/ws`)
-  let cerro = false
-  ws.on('close', () => { cerro = true })
-  ws.on('error', () => undefined)
-  await new Promise((ok) => ws.once('open', ok))
-  for (let i = 0; i < 200; i++) ws.send('{"t":"latido"}')
-  await hasta(() => cerro, 'el corte')
+  const a = await new Aparato().abrir({ t: 'crear', nombre: 'Agus', casa: 'brasa' })
+  await hasta(() => a.sala)
+  for (let i = 0; i < 200; i++) a.mandar({ t: 'cambiar_equipo', lugar: 0 })
+  await hasta(() => a.cerro, 'el corte')
 })
+it('desde afuera no se puede elegir el código, listar salas ni caer en una cualquiera', async () => {
+  const [a] = await armar(['Agus', 'Valen']), pedir = async (metodo: string, sala: string, cuerpo: object): Promise<Response> => fetch(`http://127.0.0.1:${servidor.puerto}/matchmake/${metodo}/${sala}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) })
+  for (const metodo of ['join', 'joinOrCreate', 'reconnect', 'query']) expect((await pedir(metodo, SALA, { nombre: 'X', casa: 'nudo' })).ok, metodo).toBe(false)
+  const mia = await (await pedir('create', SALA, { nombre: 'X', casa: 'nudo', codigo: codigo(a!) })).json() as { roomId: string }
+  expect(mia.roomId).toMatch(/^[A-Z]{4}$/)
+  expect(mia.roomId).not.toBe(codigo(a!))
+  // Lo que no tiene nombre o color no llega a abrir una sala.
+  for (const cuerpo of [{}, { nombre: 'X' }, { nombre: '  ', casa: 'nudo' }, { nombre: 'X', casa: 'violeta' }]) expect((await pedir('create', SALA, cuerpo)).status).toBe(CODIGO.rechazo)
+})
+it('seis personas juegan juntas y nadie más entra', async () => {
+  const casas = ['brasa', 'petrel', 'anzuelo', 'junco', 'nacar', 'nudo'] as const, todos = [await new Aparato().abrir({ t: 'crear', nombre: 'P0', casa: 'brasa' })]
+  await hasta(() => todos[0]!.sala)
+  for (let i = 1; i < 6; i++) { const x = await new Aparato().abrir({ t: 'entrar', codigo: codigo(todos[0]!), nombre: `P${i}`, casa: casas[i]! }); await hasta(() => x.sala?.yo === i); todos.push(x) }
+  const de7 = await new Aparato().abrir({ t: 'entrar', codigo: codigo(todos[0]!), nombre: 'P6', casa: 'nudo' })
+  await hasta(() => de7.errores.length)
+  expect(de7.errores[0]!.texto).toBe('La sala está llena.')
+  todos[0]!.mandar({ t: 'empezar' })
+  await hasta(() => todos.every((x) => x.vista))
+  const v = vigilar(todos)
+  await avanzar(todos, () => false)
+  expect(todos.every((x) => x.vista!.fase === 'fin')).toBe(true)
+  expect(todos.flatMap((x) => x.errores)).toEqual([])
+  expect(v.revisados()).toBeGreaterThan(200)
+}, 60_000)
 it('los bots llegan con nombre y estilo, sin repetir, y los ven todos', async () => {
   const [a, b] = await armar(['Agus', 'Valen'], 4) as [Aparato, Aparato]
   const bots = a.sala!.lugares.slice(2)

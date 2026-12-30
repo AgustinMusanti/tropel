@@ -1,18 +1,18 @@
 /**
- * Las salas: quién está, a quién le toca y qué ve cada uno.
+ * Una sala: quién está, a quién le toca y qué ve cada uno. No sabe de conexiones: eso es de `colyseus.ts`.
  * El servidor es el único que tiene el estado completo; hacia afuera salen solo `vistaPara` y `eventosPara`.
  */
 import {
-  AccionInvalida, aplicar, claveDelReloj, CONFIG, crearPartida, decidir, equipoDe, estadoAlDia, eventosAlDia, eventosPara, opcionesAlDia, segundosDe, sortearPersonaje, turnoDe, vistaPara,
+  aplicar, claveDelReloj, CONFIG, crearPartida, decidir, equipoDe, estadoAlDia, eventosAlDia, eventosPara, opcionesAlDia, segundosDe, sortearPersonaje, turnoDe, vistaPara,
   type Accion, type Casa, type Estado, type Estilo, type Evento, type Opciones,
 } from '@vendaval/engine'
+import { ServerError } from '@colyseus/core'
 import { randomInt, randomUUID } from 'node:crypto'
 import type { Deposito, LugarGuardado, SalaGuardada } from './guardado.ts'
-import { leerAccion, leerCasa, leerCodigo, leerMensaje, leerNombre, leerOpciones } from './leer.ts'
-import type { AlDispositivo, PasoVisto, RelojVisto } from './protocolo.ts'
+import { CODIGO, type AlDispositivo, type PasoVisto, type RelojVisto } from './protocolo.ts'
 
 /** Un dispositivo conectado, sin importar por dónde. */
-export interface Dispositivo { mandar(texto: string): void }
+export interface Dispositivo { mandar(m: AlDispositivo): void; cortar(): void }
 export interface Ajustes {
   /** Qué dirección va en el link y en el QR. */
   direccion: () => Promise<string>
@@ -23,19 +23,17 @@ export interface Ajustes {
   /** Milisegundos que dura un segundo del reloj: 1000, salvo en las pruebas. */
   segundo?: number
 }
-/** Sin letras que se confundan ni vocales, así no se arman palabras. */
-const LETRAS = 'BCDFGHJKLMNPQRSTVWXZ'
-const MEMORIA = 400, SALAS_MAX = 300
+const MEMORIA = 400
 const ORDEN: Casa[] = ['brasa', 'petrel', 'anzuelo', 'junco', 'nacar', 'nudo']
 /** El azar se renueva en cada jugada con el del sistema: ni mirando todos los dados se puede adivinar el próximo. */
 const azarNuevo = (): number => randomInt(-(2 ** 31), 2 ** 31)
 /** El mensaje está escrito para mostrárselo a la persona. */
-class Rechazo extends Error { readonly afuera: boolean; constructor(texto: string, afuera = false) { super(texto); this.afuera = afuera } }
-function exigir(ok: unknown, texto: string): asserts ok { if (!ok) throw new Rechazo(texto) }
+export class Rechazo extends ServerError { readonly afuera: boolean; constructor(texto: string, afuera = false) { super(afuera ? CODIGO.afuera : CODIGO.rechazo, texto); this.afuera = afuera } }
+export function exigir(ok: unknown, texto: string): asserts ok { if (!ok) throw new Rechazo(texto) }
 
 interface Lugar extends LugarGuardado { equipo: number; aparatos: Set<Dispositivo>; conectado: boolean; reloj: NodeJS.Timeout | undefined }
 
-class Sala {
+export class Sala {
   readonly codigo: string
   lugares: Lugar[] = []
   opciones: Opciones = { ...CONFIG.opciones }
@@ -153,7 +151,7 @@ class Sala {
     exigir(!this.estado && i > 0 && this.lugares[i], 'No se puede sacar a ese jugador.')
     const [l] = this.lugares.splice(i, 1)
     clearTimeout(l!.reloj)
-    for (const d of l!.aparatos) this.mandarA(d, { t: 'error', texto: 'Ya no estás en la sala.', afuera: true })
+    for (const d of l!.aparatos) { this.mandarA(d, { t: 'error', texto: 'Ya no estás en la sala.', afuera: true }); d.cortar() }
   }
   sumarBot(nivel: 'tranquilo' | 'picante'): void {
     const casa = ORDEN.find((c) => !this.lugares.some((l) => l.casa === c)), quien = sortearPersonaje(this.lugares.map((l) => l.nombre), Math.random)
@@ -240,7 +238,7 @@ class Sala {
 
   // ---------- Contarle a cada uno ----------
 
-  private mandarA(d: Dispositivo, m: AlDispositivo): void { d.mandar(JSON.stringify(m)) }
+  private mandarA(d: Dispositivo, m: AlDispositivo): void { d.mandar(m) }
   private repartirPaso(accion: Accion | null, eventos: readonly Evento[]): void {
     this.lugares.forEach((l, i) => {
       if (!l.aparatos.size) return
@@ -283,126 +281,4 @@ function pausaDelReloj(vistos: readonly Evento[]): number {
   return (tiradas ? 3900 + (tiradas - 1) * 1500 + (hay('territorio_conquistado') ? 900 : 600) : 0)
     + (hay('region_completada') ? 1200 : 0) + (hay('comandante_cae') ? 1200 : 0) + (hay('jugador_eliminado') ? 1100 : 0) + (hay('terreno_cambio') ? 1500 : 0) + (hay('tactica_jugada', 'obra_construida', 'pacto_firmado', 'pacto_roto') ? 1000 : 0) + (hay('catapulta_disparada') ? 1200 : 0)
     + (hay('tropas_movidas', 'carta_levantada', 'canje_realizado', 'bono_pais_usado', 'carta_dada') ? 700 : 0)
-}
-
-export class Salas {
-  private readonly salas = new Map<string, Sala>()
-  /** En qué sala está cada dispositivo. */
-  private readonly donde = new Map<Dispositivo, Sala>()
-  private readonly deposito: Deposito
-  private readonly ajustes: Ajustes
-  constructor(deposito: Deposito, ajustes: Ajustes) {
-    this.deposito = deposito
-    this.ajustes = ajustes
-    for (const g of deposito.leer()) this.salas.set(g.codigo, Sala.desde(g, deposito, ajustes))
-  }
-  /** Solo para las pruebas: el estado completo no sale por ningún otro lado. */
-  estadoDe(codigo: string): Estado | null { return this.salas.get(codigo)?.estado ?? null }
-  cerrar(): void { for (const s of this.salas.values()) s.cerrar() }
-
-  seFue(d: Dispositivo): void {
-    this.donde.get(d)?.desconectar(d)
-    this.donde.delete(d)
-  }
-  recibir(d: Dispositivo, crudo: string): void {
-    try { this.atender(d, crudo) } catch (err) {
-      const conocido = err instanceof Rechazo || err instanceof AccionInvalida
-      if (!conocido) console.error(err)
-      d.mandar(JSON.stringify({ t: 'error', texto: conocido ? err.message : 'Algo salió mal con esa jugada.', afuera: err instanceof Rechazo && err.afuera } satisfies AlDispositivo))
-    }
-  }
-  private buscar(x: unknown): Sala {
-    const codigo = leerCodigo(x), s = this.salas.get(codigo)
-    if (!s && this.deposito.viejas.has(codigo)) throw new Rechazo('La partida de esa sala es de antes: el mapa cambió y ya no se puede continuar. Armá una sala nueva.', true)
-    if (!s) throw new Rechazo('No encuentro esa sala. Fijate si el código está bien.', true)
-    return s
-  }
-  private mudar(d: Dispositivo, s: Sala): void { this.seFue(d); this.donde.set(d, s) }
-
-  private atender(d: Dispositivo, crudo: string): void {
-    const m = leerMensaje(crudo)
-    exigir(m, 'No entiendo ese mensaje.')
-    switch (m.t) {
-      case 'latido': return d.mandar('{"t":"latido"}')
-      case 'crear': {
-        const casa = leerCasa(m.casa), nombre = leerNombre(m.nombre)
-        exigir(casa, 'Elegí un color.')
-        const s = new Sala(this.codigoLibre(), this.deposito, this.ajustes), l = s.sentar(nombre, casa, 'humano')
-        s.guardar()
-        this.salas.set(s.codigo, s)
-        this.mudar(d, s)
-        return s.conectar(l, d)
-      }
-      case 'mirar': {
-        const s = this.buscar(m.codigo)
-        this.mudar(d, s)
-        s.curiosos.add(d)
-        return void s.contarSala(d)
-      }
-      case 'entrar': {
-        const s = this.buscar(m.codigo), casa = leerCasa(m.casa)
-        exigir(casa, 'Elegí un color.')
-        // Un toque repetido no ocupa dos lugares.
-        exigir(!s.lugares.some((l) => l.aparatos.has(d)), 'Ya estás en la sala.')
-        const l = s.sentar(leerNombre(m.nombre), casa, 'humano')
-        s.guardar()
-        this.mudar(d, s)
-        return s.conectar(l, d)
-      }
-      case 'volver': {
-        const s = this.buscar(m.codigo), l = s.lugares.find((x) => x.llave !== null && x.llave === m.llave)
-        if (!l) throw new Rechazo('Ya no estás en esa sala.', true)
-        this.mudar(d, s)
-        return s.conectar(l, d)
-      }
-    }
-    const s = this.donde.get(d), yo = s ? s.lugares.findIndex((l) => l.aparatos.has(d)) : -1
-    exigir(s && yo >= 0, 'Primero entrá a una sala.')
-    if (m.t === 'jugar') {
-      const a = leerAccion(m.accion, yo)
-      exigir(a, 'No entiendo esa jugada.')
-      // Pasó algo que todavía no vio: se la descarta sin retarlo; su pantalla ya se está poniendo al día.
-      exigir(m.n === s.n, 'La mesa cambió: fijate de nuevo.')
-      return s.jugar(a)
-    }
-    if (m.t === 'salir') {
-      if (s.estado) return this.seFue(d)
-      if (yo > 0) { this.seFue(d); s.sacar(yo) } else return this.cerrarSala(s)
-    } else {
-      // El modo y el equipo propio los elige cualquiera que esté sentado; lo demás, quien armó la sala.
-      const suyo = (m.t === 'opciones' && Object.keys(leerOpciones(m.opciones)).every((k) => k === 'equipos')) || (m.t === 'cambiar_equipo' && Number(m.lugar) === yo)
-      exigir(yo === 0 || suyo, 'Eso lo decide quien armó la sala.')
-      switch (m.t) {
-        case 'empezar': exigir(!s.estado, 'La partida ya empezó.'); return s.empezar()
-        case 'revancha': exigir(s.estado?.fase === 'fin', 'La partida todavía no terminó.'); return s.empezar()
-        case 'reemplazar': return s.reemplazar(Number(m.lugar))
-        case 'sumar_bot': exigir(!s.estado, 'La partida ya empezó.'); s.sumarBot(m.nivel === 'picante' ? 'picante' : 'tranquilo'); break
-        case 'sacar': s.sacar(Number(m.lugar)); break
-        case 'opciones': exigir(!s.estado, 'La partida ya empezó.'); s.ponerOpciones(leerOpciones(m.opciones)); break
-        case 'cambiar_equipo': s.cambiarEquipo(Number(m.lugar)); break
-        default: throw new Rechazo('No entiendo ese mensaje.')
-      }
-    }
-    s.guardar()
-    void s.contarSala()
-  }
-  private cerrarSala(s: Sala): void {
-    s.echarATodos()
-    s.cerrar()
-    this.salas.delete(s.codigo)
-    this.deposito.borrar(s.codigo)
-    for (const [d, x] of this.donde) if (x === s) this.donde.delete(d)
-  }
-  private codigoLibre(): string {
-    if (this.salas.size >= SALAS_MAX) {
-      // Se cae la que hace más tiempo que nadie toca.
-      const vieja = [...this.salas.values()].filter((s) => !s.lugares.some((l) => l.aparatos.size)).sort((a, b) => a.tocada - b.tocada)[0]
-      exigir(vieja, 'Hay demasiadas salas abiertas. Probá en un rato.')
-      this.cerrarSala(vieja)
-    }
-    for (;;) {
-      const c = Array.from({ length: 4 }, () => LETRAS[randomInt(LETRAS.length)]).join('')
-      if (!this.salas.has(c) && !this.deposito.viejas.has(c)) return c
-    }
-  }
 }

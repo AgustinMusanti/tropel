@@ -16,6 +16,7 @@
     "texturas": "node texturas.ts"
   },
   "dependencies": {
+    "@colyseus/sdk": "^0.18.11",
     "@fontsource-variable/piazzolla": "^6.0.0",
     "@fontsource/alegreya-sans": "^6.0.0",
     "@vendaval/engine": "*",

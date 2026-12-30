@@ -1,13 +1,27 @@
 /** Lo que viaja entre cada dispositivo y el servidor. */
 import type { Accion, Casa, Control, Estilo, Evento, Opciones, Vista } from '@vendaval/engine'
 
-export type AlServidor =
+/** El nombre de la sala en Colyseus. Su `roomId` es el código de cuatro letras. */
+export const SALA = 'sala'
+/** Con qué código vuelve un rechazo al entrar. Es también el estado HTTP. `afuera`: no tiene sentido reintentar. */
+export const CODIGO = { rechazo: 409, afuera: 410 } as const
+
+/**
+ * Cómo se conecta un dispositivo. `crear` abre la sala; los demás entran por su código (`joinById`).
+ * Lo que no es `t` ni `codigo` viaja en las opciones, y es lo que mira el servidor.
+ */
+export type Saludo =
+  | { t: 'crear'; nombre: string; casa: Casa }
   /** Para ver qué colores quedan antes de entrar. */
   | { t: 'mirar'; codigo: string }
-  | { t: 'crear'; nombre: string; casa: Casa }
   | { t: 'entrar'; codigo: string; nombre: string; casa: Casa }
   /** Recuperar el lugar propio después de recargar o perder la conexión. */
   | { t: 'volver'; codigo: string; llave: string }
+
+/** Cada mensaje de Colyseus lleva `t` como tipo y el objeto entero como contenido. */
+export type AlServidor =
+  /** Quien estaba mirando se sienta. */
+  | { t: 'entrar'; nombre: string; casa: Casa }
   | { t: 'salir' }
   // Solo quien creó la sala, salvo el modo (`opciones.equipos`) y el equipo propio, que los elige cualquiera:
   | { t: 'sumar_bot'; nivel: 'tranquilo' | 'picante' }
@@ -20,7 +34,6 @@ export type AlServidor =
   | { t: 'revancha' }
   /** `n` es el último paso que vio: una jugada pensada sobre una mesa vieja no vale. */
   | { t: 'jugar'; n: number; accion: Accion }
-  | { t: 'latido' }
 
 export interface Lugar {
   nombre: string
@@ -66,4 +79,3 @@ export type AlDispositivo =
   | { t: 'reloj'; reloj: RelojVisto | null }
   /** `afuera`: ya no estás en esa sala, no tiene sentido reintentar. */
   | { t: 'error'; texto: string; afuera: boolean }
-  | { t: 'latido' }
